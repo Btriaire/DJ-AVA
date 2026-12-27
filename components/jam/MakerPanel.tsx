@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { DJEngine } from "@/lib/audio/engine";
 import { loadLibrary } from "@/lib/library";
 import { create, extract, stopCreation } from "@/lib/musicGenClient";
-import { CHIPS, ENGINES, promptOf, waitText, type GenEngine } from "@/lib/musicGenPlan";
+import { CHIPS, ENGINES, promptOf, REMAKE_MAX, waitText, type GenEngine } from "@/lib/musicGenPlan";
 import { barStart, keyOf, presetsOf, type GenPreset } from "@/lib/musicGenPresets";
 import { HwFrame, HwTop } from "../hw/HwFrame";
 import { HwButton } from "../hw/HwButton";
@@ -14,7 +14,7 @@ import { clock, FR, KEYS, keyFr, LANGS, MadeList, nextNumber, REMIX, useMade } f
 import "./maker.css";
 
 const CARRY = "carry";
-const NEAR = { free: 0.12, known: 0.35, close: 0.55 } as const; // at 0 nothing of the song is left (measured)
+const NEAR = { free: 0.12, known: 0.24, close: 0.38 } as const; // calibrated for ACE-Step 1.5 turbo (3..6 steps)
 
 export function MakerPanel({ engine, onLibraryChange }: { engine: DJEngine; onLibraryChange: () => void }) {
   const [want, setWant] = useState<"new" | "remix">("new");
@@ -31,7 +31,8 @@ export function MakerPanel({ engine, onLibraryChange }: { engine: DJEngine; onLi
   const choose = (p: GenPreset) => { setFrom(p.id); setWords(p.words); if (p.bpm) setBpm(p.bpm); setCamelot(p.camelot); setSay(""); };
 
   const carry = style === CARRY, tool: GenEngine = want === "remix" ? (carry ? "musicgen" : "ace") : best ? "flash" : "ace", ready = gen.installed?.[tool] ?? false, buf = deck.audioBuffer, spirit = presets.find((p) => p.id === from);
-  const length = want === "new" ? seconds : carry ? Math.min(20, long) : long, prompt = promptOf(words, text);
+  const fullDur = buf ? Math.min(REMAKE_MAX, Math.max(10, Math.floor(buf.duration))) : 120;
+  const length = want === "new" ? seconds : carry ? Math.min(20, long || 15) : long === 0 ? fullDur : long, prompt = promptOf(words, text);
   const go = () => {
     box.hush();
     if (want === "new") return void create("maker", `${spirit ? `Esprit ${spirit.name}` : words.map((w) => FR.get(w) ?? w).join(", ")} ${nextNumber()}`.trim(), { engine: tool, prompt, lyrics: sung ? lyrics : "", language, bpm, key: keyOf(camelot), seconds, strength: 0 }, null);
@@ -69,13 +70,13 @@ export function MakerPanel({ engine, onLibraryChange }: { engine: DJEngine; onLi
             ) : <p className="mk-note">Aucune playlist pour l&apos;instant. Crée un set dans « Sets », ou choisis un style ci-dessous.</p>}
             {spirit?.guessed && <p className="mk-note">Le style de « {spirit.name} » est deviné d&apos;après son tempo : corrige-le dans « Affiner » si besoin.</p>}
             <div className="mk-row">
-              <HwSeg label="Moteur" value={best ? "1" : "0"} onChange={(v) => { setBest(v === "1"); setSeconds((s) => (v === "1" ? Math.max(30, s) : Math.min(120, s))); }} options={[["0", "ACE-Step (rapide)"], ["1", "ACE Music (soigné)"]]} />
+              <HwSeg label="Moteur" value={best ? "1" : "0"} onChange={(v) => { setBest(v === "1"); setSeconds((s) => (v === "1" ? Math.max(60, s) : Math.min(300, s))); }} options={[["0", "AVA Rapide"], ["1", "AVA Studio (soigné)"]]} />
               <HwSeg label="Durée" value={String(seconds)} onChange={(v) => setSeconds(+v)} options={ENGINES[best ? "flash" : "ace"].lengths.map((s) => [String(s), clock(s)] as const)} />
               <HwSeg label="Voix" value={sung ? "1" : "0"} onChange={(v) => setSung(v === "1")} options={[["0", "Instrumental"], ["1", "Chanté"]]} />
               <HwButton label="Affiner" on={fine || !presets.length} title="Style, humeur, tempo et tonalité" onClick={() => setFine(!fine)} />
               <p className="mk-sum">{words.map((w) => FR.get(w) ?? w).join(", ") || "Aucun style"} · {bpm} BPM{camelot && ` · ${keyFr(camelot)}`}</p>
             </div>
-            {best && <p className="mk-note">Créé avec <a href="https://acemusic.ai" target="_blank" rel="noreferrer">ACE Music</a> : plus abouti qu&apos;ACE-Step, et plus long à calculer.</p>}
+            {best && <p className="mk-note">Mode AVA Studio : plus abouti que AVA Rapide, mais plus long à calculer.</p>}
             {sung && (
               <div className="mk-sung">
                 <textarea className="prep-input" rows={4} maxLength={2000} value={lyrics} onChange={(e) => setLyrics(e.target.value)} aria-label="Paroles" placeholder={"[Verse]\nLes paroles du couplet\n[Chorus]\nCelles du refrain"} />
@@ -108,7 +109,7 @@ export function MakerPanel({ engine, onLibraryChange }: { engine: DJEngine; onLi
             <div className="mk-row">
               {carry
                 ? <HwSeg label="Durée ajoutée" value={String(Math.min(20, long))} onChange={(v) => setLong(+v)} options={ENGINES.musicgen.lengths.map((s) => [String(s), clock(s)] as const)} />
-                : <><HwSeg label="Durée du passage" value={String(long)} onChange={(v) => setLong(+v)} options={ENGINES.ace.lengths.slice(0, 3).map((s) => [String(s), clock(s)] as const)} />
+                : <><HwSeg label="Durée du passage" value={String(long)} onChange={(v) => setLong(+v)} options={[...ENGINES.ace.lengths.map((s) => [String(s), clock(s)] as const), ["0", buf ? `Tout (${Math.floor(fullDur / 60)}:${String(fullDur % 60).padStart(2, "0")})` : "Tout"]]} />
                   <HwSeg label="Ressemblance" value={near} onChange={setNear} options={[["free", "Libre"], ["known", "Reconnaissable"], ["close", "Proche"]]} /></>}
               <p className="mk-sum">{carry ? "Repart des dix secondes avant la tête de lecture, en mono." : "Refait le passage qui commence à la tête de lecture. Les paroles d'origine ne sont pas gardées."}</p>
             </div>

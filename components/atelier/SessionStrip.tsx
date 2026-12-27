@@ -84,7 +84,7 @@ export function SessionStrip({
               style={{
                 boxShadow:
                   s.id === curId
-                    ? `0 0 0 1px ${color}, 0 0 10px ${color}55`
+                    ? `0 0 0 1px ${color}, 0 0 10px color-mix(in oklab, ${color} 35%, transparent)`
                     : undefined }}
               onClick={() => onSelect(s.id)}
             >

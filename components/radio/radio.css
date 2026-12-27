@@ -1,5 +1,17 @@
-/* Radio-AVA: what the shared sheet (app/technic.css) does not have */
-.ra-cols { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
+/* Radio-AVA: compact command bar, Copilot, Style Guide, and larger disc art */
+.ra-topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; padding: 12px 14px; }
+.ra-vinyl { display: inline-grid; place-items: center; border-radius: 999px; box-shadow: 0 6px 18px oklch(0 0 0 / 0.45); }
+.ra-proposal { padding: 14px; background: color-mix(in oklab, var(--sk-well) 60%, var(--sk-front)); }
+.ra-guide-detail { padding: 14px; background: color-mix(in oklab, var(--sk-well) 55%, var(--sk-front)); }
+.ra-style-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.ra-style-tile { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-left: 3px solid oklch(0.72 0.14 var(--h, 68)); transition: background 120ms, border-color 120ms, transform 180ms ease-out; }
+.ra-style-tile:hover { background: color-mix(in oklab, oklch(0.72 0.14 var(--h, 68)) 10%, var(--sk-front)); transform: translateY(-1px); }
+.ra-style-on { background: color-mix(in oklab, oklch(0.76 0.16 var(--h, 68)) 16%, var(--sk-front)); border-color: oklch(0.8 0.16 var(--h, 68)); }
+.ra-disc-strip { display: flex; flex-wrap: nowrap; gap: 12px; overflow-x: auto; padding: 2px 2px 6px; }
+.ra-disc-item { display: flex; flex-direction: column; gap: 5px; width: 118px; flex: 0 0 auto; transition: transform 180ms ease-out; }
+.ra-disc-item:hover { transform: scale(1.02); }
+.ra-cols { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 14px; align-items: start; }
+.ra-aside { position: sticky; top: 8px; }
 .ra-moods { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; } .ra-mood { display: grid; gap: 2px; padding: 10px 14px; text-align: left; } .ra-mood b { font-size: 14px; } .ra-mood span { font-size: 13px; font-weight: 400; line-height: 1.35; }
-.ra-all > summary { padding: 14px; font-size: 14px; font-weight: 700; cursor: pointer; } .ra-all > summary span { margin-left: 8px; font-weight: 400; color: var(--sk-soft); } .ra-all > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 0 14px 14px; }
-@media (max-width: 1100px) { .ra-cols { grid-template-columns: minmax(0, 1fr); } }
+.ra-all > summary { padding: 12px 14px; font-size: 13px; font-weight: 700; cursor: pointer; } .ra-all > summary span { margin-left: 8px; font-weight: 400; color: var(--sk-soft); } .ra-all > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 0 14px 14px; }
+@media (max-width: 1100px) { .ra-cols { grid-template-columns: minmax(0, 1fr); } .ra-aside { position: static; } }

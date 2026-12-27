@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 import { Icon } from "../prep/parts";
 
 // Everything a radio show needs before it is played, in one big card that follows the page:
@@ -25,44 +26,51 @@ export interface PrepDockProps {
 }
 
 export function PrepDock({ rows, wait, canPrepare, onPrepareAll, queuedStems, onCancelStems }: PrepDockProps) {
+  const [userOpen, setUserOpen] = useState<boolean | null>(null);
   if (rows.length === 0 && !canPrepare) return null;
   const total = rows.reduce((s, r) => s + r.total, 0);
   const done = rows.reduce((s, r) => s + Math.min(r.done, r.total), 0);
   const pct = total ? Math.round((done / total) * 100) : 0;
   const running = rows.some((r) => r.state === "running");
   const finished = rows.length > 0 && !running && rows.every((r) => r.state !== "running");
+  const expanded = userOpen ?? running;
 
   return (
     <section
       aria-label="Préparation de l'émission"
       aria-live="polite"
-      className="hw-panel sticky top-2 z-30 flex flex-col gap-3 p-4"
-      style={{ borderColor: running ? "var(--sk-led)" : undefined, boxShadow: running ? "0 0 0 1px var(--sk-led), 0 12px 40px color-mix(in srgb, var(--sk-led) 22%, transparent)" : undefined }}
+      className="hw-panel flex flex-col gap-3 p-3.5"
+      style={{ borderColor: running ? "var(--sk-led)" : undefined }}
     >
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#05070a]" style={{ background: finished ? "#34d399" : "var(--sk-led)" }}>
-          <Icon name={finished ? "check" : "bolt"} size={20} className={running ? "animate-pulse" : ""} />
+      <div className="flex flex-wrap items-center gap-2.5">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#05070a]" style={{ background: finished ? "#34d399" : "var(--sk-led)" }}>
+          <Icon name={finished ? "check" : "bolt"} size={16} className={running ? "animate-pulse" : ""} />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="text-[14px] font-black text-neutral-100">{rows.length === 0 ? "Préparer l'émission" : running ? "Préparation en cours" : "Émission préparée"}</h2>
-          <p className="text-[12px] text-neutral-200">
+          <h2 className="text-[13px] font-black text-neutral-100">{rows.length === 0 ? "Préparer l'émission" : running ? "Préparation en cours" : "Émission préparée"}</h2>
+          <p className="text-[11px] text-neutral-400">
             {rows.length === 0
-              ? "Télécharge les titres, fabrique la voix du DJ : l'émission démarre ensuite sans attente."
+              ? "Télécharge les titres et fabrique la voix du DJ pour un démarrage sans attente."
               : running
-                ? "Tu peux continuer à travailler, la préparation tourne en arrière-plan."
+                ? "La préparation tourne en arrière-plan."
                 : "Tout est prêt : lance le relais quand tu veux."}
           </p>
         </div>
-        {rows.length > 0 && <div className="font-mono text-3xl font-black tabular-nums" style={{ color: finished ? "#34d399" : "var(--sk-led)" }}>{`${pct} %`}</div>}
+        {rows.length > 0 && <div className="font-mono text-xl font-black tabular-nums" style={{ color: finished ? "#34d399" : "var(--sk-led)" }}>{`${pct} %`}</div>}
+        {rows.length > 0 && (
+          <button type="button" className="hw-btn px-2.5 text-xs" aria-expanded={expanded} onClick={() => setUserOpen(!expanded)}>
+            {expanded ? "Masquer" : "Détails"}
+          </button>
+        )}
         {canPrepare && (
-          <button type="button" className="hw-go flex items-center gap-1.5 px-4" onClick={onPrepareAll}>
-            <Icon name="bolt" size={14} />
+          <button type="button" className="hw-go flex items-center gap-1.5 px-3 text-xs font-bold" onClick={onPrepareAll}>
+            <Icon name="bolt" size={13} />
             Tout préparer
           </button>
         )}
       </div>
 
-      {rows.length > 0 && (
+      {expanded && rows.length > 0 && (
         <ul className="flex flex-col gap-3">
           {rows.map((r) => {
             const share = r.total ? Math.min(1, r.done / r.total) : 0;

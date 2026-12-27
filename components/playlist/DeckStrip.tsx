@@ -1,7 +1,9 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type DragEvent } from "react";
 import { Cover, BpmChip, KeyChip, Icon, fmtDur } from "../prep/parts";
 import StemMapView from "../StemMapView";
+import { endDrag, hasAnyStudioDrag, readOnlineDrag, readTrackDrag } from "@/lib/setDrag";
+import type { AudiusTrack } from "@/lib/audius";
 import { DECK_COLOR, type DeckInfo, type DeckLive, type Side } from "./types";
 
 export interface DeckStripProps {
@@ -14,6 +16,9 @@ export interface DeckStripProps {
   onNext: (side: Side) => void;
   onToggleLive: (side: Side) => void;
   onToggleRelay: () => void;
+  onDropTrack?: (side: Side, trackId: string) => void;
+  onDropSet?: (side: Side, setId: string) => void;
+  onDropOnline?: (side: Side, track: AudiusTrack) => void;
 }
 
 function DeckCard({
@@ -25,6 +30,9 @@ function DeckCard({
   onToggle,
   onNext,
   onToggleLive,
+  onDropTrack,
+  onDropSet,
+  onDropOnline,
 }: {
   side: Side;
   info: DeckInfo;
@@ -34,7 +42,11 @@ function DeckCard({
   onToggle: () => void;
   onNext: () => void;
   onToggleLive: () => void;
+  onDropTrack?: (trackId: string) => void;
+  onDropSet?: (setId: string) => void;
+  onDropOnline?: (track: AudiusTrack) => void;
 }) {
+  const [over, setOver] = useState(false);
   const color = DECK_COLOR[side];
   const loaded = info.title !== null;
   const pos = Math.min(live.pos, live.dur || live.pos);
@@ -42,13 +54,44 @@ function DeckCard({
   const pct = dur > 0 ? Math.min(100, (pos / dur) * 100) : 0;
   const state = onAir ? "En antenne" : live.playing ? "En lecture" : loaded ? "En pause" : "Vide";
 
+  const handleDragOver = (e: DragEvent) => {
+    if (!hasAnyStudioDrag(e.dataTransfer)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "copy";
+    setOver(true);
+  };
+
+  const handleDrop = (e: DragEvent) => {
+    if (!hasAnyStudioDrag(e.dataTransfer)) return;
+    e.preventDefault();
+    setOver(false);
+    const online = readOnlineDrag<AudiusTrack>(e.dataTransfer);
+    const { ids, meta } = readTrackDrag(e.dataTransfer);
+    endDrag();
+    if (online) {
+      onDropOnline?.(online);
+      return;
+    }
+    if (meta?.source === "set-item" && meta.setId && onDropSet) {
+      onDropSet(meta.setId);
+      return;
+    }
+    if (ids[0]) onDropTrack?.(ids[0]);
+  };
+
   return (
     <div
-      className="hw-panel flex min-w-0 flex-col gap-2 p-2.5"
-      style={{ boxShadow: `inset 3px 0 0 ${color}`, borderColor: onAir ? color : undefined }}
+      data-over={over || undefined}
+      onDragOver={handleDragOver}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false);
+      }}
+      onDrop={handleDrop}
+      className="pl-deck-drop hw-panel flex min-w-0 flex-col gap-2 p-2.5"
+      style={{ boxShadow: `inset 3px 0 0 ${color}`, borderColor: over || onAir ? color : undefined }}
     >
       <div className="flex items-center gap-3">
-        <Cover art={info.art} name={info.title ?? "Deck"} camelot={info.camelot} size={52} rounded={8} />
+        <Cover art={info.art} name={info.title ?? "Deck"} camelot={info.camelot} size={76} rounded={10} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <span className="hw-cap">
@@ -121,7 +164,7 @@ function DeckCard({
           <span className="hw-cap">
             À suivre
           </span>
-          <Cover art={info.next.art} name={info.next.title} size={22} rounded={4} />
+          <Cover art={info.next.art} name={info.next.title} size={36} rounded={6} />
           <span className="min-w-0 truncate text-[11px] text-neutral-300" title={info.next.title}>
             {info.next.title}
           </span>
@@ -196,6 +239,9 @@ export function DeckStrip(props: DeckStripProps) {
               onToggle={() => props.onToggle(s)}
               onNext={() => props.onNext(s)}
               onToggleLive={() => props.onToggleLive(s)}
+              onDropTrack={props.onDropTrack ? (id) => props.onDropTrack!(s, id) : undefined}
+              onDropSet={props.onDropSet ? (setId) => props.onDropSet!(s, setId) : undefined}
+              onDropOnline={props.onDropOnline ? (t) => props.onDropOnline!(s, t) : undefined}
             />
           ))}
         </div>

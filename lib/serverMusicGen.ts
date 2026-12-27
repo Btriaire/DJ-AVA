@@ -17,7 +17,7 @@ const WHERE: Record<GenEngine, { python: string; script: string; model: string; 
   ace: { python: "ACE-Music-V1-Flash/.venv/bin/python", script: "acestep.py", model: "models/ace-step", needs: "acestep-v15-turbo/model.safetensors" },
   flash: { python: "ACE-Music-V1-Flash/.venv/bin/python", script: "acemusic_flash.py", model: "models/ace-music", needs: "dit/weights.safetensors" },
 };
-const limitMs = (p: GenPlan) => 60_000 * 20 * (p.studio ? p.studio.count + 1 : p.seconds > 120 ? 2 : 1); // five minutes of song, twice
+const limitMs = (p: GenPlan) => 60_000 * Math.max(20, Math.ceil(p.seconds / 8)) * (p.studio ? p.studio.count + 1 : p.seconds > 120 ? 2 : 1); // scales safely up to 6-minute songs, twice
 
 export interface GenJob { state: "wait" | "run" | "done" | "error"; pct: number; error?: string; wav?: Buffer; child?: ChildProcess; stop?: boolean }
 const held = globalThis as { djsynthGen?: Map<string, GenJob> }; // each route may carry its own copy of this file

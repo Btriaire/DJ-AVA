@@ -2,8 +2,8 @@
 import type { Stereo } from "@/lib/studioSong";
 
 export const FX = [
-  ["pump", "Pompage", "Le son s'efface à chaque temps, comme sous une grosse caisse."], ["gate", "Hachoir", "Découpe le son en doubles croches."], ["shuffle", "Remanier", "Rejoue les tranches de chaque mesure dans un autre ordre."], ["stutter", "Bégaiement", "Répète un éclat à la fin de chaque mesure."], ["half", "Demi-vitesse", "Deux fois plus lent et plus grave, mesure par mesure."],
-  ["reverse", "À l'envers", "Joue le passage à l'envers."], ["rise", "Montée", "Les graves disparaissent peu à peu."], ["open", "Ouverture", "Le son étouffé s'ouvre peu à peu."], ["echo", "Écho", "Des répétitions en croches pointées, d'un côté à l'autre."], ["lofi", "Lo-fi", "Un vieil échantillonneur."], ["tape", "Arrêt de bande", "Ralentit jusqu'à l'arrêt à la fin du passage."],
+  ["pump", "Pompage", "Le son s'efface à chaque temps, comme sous une grosse caisse."], ["gate", "Hachoir", "Découpe le son en doubles croches."], ["chop", "Saccade 1/8", "Découpe syncopée club en croches."], ["shuffle", "Remanier", "Rejoue les tranches de chaque mesure dans un autre ordre."], ["stutter", "Bégaiement", "Répète un éclat à la fin de chaque mesure."], ["half", "Demi-vitesse", "Deux fois plus lent et plus grave, mesure par mesure."],
+  ["reverse", "À l'envers", "Joue le passage à l'envers."], ["rise", "Montée", "Les graves disparaissent peu à peu."], ["open", "Ouverture", "Le son étouffé s'ouvre peu à peu."], ["wash", "Nappe / Reverb", "Reverb diffuse qui monte progressivement sur le passage."], ["echo", "Écho", "Des répétitions en croches pointées, d'un côté à l'autre."], ["chorus", "Chorus stéréo", "Élargissement analogique riche type synthé/voix Logic."], ["saturate", "Chaleur bande", "Saturation analogique douce qui épaissit le signal."], ["phaser", "Phaser", "Balayage de phase psychédélique synchronisé au tempo."], ["autopan", "Auto-Pan", "Mouvement stéréo gauche-droite calé sur le rythme."], ["octave", "Octave bas", "Ajoute une sous-octave lourde sur le passage."], ["lofi", "Lo-fi", "Un vieil échantillonneur."], ["tape", "Arrêt de bande", "Ralentit jusqu'à l'arrêt à la fin du passage."],
 ] as const;
 export type FxKind = (typeof FX)[number][0];
 export interface Grid { beat: number; phase: number } // seconds; phase: where a beat falls after 0
@@ -33,6 +33,28 @@ export function applyFx(s: Stereo, kind: FxKind, amount: number, rate: number, g
   };
   if (kind === "pump") each((i) => 1 - a * (1 - Math.min(1, inBeat(i) / 0.65)) ** 1.5);
   else if (kind === "gate") { let g = 1; const on = [1, 0, 1, 1, 1, 0, 1, 0]; each((i) => { const q = inBeat(i) * 4, b = Math.floor((i - first) / beat) & 1; g += ((on[b * 4 + Math.floor(q)] && q % 1 < 0.7 ? 1 : 1 - a) - g) * 0.01; return g; }); }
+  else if (kind === "chop") { let g = 1; const pat = [1, 0, 1, 1, 0, 1, 1, 0]; each((i) => { const step = Math.floor(((i - first) / (beat / 2)) % 8 + 8) % 8; g += ((pat[step] ? 1 : 1 - a * 0.95) - g) * 0.015; return g; }); }
+  else if (kind === "wash") {
+    const d1 = Math.max(1, Math.round(rate * 0.037)), d2 = Math.max(1, Math.round(rate * 0.059)), d3 = Math.max(1, Math.round(rate * 0.083));
+    const bufL = new Float32Array(n), bufR = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const wet = a * (0.25 + 0.75 * (i / Math.max(1, n)));
+      const fbL = (i >= d1 ? bufL[i - d1] * 0.45 : 0) + (i >= d3 ? bufR[i - d3] * 0.38 : 0);
+      const fbR = (i >= d2 ? bufR[i - d2] * 0.45 : 0) + (i >= d1 ? bufL[i - d1] * 0.38 : 0);
+      bufL[i] = Math.tanh(s[0][i] + fbL);
+      bufR[i] = Math.tanh(s[1][i] + fbR);
+      out[0][i] = s[0][i] * (1 - wet * 0.5) + bufL[i] * wet * 0.7;
+      out[1][i] = s[1][i] * (1 - wet * 0.5) + bufR[i] * wet * 0.7;
+    }
+  } else if (kind === "octave") {
+    for (let i = 0; i < n; i++) {
+      const p = i * 0.5, k = Math.floor(p), x = p - k;
+      for (let c = 0; c < 2; c++) {
+        const sub = (s[c][k] ?? 0) * (1 - x) + (s[c][k + 1] ?? 0) * x;
+        out[c][i] = s[c][i] * (1 - 0.35 * a) + sub * (0.75 * a);
+      }
+    }
+  }
   else if (kind === "half") from((i) => { const b = i - first, at = Math.floor(b / bar) * bar; return first + at + (b - at) / 2; }, (i) => { const b = (i - first) / bar; return slice((b - Math.floor(b)) * bar, bar); });
   else if (kind === "reverse") from((i) => n - 1 - i);
   else if (kind === "stutter") from((i) => { const b = (i - first) / bar, at = Math.floor(b), x = (b - at) * 4, start = a > 0.5 ? 2 : 3; return x < start ? i : first + (at * 4 + start) * beat + (((x - start) * beat) % (beat / 4)); }, (i) => { const b = (i - first) / bar, x = (b - Math.floor(b)) * 4; return x < (a > 0.5 ? 2 : 3) ? 1 : slice((x * beat) % (beat / 4), beat / 4); });
@@ -42,6 +64,48 @@ export function applyFx(s: Stereo, kind: FxKind, amount: number, rate: number, g
   } else if (kind === "rise") sweep((x) => 20 * (1 + a * 250) ** x, true);
   else if (kind === "open") sweep((x) => { const low = 2000 * (0.05 ** a); return low * (18000 / low) ** x; }, false);
   else if (kind === "echo") { const d = Math.round(beat * 0.75), l = new Float32Array(n), r = new Float32Array(n); for (let i = 0; i < n; i++) { l[i] = (s[0][i] + s[1][i]) * 0.5 * a + (i >= d ? r[i - d] * 0.55 : 0); r[i] = i >= d ? l[i - d] * 0.8 : 0; out[0][i] = s[0][i] + (i >= d ? l[i - d] : 0) * 0.7; out[1][i] = s[1][i] + r[i] * 0.7; } }
+  else if (kind === "chorus") {
+    const base = 0.014 * rate, depth = 0.006 * rate * a;
+    for (let i = 0; i < n; i++) {
+      const lfoL = Math.sin((2 * Math.PI * 0.65 * i) / rate);
+      const lfoR = Math.sin((2 * Math.PI * 0.65 * i) / rate + Math.PI * 0.66);
+      const pL = i - (base + depth * lfoL), pR = i - (base + depth * lfoR);
+      const kL = Math.floor(pL), kR = Math.floor(pR);
+      const wL = kL >= 0 && kL + 1 < n ? s[0][kL] * (1 - (pL - kL)) + s[0][kL + 1] * (pL - kL) : 0;
+      const wR = kR >= 0 && kR + 1 < n ? s[1][kR] * (1 - (pR - kR)) + s[1][kR + 1] * (pR - kR) : 0;
+      out[0][i] = s[0][i] * (1 - 0.35 * a) + wL * (0.65 * a);
+      out[1][i] = s[1][i] * (1 - 0.35 * a) + wR * (0.65 * a);
+    }
+  } else if (kind === "saturate") {
+    const drive = 1 + a * 6.5;
+    const norm = Math.tanh(drive);
+    for (let i = 0; i < n; i++) {
+      out[0][i] = Math.tanh(s[0][i] * drive) / norm;
+      out[1][i] = Math.tanh(s[1][i] * drive) / norm;
+    }
+  } else if (kind === "phaser") {
+    for (let c = 0; c < 2; c++) {
+      let y1 = 0, y2 = 0, y3 = 0, y4 = 0, x1 = 0, x2 = 0, x3 = 0, x4 = 0;
+      for (let i = 0; i < n; i++) {
+        const lfo = 0.5 + 0.5 * Math.sin((2 * Math.PI * (i - first)) / (bar * 2) + c * 0.7);
+        const f = 300 + lfo * 2400;
+        const w = Math.tan((Math.PI * Math.min(f, rate * 0.4)) / rate);
+        const ap = (1 - w) / (1 + w);
+        const x0 = s[c][i];
+        const a1 = -ap * x0 + x1 + ap * y1; x1 = x0; y1 = a1;
+        const a2 = -ap * a1 + x2 + ap * y2; x2 = a1; y2 = a2;
+        const a3 = -ap * a2 + x3 + ap * y3; x3 = a2; y3 = a3;
+        const a4 = -ap * a3 + x4 + ap * y4; x4 = a3; y4 = a4;
+        out[c][i] = x0 * (1 - 0.45 * a) + a4 * (0.65 * a);
+      }
+    }
+  } else if (kind === "autopan") {
+    for (let i = 0; i < n; i++) {
+      const pan = Math.sin((2 * Math.PI * (i - first)) / (beat * 2)) * a;
+      out[0][i] = s[0][i] * (1 - Math.max(0, pan) * 0.85);
+      out[1][i] = s[1][i] * (1 - Math.max(0, -pan) * 0.85);
+    }
+  }
   else if (kind === "lofi") { const hold = 1 + Math.round(a * 9), q = 2 ** (12 - a * 7), k = 1 - 0.5 * a; for (let c = 0; c < 2; c++) { let v = 0, y = 0; for (let i = 0; i < n; i++) { if (i % hold === 0) v = Math.round(s[c][i] * q) / q; y += (v - y) * k; out[c][i] = y; } } }
   else { const len = Math.min(n, beat * (1 + 3 * a)), at = n - len; from((i) => { const x = i - at; return x < 0 ? i : at + x - (x * x) / (2 * len); }, (i) => (i < at ? 1 : Math.min(1, (3 * (n - i)) / len))); }
   let top = 0; for (const c of out) for (let i = 0; i < n; i++) top = Math.max(top, Math.abs(c[i]));

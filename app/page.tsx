@@ -38,6 +38,9 @@ import { CpuMeter } from "@/components/CpuMeter";
 import { JamMacroBar, JamKeysHost } from "@/components/jam/JamMacroBar";
 import { HoldButton } from "@/components/HoldButton";
 import { Splash } from "@/components/Splash";
+import { ShortcutHelp } from "@/components/ShortcutHelp";
+import { isEditableTarget } from "@/lib/uiHelpers";
+import type { AtelierMode } from "@/components/atelier/AtelierView";
 import {
   IconMixer,
   IconRadio,
@@ -58,6 +61,7 @@ import {
   IconSidebar,
   IconChevronLeft,
   IconChevronRight,
+  IconWaveform,
 } from "@/components/Icons";
 import dynamic from "next/dynamic";
 
@@ -179,13 +183,20 @@ export default function Home() {
   const [view, setView] = useState<(typeof VIEWS)[number][0]>("console"); // top-level workspace
   const [launchTick, setLaunchTick] = useState(0);
   const [atelierSeen, setAtelierSeen] = useState(false); // the Atelier stays mounted (hidden) once opened, so its session survives tab switches
+  const [atelierMode, setAtelierMode] = useState<AtelierMode>("cells");
+  const [atelierModeSignal, setAtelierModeSignal] = useState<{ mode: AtelierMode; seq: number } | null>(null);
   const [engineGen, setEngineGen] = useState(0); // bumps on each new engine: remounts the Atelier on fresh audio objects
-  if (view === "atelier" && !atelierSeen) setAtelierSeen(true);
   const [oneClick, setOneClick] = useState(false);
   const [explorerSeen, setExplorerSeen] = useState(false), [exploreAsk, setExploreAsk] = useState({ q: "", n: 0 }); // the Explorer keeps its pages too
-  if (view === "explorer" && !explorerSeen) setExplorerSeen(true);
+  const [openMenu, setOpenMenu] = useState<"config" | "modules" | "help" | null>(null);
+  const headerMenusRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => { // any search field may continue in the Explorer
-    const open = (e: Event) => { setOneClick(false); setExploreAsk((a) => ({ q: String((e as CustomEvent).detail ?? ""), n: a.n + 1 })); setView("explorer"); };
+    const open = (e: Event) => {
+      setOneClick(false);
+      setExplorerSeen(true);
+      setExploreAsk((a) => ({ q: String((e as CustomEvent).detail ?? ""), n: a.n + 1 }));
+      setView("explorer");
+    };
     window.addEventListener("djsynth:explore", open);
     return () => window.removeEventListener("djsynth:explore", open);
   }, []);
@@ -209,7 +220,6 @@ export default function Home() {
       return next;
     });
   }
-  const [showConfig, setShowConfig] = useState(false);
   function readShowYouTube(): boolean {
     try {
       const raw = localStorage.getItem("djsynth.config.v1");
@@ -312,7 +322,6 @@ export default function Home() {
   const [normFlash, setNormFlash] = useState(false);
 
   // --- Optional modules: all hidden by default, added on-the-fly ---------------
-  const [showModulePicker, setShowModulePicker] = useState(false);
   const layout = useModules({ view, setView, deckClosed, setDeckClosed }), { modules, rack } = layout;
   // Stable callback so the memoized MediaLibrary isn't re-rendered (and its rows
   // remounted) by the 60fps `tick` loop — remounting mid-click was cancelling
@@ -328,6 +337,22 @@ export default function Home() {
   // MediaLibrary reloads its in-memory copy from localStorage.
   const [libRefresh, setLibRefresh] = useState(0);
   const bumpLib = useCallback(() => setLibRefresh((n) => n + 1), []);
+
+  const goView = useCallback((next: (typeof VIEWS)[number][0], opts?: { atelierMode?: AtelierMode }) => {
+    setView(next);
+    setOpenMenu(null);
+    if (next === "atelier") {
+      setAtelierSeen(true);
+      if (opts?.atelierMode) {
+        setAtelierMode(opts.atelierMode);
+        setAtelierModeSignal((s) => ({ mode: opts.atelierMode!, seq: (s?.seq ?? 0) + 1 }));
+      }
+    } else if (next === "explorer") {
+      setExplorerSeen(true);
+    }
+    if (next === "playlist") setLibRefresh((n) => n + 1);
+    else if (next !== "console" && next !== "atelier") setShowLibrary(false);
+  }, []);
 
   // a set made in Préparation or Radio-AVA: the Playlist view opens it (and starts it, unless dest is "open")
   function launchSet(dest: "relay" | "A" | "B" | "open", id: string) {
@@ -720,15 +745,54 @@ export default function Home() {
       }
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") clearZoom();
+      if (e.key === "Escape") {
+        clearZoom();
+        setOpenMenu(null);
+      }
+    };
+    const onOutside = (e: PointerEvent) => {
+      if (headerMenusRef.current && !headerMenusRef.current.contains(e.target as Node)) {
+        setOpenMenu((m) => (m === "config" || m === "modules" ? null : m));
+      }
     };
     document.addEventListener("dblclick", onDbl);
     document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onOutside);
     return () => {
       document.removeEventListener("dblclick", onDbl);
       document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onOutside);
     };
   }, []);
+
+  // Global keyboard shortcuts: ? (help), Alt+1..8 (switch views)
+  useEffect(() => {
+    if (!ready) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (isEditableTarget(e.target)) return;
+      if (e.key === "?" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        setOpenMenu((m) => (m === "help" ? null : "help"));
+        return;
+      }
+      if (e.altKey && !e.ctrlKey && !e.metaKey && e.key >= "1" && e.key <= "8") {
+        e.preventDefault();
+        const idx = Number(e.key) - 1;
+        if (idx === 7) goView("atelier", { atelierMode: "ace" });
+        else if (VIEWS[idx]) {
+          const id = VIEWS[idx][0];
+          goView(id, id === "atelier" ? { atelierMode: atelierMode === "ace" ? "cells" : atelierMode } : undefined);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [ready, goView, atelierMode]);
+
+  function startAndGo(next: (typeof VIEWS)[number][0], opts?: { atelierMode?: AtelierMode }) {
+    init();
+    goView(next, opts);
+  }
 
   const rackNodes: Record<string, ReactNode> = !engine ? {} : {
     stemprep: modules.stemprep && <StemPrepPanel engine={engine} />,
@@ -809,88 +873,48 @@ export default function Home() {
 
         {ready && (
           <nav className="flex max-w-full gap-1 overflow-x-auto p-0.5" aria-label="Pages">
-            {VIEWS.map(([id, name, Icon, title]) => (
-              <button key={id} type="button" aria-current={view === id ? "page" : undefined} className={`hw-btn inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3.5 ${view === id ? "hw-btn-on" : ""}`} title={title}
-                onClick={() => { setView(id); if (id === "playlist") setLibRefresh((n) => n + 1); else if (id !== "console" && id !== "atelier") setShowLibrary(false); }}>
-                <Icon className="h-3.5 w-3.5" />
-                <span>{name}</span>
-              </button>
-            ))}
+            {VIEWS.map(([id, name, Icon, title], idx) => {
+              const activePage = id === "atelier" ? view === "atelier" && atelierMode !== "ace" : view === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-current={activePage ? "page" : undefined}
+                  className={`hw-btn inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3 ${activePage ? "hw-btn-on" : ""}`}
+                  title={`${title} (Alt+${idx + 1})`}
+                  onClick={() =>
+                    goView(id, id === "atelier" ? { atelierMode: atelierMode === "ace" ? "cells" : atelierMode } : undefined)
+                  }
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  <span>{name}</span>
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              aria-current={view === "atelier" && atelierMode === "ace" ? "page" : undefined}
+              className={`hw-btn inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3 ${view === "atelier" && atelierMode === "ace" ? "hw-btn-on" : ""}`}
+              title="AVA Music Studio : créer, prolonger, remixer et maîtriser tes morceaux (Alt+8)"
+              onClick={() => goView("atelier", { atelierMode: "ace" })}
+            >
+              <IconWaveform className="h-3.5 w-3.5" />
+              <span>AVA Studio</span>
+            </button>
           </nav>
         )}
 
-        <div className="flex flex-wrap items-center gap-2">
-          <LcdClock />
-          <div className="flex gap-0.5" role="group" aria-label="Apparence">
-            {(
-              [
-                ["carbon", "Carbone"],
-                ["vinyl", "Vinyle"],
-                ["neon", "Néon"],
-              ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                onClick={() => chooseSkin(key)}
-                aria-pressed={skin === key}
-                className={`hw-btn px-2 ${skin === key ? "hw-btn-on" : ""}`}
-                title={`Skin ${label}`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
+        <div ref={headerMenusRef} className="flex flex-wrap items-center gap-1.5">
           {ready && engine && (
             <DeckTimers deckA={engine.deckA} deckB={engine.deckB} colorA="#38bdf8" colorB="#f59e0b" />
           )}
 
-          <MemoryGauge />
-          <DjLiveControl />
+          {(view === "console" || view === "platine") && <DjLiveControl />}
           <RecoveryNotice />
 
-          {ready && (
-            <button
-              onClick={recoverSound}
-              disabled={recovering}
-              className="hw-btn inline-flex items-center gap-1.5 px-2.5"
-              title="Le son a coupé ? Recrée le moteur audio en gardant tes morceaux"
-            >
-              <IconRefresh className={`w-3.5 h-3.5 ${recovering ? "animate-spin" : ""}`} />
-              <span>{recovering ? "Audio…" : "Audio Reset"}</span>
-            </button>
-          )}
+          {ready && engine && (view === "console" || view === "platine") && <MasterRecorder engine={engine} />}
 
-          {ready && (
-            <div className="flex items-center gap-1">
-              <button
-                onClick={saveState}
-                disabled={!!stateBusy}
-                className="hw-btn inline-flex items-center gap-1 px-2.5"
-                title="Sauvegarder l'état complet du mix"
-              >
-                <IconSave className="w-3.5 h-3.5" />
-                <span>{stateBusy === "save" ? "Save…" : "Sauver"}</span>
-              </button>
-              {savedExists && (
-                <button
-                  onClick={restoreState}
-                  disabled={!!stateBusy}
-                  className="hw-btn inline-flex items-center gap-1 px-2.5"
-                  title="Restaurer le dernier état sauvegardé"
-                >
-                  <IconDownload className="w-3.5 h-3.5" />
-                  <span>{stateBusy === "load" ? "Charger…" : "Charger"}</span>
-                </button>
-              )}
-              {stateFlash && (
-                <span className="text-[10px] font-bold text-led">{stateFlash}</span>
-              )}
-              {engine && <MasterRecorder engine={engine} />}
-            </div>
-          )}
-
-          {ready && (
+          {ready && (view === "console" || view === "platine") && (
             <HoldButton
               onConfirm={panic}
               holdMs={700}
@@ -903,16 +927,16 @@ export default function Home() {
           {ready && view === "console" && (
             <button
               onClick={toggleSidebarLibrary}
-              className={`hw-btn inline-flex items-center gap-1.5 px-3 ${sidebarLibrary ? "hw-btn-on " : ""}`}
+              className={`hw-btn inline-flex items-center gap-1.5 px-2.5 ${sidebarLibrary ? "hw-btn-on" : ""}`}
               title="Afficher / masquer la bibliothèque à gauche de la console"
             >
               <IconSidebar className="w-3.5 h-3.5" />
-              <span>Bibliothèque à gauche</span>
+              <span className="hidden xl:inline">Bibliothèque</span>
             </button>
           )}
 
           {ready && view !== "radio" && (
-            <button onClick={() => setOneClick(true)} className="hw-btn hw-btn-on inline-flex items-center gap-1.5 px-3" title="One click : choisir une ambiance et lancer un set entier">
+            <button onClick={() => setOneClick(true)} className="hw-btn hw-btn-on inline-flex items-center gap-1.5 px-2.5" title="One click : choisir une ambiance et lancer un set entier">
               <IconPlay className="w-3.5 h-3.5" />
               <span>One click</span>
             </button>
@@ -920,26 +944,27 @@ export default function Home() {
           {ready && view !== "platine" && (
             <button
               onClick={() => setShowLibrary(true)}
-              className="hw-btn inline-flex items-center gap-1.5 px-3"
-              title="Ouvrir la bibliothèque popup complète"
+              className="hw-btn inline-flex items-center gap-1.5 px-2.5"
+              title="Ouvrir la recherche et bibliothèque en fenêtre rapide"
             >
               <IconMusic className="w-3.5 h-3.5" />
-              <span>Recherche Pop-up</span>
+              <span className="hidden sm:inline">Bibliothèque</span>
             </button>
           )}
 
-          {ready && (
+          {ready && view === "console" && (
             <div className="relative">
               <button
-                onClick={() => setShowModulePicker((v) => !v)}
-                className={`hw-btn inline-flex items-center gap-1.5 px-2.5 ${showModulePicker ? "hw-btn-on" : ""}`}
+                onClick={() => setOpenMenu((m) => (m === "modules" ? null : "modules"))}
+                aria-expanded={openMenu === "modules"}
+                className={`hw-btn inline-flex items-center gap-1.5 px-2.5 ${openMenu === "modules" ? "hw-btn-on" : ""}`}
                 title="Choisir les modules : par usage, favoris, dispositions toutes prêtes"
               >
                 <IconLayers className="w-3.5 h-3.5" />
                 <span>Modules</span>
               </button>
-              {showModulePicker && (
-                <ModulePicker layout={layout} onClose={() => setShowModulePicker(false)} />
+              {openMenu === "modules" && (
+                <ModulePicker layout={layout} onClose={() => setOpenMenu(null)} />
               )}
             </div>
           )}
@@ -947,25 +972,93 @@ export default function Home() {
           {ready && (
             <div className="relative">
               <button
-                onClick={() => setShowConfig((c) => !c)}
-                className={`hw-btn inline-flex items-center gap-1.5 px-2.5 ${showConfig ? "hw-btn-on" : ""}`}
-                title="Configuration"
+                onClick={() => setOpenMenu((m) => (m === "config" ? null : "config"))}
+                aria-expanded={openMenu === "config"}
+                className={`hw-btn inline-flex items-center gap-1.5 px-2.5 ${openMenu === "config" ? "hw-btn-on" : ""}`}
+                title="Configuration, apparence, sauvegarde du mix et réinitialisation audio"
               >
                 <IconSettings className="w-3.5 h-3.5" />
                 <span>Config</span>
               </button>
-              {showConfig && (
-                <div className="hw-panel absolute right-0 top-full z-50 mt-2 w-64 p-3 text-sm">
-                  <div className="hw-cap mb-2">
-                    Configuration Console
+              {openMenu === "config" && (
+                <div className="hw-panel absolute right-0 top-full z-50 mt-2 flex w-72 flex-col gap-3 p-3 text-sm shadow-2xl">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="hw-cap">Console &amp; Système</span>
+                    <LcdClock />
                   </div>
-                  <label className="flex cursor-pointer items-center justify-between gap-3 py-1">
+
+                  <div className="flex flex-col gap-1.5">
+                    <span className="hw-cap">Apparence</span>
+                    <div className="flex gap-1" role="group" aria-label="Apparence">
+                      {(
+                        [
+                          ["carbon", "Carbone"],
+                          ["vinyl", "Vinyle"],
+                          ["neon", "Néon"],
+                        ] as const
+                      ).map(([key, label]) => (
+                        <button
+                          key={key}
+                          onClick={() => chooseSkin(key)}
+                          aria-pressed={skin === key}
+                          className={`hw-btn flex-1 px-2 text-xs ${skin === key ? "hw-btn-on" : ""}`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-1.5 border-t border-white/10 pt-2">
+                    <div className="flex items-center justify-between">
+                      <span className="hw-cap">Session mix</span>
+                      {stateFlash && <span className="text-[10px] font-bold text-led">{stateFlash}</span>}
+                    </div>
+                    <div className="flex gap-1.5">
+                      <button
+                        onClick={saveState}
+                        disabled={!!stateBusy}
+                        className="hw-btn inline-flex flex-1 items-center justify-center gap-1 px-2 text-xs"
+                        title="Sauvegarder l'état complet du mix"
+                      >
+                        <IconSave className="w-3.5 h-3.5" />
+                        <span>{stateBusy === "save" ? "Save…" : "Sauver"}</span>
+                      </button>
+                      {savedExists && (
+                        <button
+                          onClick={restoreState}
+                          disabled={!!stateBusy}
+                          className="hw-btn inline-flex flex-1 items-center justify-center gap-1 px-2 text-xs"
+                          title="Restaurer le dernier état sauvegardé"
+                        >
+                          <IconDownload className="w-3.5 h-3.5" />
+                          <span>{stateBusy === "load" ? "Charger…" : "Charger"}</span>
+                        </button>
+                      )}
+                    </div>
+                    <button
+                      onClick={recoverSound}
+                      disabled={recovering}
+                      className="hw-btn inline-flex items-center justify-center gap-1.5 px-2.5 text-xs"
+                      title="Le son a coupé ? Recrée le moteur audio en gardant tes morceaux"
+                    >
+                      <IconRefresh className={`w-3.5 h-3.5 ${recovering ? "animate-spin" : ""}`} />
+                      <span>{recovering ? "Relance audio…" : "Réinitialiser le moteur audio"}</span>
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 border-t border-white/10 pt-2">
+                    <span className="text-xs text-neutral-300">Mémoire</span>
+                    <MemoryGauge />
+                  </div>
+
+                  <label className="flex cursor-pointer items-center justify-between gap-3 border-t border-white/10 pt-2">
                     <span className="text-xs text-neutral-200">
                       Outil Vidéo YouTube
                     </span>
                     <button
                       onClick={toggleYouTube}
-                      className={`hw-btn px-2 ${showYouTube ? "hw-btn-on" : ""}`}
+                      className={`hw-btn px-2 text-xs ${showYouTube ? "hw-btn-on" : ""}`}
                       style={{ ["--led" as string]: "var(--sk-bad)" }}
                     >
                       {showYouTube ? "On" : "Off"}
@@ -975,6 +1068,19 @@ export default function Home() {
                 </div>
               )}
             </div>
+          )}
+
+          {ready && (
+            <button
+              type="button"
+              onClick={() => setOpenMenu((m) => (m === "help" ? null : "help"))}
+              aria-pressed={openMenu === "help"}
+              aria-label="Raccourcis clavier"
+              title="Raccourcis clavier (?)"
+              className={`hw-btn px-2.5 font-mono text-xs font-bold ${openMenu === "help" ? "hw-btn-on" : ""}`}
+            >
+              ?
+            </button>
           )}
 
           {!ready && (
@@ -991,7 +1097,7 @@ export default function Home() {
                 <button
                   onClick={() => chooseDeviceMode("iphone")}
                   className={`inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold ${deviceMode === "iphone" ? "hw-btn-on" : "text-neutral-400"}`}
-                  title="Démarre avec un seul deck affiché pour mobile"
+                  title="Interface compacte adaptée aux écrans mobiles"
                 >
                   <IconSmartphone className="w-3.5 h-3.5" />
                   <span>Mobile</span>
@@ -1008,6 +1114,20 @@ export default function Home() {
           )}
         </div>
       </header>
+
+      <ShortcutHelp
+        open={openMenu === "help"}
+        activeSection={
+          view === "atelier" && atelierMode === "ace"
+            ? "studio"
+            : view === "radio"
+              ? "radio"
+              : view === "playlist"
+                ? "sets"
+                : "global"
+        }
+        onClose={() => setOpenMenu(null)}
+      />
 
       {ready && engine && (view === "console" || view === "platine") && <><NextUpBar />{view === "console" && <DeckMaps engine={engine} />}</>}
 
@@ -1026,17 +1146,64 @@ export default function Home() {
       )}
 
       {!ready ? (
-        <div className="flex h-[60vh] items-center justify-center text-center text-neutral-500">
-          <div>
-            <p className="text-lg">Clique sur « Démarrer l&apos;audio »</p>
-            <p className="text-sm">
-              puis charge un fichier sur chaque deck (le navigateur exige un geste pour activer le
-              son).
-            </p>
+        <div className="flex min-h-[65vh] items-center justify-center p-4">
+          <div className="hw-panel flex w-full max-w-xl flex-col items-center gap-5 p-6 text-center sm:p-8">
+            <div className="flex flex-col items-center gap-1.5">
+              <span className="hw-cap">DJ-AVA · Studio &amp; Console</span>
+              <h2 className="text-2xl font-black tracking-tight text-white">Prêt à mixer ou créer</h2>
+              <p className="text-xs text-neutral-400">
+                Un clic active le moteur audio et ouvre directement l&apos;espace de ton choix.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={init}
+              autoFocus
+              className="hw-go inline-flex min-h-12 items-center gap-2 px-7 text-sm font-black"
+            >
+              <IconPower className="h-4 w-4" />
+              <span>Démarrer DJ-AVA</span>
+            </button>
+
+            <div className="grid w-full grid-cols-2 gap-2.5 sm:grid-cols-4">
+              <button
+                type="button"
+                onClick={() => startAndGo("console")}
+                className="hw-btn flex flex-col items-center gap-1.5 py-3 text-xs font-bold"
+              >
+                <IconMixer className="h-5 w-5 text-led" />
+                <span>Console DJ</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => startAndGo("radio")}
+                className="hw-btn flex flex-col items-center gap-1.5 py-3 text-xs font-bold"
+              >
+                <IconRadio className="h-5 w-5 text-led" />
+                <span>Radio-AVA</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => startAndGo("playlist")}
+                className="hw-btn flex flex-col items-center gap-1.5 py-3 text-xs font-bold"
+              >
+                <IconPlaylist className="h-5 w-5 text-led" />
+                <span>Sets DJ</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => startAndGo("atelier", { atelierMode: "ace" })}
+                className="hw-btn flex flex-col items-center gap-1.5 py-3 text-xs font-bold"
+              >
+                <IconWaveform className="h-5 w-5 text-led" />
+                <span>AVA Studio</span>
+              </button>
+            </div>
           </div>
         </div>
       ) : (
-        engine && (<>{explorerSeen && (<div hidden={view !== "explorer"}><ExploreView key={engineGen} engine={engine} active={view === "explorer"} asked={exploreAsk} onLibrary={bumpLib} onOpenSet={(id) => launchSet("open", id)} /></div>)}{atelierSeen && (<div hidden={view !== "atelier"}><AtelierView onLibrary={bumpLib} key={engineGen} engine={engine} active={view === "atelier"} /></div>)}<div hidden={view !== "playlist"}><MediaLibrary key={engineGen} engine={engine} onLoaded={bumpTick} stemRefresh={stemRefresh} libRefresh={libRefresh} launchTick={launchTick} splitLayout /></div>{view === "platine" ? (
+        engine && (<>{explorerSeen && (<div hidden={view !== "explorer"}><ExploreView key={engineGen} engine={engine} active={view === "explorer"} asked={exploreAsk} onLibrary={bumpLib} onOpenSet={(id) => launchSet("open", id)} /></div>)}{atelierSeen && (<div hidden={view !== "atelier"}><AtelierView onLibrary={bumpLib} key={engineGen} engine={engine} active={view === "atelier"} modeSignal={atelierModeSignal} onModeChange={setAtelierMode} /></div>)}<div hidden={view !== "playlist"}><MediaLibrary key={engineGen} engine={engine} onLoaded={bumpTick} stemRefresh={stemRefresh} libRefresh={libRefresh} launchTick={launchTick} splitLayout /></div>{view === "platine" ? (
           <PlatineView engine={engine} />
         ) : view === "radio" ? (
           <RadioView onLaunchSet={launchSet} onOpenSets={() => setView("playlist")} />
@@ -1316,29 +1483,35 @@ export default function Home() {
             />
             )}
 
-            {/* Media Database / Crates: positioned directly under the decks & mixer for pro DJ workflow */}
-            <div className={deckClosed.A || deckClosed.B ? "lg:col-span-2" : "lg:col-span-3"}>
-              <MediaLibrary
-                engine={engine}
-                onLoaded={bumpTick}
-                stemRefresh={stemRefresh}
-                libRefresh={libRefresh}
-              />
-            </div>
+            {/* Media Database / Crates: shown directly under the decks only when the left sidebar is collapsed (avoids duplicate mount) */}
+            {!sidebarLibrary && (
+              <div className={deckClosed.A || deckClosed.B ? "lg:col-span-2" : "lg:col-span-3"}>
+                <MediaLibrary
+                  engine={engine}
+                  onLoaded={bumpTick}
+                  stemRefresh={stemRefresh}
+                  libRefresh={libRefresh}
+                />
+              </div>
+            )}
 
             </div>
 
             {/* the module rack: a bar that follows the page, then the open modules in the user's order */}
             <div className={`hw-rack flex flex-col gap-4 ${deckClosed.A || deckClosed.B ? "lg:col-span-2" : "lg:col-span-3"}`}>
-              <ModuleRack nodes={rackNodes} control={rack} onClose={layout.toggle} onAdd={() => setShowModulePicker(true)} top={(seen) => {
+              <ModuleRack nodes={rackNodes} control={rack} onClose={layout.toggle} onAdd={() => setOpenMenu("modules")} top={(seen) => {
                 const jam = ["jambass", "jamvox", "jamsynth", "jambeat"], keys = ["drumlab", "voicechop", "bassslice", "otherslice"], on = (k: string) => modules[k];
                 return jam.some(on) ? <div hidden={!jam.some((k) => seen.includes(k))}><JamMacroBar engine={engine} /></div> : keys.some(on) && <JamKeysHost engine={engine} />;
               }} />
               <RhythmRunner engine={engine} />
             </div>
 
-            {/* optional video tool — toggled in Config (⚙) */}
-            {showYouTube && <YouTubeDeck />}
+            {/* optional video tool — toggled in Config */}
+            {showYouTube && (
+              <div className={deckClosed.A || deckClosed.B ? "lg:col-span-2" : "lg:col-span-3"}>
+                <YouTubeDeck />
+              </div>
+            )}
             </div>
           </div>
         )}</>)

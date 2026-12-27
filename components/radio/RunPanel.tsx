@@ -114,8 +114,8 @@ export function RunPanel({ state, onCancel, onRegenerate, onMore, canExtend, onA
                 {mine.length > 0 && (
                   <ul className="flex flex-col gap-1 pl-8">
                     {mine.map((i) => (
-                      <li key={i.key} className="flex items-center gap-2 text-[12px]">
-                        <Cover art={i.art} name={i.title} camelot={i.camelot} size={20} rounded={4} />
+                      <li key={i.key} className="flex items-center gap-2.5 py-0.5 text-[12px]">
+                        <Cover art={i.art} name={i.title} camelot={i.camelot} size={64} rounded={8} />
                         <span className="min-w-0 flex-1 truncate text-neutral-300" title={i.title}>
                           {i.title}
                         </span>

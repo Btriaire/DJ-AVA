@@ -1,12 +1,42 @@
-/* Sets: what the shared sheet (app/technic.css) does not have */
+/* Sets: unified 3-pane DJ Set Studio */
+.pl-topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; padding: 10px 12px; }
+.pl-studio { display: grid; gap: 12px; align-items: start; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1024px) {
+  .pl-studio-3 { grid-template-columns: minmax(0, 1fr) minmax(340px, 430px); }
+  .pl-studio-3 .pl-sidebar { grid-column: 1 / -1; }
+}
+@media (min-width: 1280px) {
+  .pl-studio-3 { grid-template-columns: 252px minmax(0, 1fr) minmax(350px, 430px); }
+  .pl-studio-3 .pl-sidebar { grid-column: auto; position: sticky; top: 8px; }
+  .pl-studio-2 { grid-template-columns: 252px minmax(0, 1fr); }
+  .pl-studio-2 .pl-sidebar { position: sticky; top: 8px; }
+}
+.pl-src-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.pl-src-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 0 8px; font-size: 12px; font-weight: 700; }
+.pl-express { display: flex; flex-direction: column; gap: 8px; padding: 8px 10px; }
 .pl-chips { display: flex; flex-wrap: wrap; gap: 6px; } .pl-chips small { margin-left: 4px; font-size: 11px; color: var(--sk-soft); }
 .pl-tab-count { padding: 0 6px; font-family: var(--font-mono); font-size: 11px; line-height: 16px; background: var(--sk-well); border-radius: 2px; }
+.pl-cover-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(188px, 1fr)); gap: 14px; }
+.pl-cover-card { transition: transform 180ms ease-out, box-shadow 180ms ease-out; }
+.pl-cover-card:hover { transform: scale(1.015); box-shadow: 0 8px 24px oklch(0 0 0 / 0.35); }
+@media (max-width: 640px) { .pl-cover-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } }
 /* the actions of a line stay visible but quiet, and light up with it */
-@media (hover: hover) { .pl-row:not(:hover, :focus-within) .pl-row-actions { opacity: 0.8; } }
+@media (hover: hover) { .pl-row:not(:hover, :focus-within) .pl-row-actions { opacity: 0.85; } }
 /* where a dragged song will land */
 .pl-drop-line { flex-shrink: 0; height: 3px; background: var(--sk-led); border-radius: 1px; }
 /* a set of the rail: the whole card takes drops, the title selects it */
-.pl-set[data-active="true"] { background: color-mix(in oklab, var(--sk-led) 10%, var(--sk-front)); border-color: color-mix(in oklab, var(--sk-led) 55%, var(--sk-line)); box-shadow: inset 3px 0 0 var(--sk-led); }
+.pl-set[data-active="true"] { background: color-mix(in oklab, var(--sk-led) 12%, var(--sk-front)); border-color: color-mix(in oklab, var(--sk-led) 55%, var(--sk-line)); box-shadow: inset 3px 0 0 var(--sk-led); }
 /* the DJ's mark on a song */
 .pl-stars { display: inline-flex; } .pl-stars > button { display: inline-grid; place-items: center; width: 24px; height: 24px; color: oklch(0.66 var(--tone)); border-radius: 2px; } .pl-stars > button:is([data-on="true"], :hover) { color: var(--sk-led); }
 .pl-tag { padding: 1px 6px; font-size: 11px; color: var(--sk-led); background: var(--sk-well); border-radius: 2px; }
+/* Universal drag-and-drop cues across Sets, Categories, Decks, and Cover Grid */
+.pl-cat-chip { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 4px 8px; font-size: 11px; font-weight: 700; color: var(--sk-ink); background: var(--sk-well); border: 1px solid var(--sk-line); border-radius: 6px; cursor: grab; transition: border-color 120ms, background 120ms, transform 120ms; }
+.pl-cat-chip:hover { border-color: color-mix(in oklab, var(--sk-led) 55%, var(--sk-line)); background: color-mix(in oklab, var(--sk-led) 10%, var(--sk-well)); }
+.pl-cat-chip:active { cursor: grabbing; }
+.pl-cat-chip[data-active="true"] { border-color: var(--sk-led); background: color-mix(in oklab, var(--sk-led) 18%, var(--sk-front)); color: #fff; }
+.pl-cat-chip[data-over="true"],
+.pl-drop-zone[data-over="true"],
+.pl-deck-drop[data-over="true"],
+.pl-cover-card[data-over="true"] { outline: 2px solid var(--sk-led); outline-offset: 1px; background: color-mix(in oklab, var(--sk-led) 18%, var(--sk-front)); transform: scale(1.015); }
+.pl-set[data-over="true"] { outline: 2px solid var(--sk-led); background: color-mix(in oklab, var(--sk-led) 22%, var(--sk-front)); }
+.pl-drop-btn[data-over="true"] { outline: 2px solid var(--sk-led); background: color-mix(in oklab, var(--sk-led) 26%, var(--sk-front)); }

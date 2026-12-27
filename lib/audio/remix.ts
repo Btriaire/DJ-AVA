@@ -444,7 +444,7 @@ export class Remix extends JamModule {
         if (pos + LEAD + tr.lead >= endT) {
           this.rampsFor = nextIdx;
           const t = this.opts.transitions ? this.resolveTrans(nextIdx, this.idx).spec : null;
-          this.rampStems(d, this.idx + 1, tr, t && t.style === "cut" ? 0.25 * t.beats * (60 / (d.bpm || 120)) : 0);
+          this.rampStems(d, nextIdx, tr, t && t.style === "cut" ? 0.25 * t.beats * (60 / (d.bpm || 120)) : 0);
         }
       }
       if (cur && pos + LEAD >= endT) {

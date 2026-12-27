@@ -7,7 +7,10 @@ import { searchTracks } from "@/lib/trackSearch";
 import { Fragment, useMemo, useState, type ChangeEvent, type DragEvent, type ReactNode } from "react";
 import type { LibTrack } from "@/lib/library";
 import { BpmChip, Cover, Icon, KeyChip, StemPill, fmtDur } from "../prep/parts";
-import { DECK_COLOR, DRAG_TYPE, type Side, type StemInfo, type TrackMark } from "./types";
+import { compatScore, isTrackCompat } from "@/lib/setCompat";
+import { beginTrackDrag, endDrag, peekDrag, readTrackDrag } from "@/lib/setDrag";
+import type { CategoryFilter } from "./CategoryDock";
+import { DECK_COLOR, type Side, type StemInfo, type TrackMark } from "./types";
 
 export interface LibraryTab { key: string; label: string; color: string }
 export interface LibraryPaneProps {
@@ -38,6 +41,10 @@ export interface LibraryPaneProps {
   inAnySet: ReadonlySet<string>;
   onImport: () => void;
   onListFromIds: (ids: string[], name?: string) => void;
+  compatWith?: { name: string; bpm?: number; camelot?: string } | null;
+  externalFilter?: CategoryFilter | null;
+  onClearExternalFilter?: () => void;
+  onDropRemoveFromSet?: (ids: string[]) => void;
 }
 
 export function LibraryPane({
@@ -68,15 +75,22 @@ export function LibraryPane({
   inAnySet,
   onImport,
   onListFromIds,
+  compatWith,
+  externalFilter,
+  onClearExternalFilter,
+  onDropRemoveFromSet,
 }: LibraryPaneProps) {
+  const [dropRemoveOver, setDropRemoveOver] = useState(false);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<"recent" | "title" | "bpm" | "key" | "theme" | "group" | "stars" | "plays">("recent");
   const [theme, setTheme] = useState("");
   const [group, setGroup] = useState("");
+  const [compatOnly, setCompatOnly] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [openId, setOpenId] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
   const [showMaintenance, setShowMaintenance] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
   const [smart, setSmart] = useState<SmartCollection | null>(null);
   const [newTags, setNewTags] = useState("");
   const [now] = useState(() => Date.now());
@@ -92,8 +106,19 @@ export function LibraryPane({
     // tolerant search (accents, typos, "phrases", -words, bpm:120-130, key:8A...), best match first
     const filtered = searchTracks(pool, query).filter(t =>
       (theme === "" || t.theme === theme) &&
-      (group === "" || t.group === group)
+      (group === "" || t.group === group) &&
+      (!externalFilter ||
+        (externalFilter.kind === "theme"
+          ? t.theme === externalFilter.value
+          : externalFilter.kind === "group"
+            ? t.group === externalFilter.value
+            : !!t.tags?.includes(externalFilter.value))) &&
+      (!compatOnly || !compatWith || (!inSet.has(t.id) && isTrackCompat(compatWith, t)))
     );
+
+    if (compatOnly && compatWith) {
+      return [...filtered].sort((a, b) => compatScore(compatWith, b) - compatScore(compatWith, a));
+    }
 
     return [...filtered].sort((a, b) => {
       switch (sort) {
@@ -115,17 +140,20 @@ export function LibraryPane({
         case "group": return (a.group ?? "").localeCompare(b.group ?? "");
       }
     });
-  }, [pool, query, theme, group, sort]);
+  }, [pool, query, theme, group, sort, compatOnly, compatWith, inSet, externalFilter]);
 
   const themes = useMemo(() => [...new Set(tracks.map(t => t.theme).filter((x): x is string => !!x))], [tracks]);
   const groups = useMemo(() => [...new Set(tracks.map(t => t.group).filter((x): x is string => !!x))], [tracks]);
   const laterCount = useMemo(() => tracks.filter(t => t.later).length, [tracks]);
-  const filtering = query !== "" || theme !== "" || group !== "" || smart !== null;
+  const filtering = query !== "" || theme !== "" || group !== "" || smart !== null || !!externalFilter || (compatOnly && !!compatWith);
 
-  const handleDragStart = (e: DragEvent, id: string) => {
+  const handleDragStart = (e: DragEvent, id: string, title: string) => {
     const ids = selected.has(id) ? [...selected] : [id];
-    e.dataTransfer.setData(DRAG_TYPE, JSON.stringify(ids));
-    e.dataTransfer.effectAllowed = "copy";
+    beginTrackDrag(e.dataTransfer, ids, {
+      source: "library",
+      label: ids.length > 1 ? `${ids.length} titres` : title,
+      count: ids.length,
+    });
   };
 
   const toggleSelect = (id: string) => {
@@ -164,7 +192,9 @@ export function LibraryPane({
     setTheme("");
     setGroup("");
     setSmart(null);
+    setCompatOnly(false);
     setSelected(new Set());
+    onClearExternalFilter?.();
   };
 
   const handleDelete = (id: string) => {
@@ -201,7 +231,33 @@ export function LibraryPane({
   };
 
   return (
-    <div className="hw-panel flex min-w-0 flex-col overflow-hidden">
+    <div
+      className="pl-drop-zone hw-panel flex min-w-0 flex-col overflow-hidden"
+      data-over={dropRemoveOver || undefined}
+      onDragOver={(e) => {
+        if (onDropRemoveFromSet && peekDrag()?.meta.source === "set") {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "move";
+          setDropRemoveOver(true);
+        }
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropRemoveOver(false);
+      }}
+      onDrop={(e) => {
+        if (!onDropRemoveFromSet || peekDrag()?.meta.source !== "set") return;
+        e.preventDefault();
+        setDropRemoveOver(false);
+        const { ids } = readTrackDrag(e.dataTransfer);
+        endDrag();
+        if (ids.length) onDropRemoveFromSet(ids);
+      }}
+    >
+      {dropRemoveOver && (
+        <div className="bg-bad/20 px-3 py-1.5 text-center text-xs font-bold text-white">
+          Relâche ici pour retirer du set ouvert
+        </div>
+      )}
       {/* Where the titles come from */}
       <div className="pl-chips border-b border-line p-2" role="group" aria-label="Source des titres">
         {tabs.map(t => (
@@ -238,90 +294,139 @@ export function LibraryPane({
       {/* Files tab */}
       {tab === "files" && (
         <>
-          <SmartBar tracks={tracks} ctx={ctx} active={smart} onPick={(c) => { setSmart(c); setSelected(new Set()); }} />
-          {/* Toolbar */}
+          {/* Compact search + Compatibles + Filters + Import bar (tracks immediately visible below!) */}
           <div className="flex flex-col gap-2 p-2">
-            <div className="flex gap-2">
+            <div className="flex gap-1.5">
               <div className="relative min-w-0 flex-1">
                 <Icon name="search" className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-neutral-500" size={14} />
                 <input
                   type="text"
-                  className="prep-input min-h-10 w-full pl-8 pr-2 text-xs"
-                  placeholder="Chercher dans la bibliothèque…"
+                  className="prep-input min-h-9 w-full pl-8 pr-7 text-xs"
+                  placeholder="Chercher un titre, BPM, clé…"
                   aria-label="Chercher dans la bibliothèque"
                   value={query}
                   onChange={e => setQuery(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key === "Escape" && query) {
+                      e.preventDefault();
+                      setQuery("");
+                    }
+                  }}
                 />
+                {query && (
+                  <button
+                    type="button"
+                    className="hw-flat absolute right-1 top-1/2 -translate-y-1/2 p-1"
+                    aria-label="Effacer la recherche"
+                    title="Effacer la recherche (Échap)"
+                    onClick={() => setQuery("")}
+                  >
+                    <Icon name="x" size={12} />
+                  </button>
+                )}
               </div>
+              {compatWith && (
+                <button
+                  type="button"
+                  className={`hw-btn shrink-0 px-2.5 text-xs ${compatOnly ? "hw-btn-on" : ""}`}
+                  aria-pressed={compatOnly}
+                  style={compatOnly ? { ["--led" as string]: "#34d399" } : undefined}
+                  title={`Afficher les titres compatibles (BPM ±6 % & Camelot) après « ${compatWith.name} »`}
+                  onClick={() => setCompatOnly((v) => !v)}
+                >
+                  Compatibles
+                </button>
+              )}
               <button
                 type="button"
-                className="hw-go flex shrink-0 items-center gap-1.5 px-3"
-                onClick={onImport}
-                title="Ajoute des fichiers audio à la bibliothèque"
+                className={`hw-btn shrink-0 px-2.5 text-xs ${showFilters || theme || group || smart ? "hw-btn-on" : ""}`}
+                aria-expanded={showFilters}
+                title="Tri, thèmes, groupes, collections intelligentes et maintenance"
+                onClick={() => setShowFilters((v) => !v)}
               >
-                <Icon name="upload" size={14} />
-                Importer
+                Filtres{(theme ? 1 : 0) + (group ? 1 : 0) + (smart ? 1 : 0) > 0 ? ` (${(theme ? 1 : 0) + (group ? 1 : 0) + (smart ? 1 : 0)})` : ""}
+              </button>
+              <button
+                type="button"
+                className="hw-go flex shrink-0 items-center gap-1 px-2.5 text-xs"
+                onClick={onImport}
+                title="Importer des fichiers audio dans la bibliothèque"
+              >
+                <Icon name="upload" size={13} />
+                <span className="hidden sm:inline">Fichiers</span>
               </button>
             </div>
-
-            <div className="grid grid-cols-3 gap-2">
-              <select aria-label="Trier la bibliothèque" className="prep-input min-h-9 min-w-0 px-2 text-xs" value={sort} onChange={handleSortChange}>
-                <option value="recent">Récents</option>
-                <option value="title">Titre</option>
-                <option value="bpm">BPM</option>
-                <option value="key">Tonalité</option>
-                <option value="stars">Note</option>
-                <option value="plays">Écoutes</option>
-                <option value="theme">Thème</option>
-                <option value="group">Groupe</option>
-              </select>
-              <select aria-label="Filtrer par thème" className="prep-input min-h-9 min-w-0 px-2 text-xs" value={theme} onChange={handleThemeChange}>
-                <option value="">Tous thèmes</option>
-                {themes.map(t => <option key={t} value={t}>{t}</option>)}
-              </select>
-              <select aria-label="Filtrer par groupe" className="prep-input min-h-9 min-w-0 px-2 text-xs" value={group} onChange={handleGroupChange}>
-                <option value="">Tous groupes</option>
-                {groups.map(g => <option key={g} value={g}>{g}</option>)}
-              </select>
-            </div>
-          </div>
-
-          {/* Where the + goes, and the bulk tools */}
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pb-2 text-[11px] text-neutral-500">
-            <span className="min-w-0 flex-1 basis-[180px] truncate">
-              {activeSetName === null ? "Ouvre un set pour y ajouter des titres." : <>Ajout dans : <strong className="font-bold text-neutral-200">{activeSetName}</strong></>}
-            </span>
-            {laterCount > 0 && (
-              <button type="button" className="hw-btn px-2.5" onClick={onPrepareAllLater} title={`Préparer les stems des ${laterCount} titres à jouer plus tard`}>
-                Stems des {laterCount} titres « plus tard »
-              </button>
+            {externalFilter && (
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-line bg-white/5 px-2.5 py-1 text-[11px] text-neutral-200">
+                <span>
+                  Catégorie : <strong className="text-white">{externalFilter.value}</strong> ({visible.length})
+                </span>
+                <button type="button" className="hw-flat text-xs" onClick={onClearExternalFilter} title="Effacer le filtre catégorie">
+                  ×
+                </button>
+              </div>
             )}
-            <button
-              type="button"
-              className="hw-btn px-2.5"
-              onClick={() => onListFromIds(visible.map(t => t.id), smart?.name)}
-              disabled={visible.length === 0}
-              title="Enregistre les titres affichés comme un nouveau set"
-            >
-              Créer un set avec ces {visible.length} titres
-            </button>
-            <button
-              type="button"
-              className="hw-btn px-2.5"
-              aria-expanded={showMaintenance}
-              onClick={() => setShowMaintenance(!showMaintenance)}
-            >
-              Maintenance
-            </button>
-          </div>
+            {compatOnly && compatWith && (
+              <p className="text-[11px] text-emerald-400">
+                Compatibles après « {compatWith.name} »{compatWith.bpm ? ` (${Math.round(compatWith.bpm)} BPM` : ""}{compatWith.camelot ? `${compatWith.bpm ? " · " : " ("}${compatWith.camelot})` : compatWith.bpm ? ")" : ""} — {visible.length} titre(s)
+              </p>
+            )}
 
-          {/* Maintenance section */}
-          {showMaintenance && (
-            <div className="px-3 pb-2">
-              {maintenance}
-              <Duplicates tracks={tracks} onMerge={onMerge} />
-            </div>
-          )}
+            {showFilters && (
+              <div className="flex flex-col gap-2 rounded-lg border border-line bg-black/15 p-2">
+                <SmartBar tracks={tracks} ctx={ctx} active={smart} onPick={(c) => { setSmart(c); setSelected(new Set()); }} />
+                <div className="grid grid-cols-3 gap-1.5">
+                  <select aria-label="Trier la bibliothèque" className="prep-input min-h-8 min-w-0 px-2 text-xs" value={sort} onChange={handleSortChange}>
+                    <option value="recent">Récents</option>
+                    <option value="title">Titre</option>
+                    <option value="bpm">BPM</option>
+                    <option value="key">Tonalité</option>
+                    <option value="stars">Note</option>
+                    <option value="plays">Écoutes</option>
+                    <option value="theme">Thème</option>
+                    <option value="group">Groupe</option>
+                  </select>
+                  <select aria-label="Filtrer par thème" className="prep-input min-h-8 min-w-0 px-2 text-xs" value={theme} onChange={handleThemeChange}>
+                    <option value="">Tous thèmes</option>
+                    {themes.map(t => <option key={t} value={t}>{t}</option>)}
+                  </select>
+                  <select aria-label="Filtrer par groupe" className="prep-input min-h-8 min-w-0 px-2 text-xs" value={group} onChange={handleGroupChange}>
+                    <option value="">Tous groupes</option>
+                    {groups.map(g => <option key={g} value={g}>{g}</option>)}
+                  </select>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  {laterCount > 0 && (
+                    <button type="button" className="hw-btn px-2" onClick={onPrepareAllLater}>
+                      Stems « plus tard » ({laterCount})
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="hw-btn px-2"
+                    onClick={() => onListFromIds(visible.map(t => t.id), smart?.name)}
+                    disabled={visible.length === 0}
+                  >
+                    Créer un set ({visible.length})
+                  </button>
+                  <button
+                    type="button"
+                    className="hw-btn px-2"
+                    aria-expanded={showMaintenance}
+                    onClick={() => setShowMaintenance(!showMaintenance)}
+                  >
+                    Maintenance
+                  </button>
+                </div>
+                {showMaintenance && (
+                  <div>
+                    {maintenance}
+                    <Duplicates tracks={tracks} onMerge={onMerge} />
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
 
           {/* Selection bar */}
           {selected.size > 0 && (
@@ -355,8 +460,8 @@ export function LibraryPane({
           )}
 
           {/* List header */}
-          <div className="flex items-center gap-2 px-3 py-1 text-[11px] text-neutral-500">
-            <label className="flex min-h-9 cursor-pointer items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 px-3 py-1 text-[11px] text-neutral-500">
+            <label className="flex min-h-8 cursor-pointer items-center gap-2">
               <input
                 type="checkbox"
                 className="h-4 w-4"
@@ -366,7 +471,21 @@ export function LibraryPane({
               />
               <span>Tout cocher</span>
             </label>
-            <span className="ml-auto">{visible.length} / {tracks.length} titres</span>
+            {activeSetName !== null && filtering && (() => {
+              const addable = visible.filter((t) => !inSet.has(t.id));
+              if (!addable.length || addable.length > 20) return null;
+              return (
+                <button
+                  type="button"
+                  className="hw-go px-2.5 text-[11px] font-bold"
+                  title={`Ajouter les ${addable.length} titre(s) filtrés à « ${activeSetName} »`}
+                  onClick={() => onAdd(addable.map((t) => t.id))}
+                >
+                  + Tout ajouter ({addable.length})
+                </button>
+              );
+            })()}
+            <span className="ml-auto tabular-nums">{visible.length} / {tracks.length} titres</span>
           </div>
 
           {/* List */}
@@ -397,7 +516,12 @@ export function LibraryPane({
                     className="pl-row prep-row flex flex-wrap items-center gap-x-2 gap-y-1 px-2 py-1.5"
                     data-checked={selected.has(t.id)}
                     draggable
-                    onDragStart={e => handleDragStart(e, t.id)}
+                    title={activeSetName !== null && !inSet.has(t.id) ? `Double-clic ou glisser pour ajouter à « ${activeSetName} »` : undefined}
+                    onDoubleClick={() => {
+                      if (activeSetName !== null && !inSet.has(t.id)) onAdd([t.id]);
+                    }}
+                    onDragStart={e => handleDragStart(e, t.id, t.name)}
+                    onDragEnd={endDrag}
                   >
                     <label className="flex h-9 w-7 shrink-0 cursor-pointer items-center justify-center">
                       <input
@@ -408,7 +532,7 @@ export function LibraryPane({
                         aria-label={`Sélectionner ${t.name}`}
                       />
                     </label>
-                    <Cover art={t.art} name={t.name} camelot={t.camelot} size={38} />
+                    <Cover art={t.art} name={t.name} camelot={t.camelot} size={68} rounded={8} />
 
                     <div className="min-w-0 flex-1 basis-[150px]">
                       <div className="truncate text-[13px] font-semibold text-neutral-100" title={t.name}>
@@ -439,13 +563,13 @@ export function LibraryPane({
                         ) : (
                           <button
                             type="button"
-                            className="hw-btn flex items-center gap-1 px-2.5"
+                            className="hw-go flex items-center gap-1 px-2.5 text-xs font-bold"
                             onClick={() => onAdd([t.id])}
                             aria-label={`Ajouter « ${t.name} » à « ${activeSetName} »`}
                             title={`Ajouter à « ${activeSetName} »`}
                           >
                             <Icon name="plus" size={11} />
-                            Set
+                            Ajouter
                           </button>
                         )
                       )}

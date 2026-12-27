@@ -17,9 +17,10 @@ export interface OrderPreviewProps {
   stemOf?: (trackId: string) => StemInfo; // stem state of each song (pill on every row)
   onPrepareStem?: (trackId: string) => void;
   stemTech?: (index: number) => StemTech | null; // the stem technique this transition will use, when the stems are ready
+  coverSize?: number; // album cover size in pixels (larger in Radio-AVA)
 }
 
-export function OrderPreview({ tracks, onMove, onRemove, maxHeight = "46vh", plan, onStepType, onStepSec, stemOf, onPrepareStem, stemTech }: OrderPreviewProps) {
+export function OrderPreview({ tracks, onMove, onRemove, maxHeight = "46vh", plan, onStepType, onStepSec, stemOf, onPrepareStem, stemTech, coverSize = 64 }: OrderPreviewProps) {
   const hasControls = onMove !== undefined && onRemove !== undefined;
 
   if (tracks.length === 0) {
@@ -66,7 +67,7 @@ export function OrderPreview({ tracks, onMove, onRemove, maxHeight = "46vh", pla
               <span className="w-5 shrink-0 text-right font-mono text-[10px] text-neutral-600">
                 {i + 1}
               </span>
-              <Cover art={t.art} name={t.name} camelot={t.camelot} size={30} rounded={5} />
+              <Cover art={t.art} name={t.name} camelot={t.camelot} size={coverSize} rounded={coverSize >= 60 ? 9 : 7} />
               <div className="min-w-0 flex-1 basis-[120px]">
                 <div className="truncate text-[12px] text-neutral-100" title={t.name}>
                   {t.name}

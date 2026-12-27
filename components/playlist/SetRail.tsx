@@ -44,6 +44,7 @@ export function SetRail(props: SetRailProps) {
   const [newName, setNewName] = useState("");
   const [overId, setOverId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [sortBy, setSortBy] = useState<"default" | "name" | "count" | "duration">("default");
   const [showTrash, setShowTrash] = useState(false);
 
   const trackMap = new Map(props.tracks.map(t => [t.id, t]));
@@ -64,7 +65,17 @@ export function SetRail(props: SetRailProps) {
     return type === "cut" ? "Coupe" : `${TRANSITION_LABEL[type]} ${sec} s`;
   };
 
-  const shown = searchTracks(props.playlists, query); // tolerant to accents and typos, best match first
+  const durOf = (p: Playlist) => p.trackIds.reduce((sum, id) => sum + (trackMap.get(id)?.durationSec ?? 0), 0);
+  const filtered = searchTracks(props.playlists, query); // tolerant to accents and typos, best match first
+  const shown = sortBy === "default"
+    ? filtered
+    : [...filtered].sort((a, b) =>
+        sortBy === "name"
+          ? a.name.localeCompare(b.name, "fr")
+          : sortBy === "count"
+            ? b.trackIds.length - a.trackIds.length
+            : durOf(b) - durOf(a),
+      );
 
   return (
     <div className="flex flex-col gap-2.5">
@@ -100,16 +111,29 @@ export function SetRail(props: SetRailProps) {
         </div>
       </div>
 
-      {props.playlists.length > 4 && (
-        <div className="relative">
-          <Icon name="search" size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-neutral-500" />
-          <input
-            className="prep-input min-h-10 w-full pl-8 pr-2.5 text-xs"
-            placeholder="Chercher un set…"
-            aria-label="Chercher un set"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
+      {props.playlists.length >= 2 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-0 flex-1 basis-[200px]">
+            <Icon name="search" size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-neutral-500" />
+            <input
+              className="prep-input min-h-10 w-full pl-8 pr-2.5 text-xs"
+              placeholder="Chercher un set…"
+              aria-label="Chercher un set"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </div>
+          <select
+            className="prep-input min-h-10 px-2.5 text-xs"
+            value={sortBy}
+            aria-label="Trier les sets"
+            onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+          >
+            <option value="default">Tri : Par défaut</option>
+            <option value="name">Tri : Nom A–Z</option>
+            <option value="count">Tri : Plus de titres</option>
+            <option value="duration">Tri : Plus longs</option>
+          </select>
         </div>
       )}
 
@@ -165,7 +189,7 @@ export function SetRail(props: SetRailProps) {
           aria-pressed={active}
           onClick={() => props.onSelect(p.id)}
         >
-          <SetArt set={p} tracks={tracks} accent={setAccent(p, i, LIST_ACCENTS)} size={56} />
+          <SetArt set={p} tracks={tracks} accent={setAccent(p, i, LIST_ACCENTS)} size={80} />
 
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[13px] font-bold text-neutral-200" title={p.name}>

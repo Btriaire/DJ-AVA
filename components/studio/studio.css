@@ -1,4 +1,4 @@
-/* ACE Music Studio: the desk of a beat maker, on the shared parts (app/technic.css). Its own: orange lamps, a gridded playlist, a step sequencer, a piano roll. */
+/* AVA Music Studio: the desk of a beat maker, on the shared parts (app/technic.css). Its own: orange lamps, a gridded playlist, a step sequencer, a piano roll. */
 .lg { --sk-led: oklch(0.83 0.14 68); --sk-on: oklch(0.17 0.03 60); --led: var(--sk-led);
   overflow: hidden; font-size: 13px; color: var(--sk-ink); background: var(--sk-front); border: 1px solid var(--sk-line); border-radius: 5px; container-type: inline-size; }
   
@@ -62,7 +62,28 @@
 @container (max-width: 1080px) { .lg-body { grid-template-columns: 200px minmax(0, 1fr); } .lg-inspect { grid-column: 1 / -1; border: 0; border-top: 1px solid var(--sk-line); } }
 @container (max-width: 680px) { .lg-body { grid-template-columns: minmax(0, 1fr); } .lg-side { border: 0; } .lg-list { max-height: 220px; } .lg-arrange { grid-template-columns: 132px minmax(0, 1fr); } }
 .lg-clock { display: block; font-size: 12px; font-variant-numeric: tabular-nums; }
-.lg-from { padding: 10px; background: var(--sk-well); border-radius: var(--sk-r); }
+.lg-from { display: grid; gap: 8px; padding: 10px; background: var(--sk-well); border: 1px solid var(--sk-line); border-radius: var(--sk-r); }
+.lg-refbar { display: grid; gap: 6px; }
+.lg-subbox { display: grid; gap: 8px; padding-top: 6px; border-top: 1px solid var(--sk-line); }
+.lg-slider { display: grid; gap: 4px; font-size: 12px; }
+.lg-slider small { color: var(--sk-soft); font-weight: 400; }
+.lg-slider input { width: 100%; }
+.lg-persona-row { flex-wrap: nowrap; }
+.lg-flex1 { flex: 1 1 auto; min-width: 0; }
+.lg-tpl-row { flex-wrap: nowrap; }
+.lg-narrow { max-width: 165px; }
+.lg-quickbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 6px 10px; font-size: 11px; background: var(--sk-group); border-bottom: 1px solid var(--sk-line); }
+.lg-qgroup { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.lg-qgroup b { color: var(--sk-soft); text-transform: uppercase; letter-spacing: 0.06em; font-size: 10px; margin-right: 2px; }
+.lg-qgroup button { min-height: 24px; padding: 0 7px; font-size: 11px; }
+.lg-hints { margin-left: auto; font-size: 10px; color: var(--sk-soft); }
+.lg-mkchip { display: inline-flex; align-items: center; overflow: hidden; border: 1px solid color-mix(in oklab, var(--sk-led) 45%, var(--sk-line)); border-radius: var(--sk-r); background: var(--sk-well); }
+.lg-mkchip button { min-height: 22px; padding: 0 5px; font-size: 11px; color: var(--sk-ink); background: none; border: 0; cursor: pointer; }
+.lg-mkchip button:hover { background: color-mix(in oklab, var(--sk-led) 22%, transparent); }
+.lg-flag { position: absolute; top: 0; z-index: 3; height: 15px; padding: 0 4px; font-size: 9px; font-weight: 700; line-height: 15px; color: var(--sk-on); background: var(--sk-led); border: 0; border-radius: 0 2px 2px 0; cursor: pointer; transform: translateX(-1px); }
+.lg-meter-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 8px; background: var(--sk-well); border: 1px solid var(--sk-line); border-radius: var(--sk-r); text-align: center; }
+.lg-meter-grid small { display: block; font-size: 10px; color: var(--sk-soft); }
+.lg-meter-grid b { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--sk-led); }
 .lg-corner b { color: var(--sk-ink); }
 .lg-desk { border-top: 1px solid var(--sk-line); background: var(--sk-front); } .lg-win { display: flex; gap: 2px; padding: 6px 8px; background: var(--sk-group); border-bottom: 1px solid var(--sk-line); } .lg-win button { padding: 0 14px; font-size: 12px; } 
 .lg-rack { display: grid; gap: 10px; padding: 10px; } .lg-rack .lg-field { width: auto; }   
@@ -88,4 +109,33 @@
 .lg-box { position: absolute; pointer-events: none; background: oklch(0.85 0.15 68 / 0.18); border: 1px dashed var(--sk-led); } .lg-cur { position: absolute; display: none; height: 16px; pointer-events: none; border: 2px solid oklch(0.99 0 0); scroll-margin: 40px 24px 90px 90px; } .lg-area:focus-visible .lg-cur { display: block; }
 .lg-now { position: absolute; top: 0; bottom: 0; left: calc(var(--at, 0) * 100%); width: 2px; pointer-events: none; background: oklch(0.99 0 0); }
 .lg-force { position: sticky; bottom: 0; z-index: 3; height: 56px; cursor: ns-resize; touch-action: none; background: var(--sk-front); border-top: 1px solid var(--sk-line); } .lg-force i { --c: oklch(0.84 0.13 165); position: absolute; bottom: 0; width: 3px; pointer-events: none; background: var(--c); } .lg-force i::before { position: absolute; top: -3px; left: -3px; width: 9px; height: 9px; background: var(--c); border: 1px solid var(--sk-rim); border-radius: 50%; content: ""; }
+/* Logic Pro upgrades: track selection, Strip badges, Automation lane, Smart Controls, Channel EQ & Pro Console */
+.lg-head { cursor: pointer; transition: background 120ms; }
+.lg-head[data-selected] { background: color-mix(in oklab, oklch(0.75 0.15 var(--h)) 18%, var(--sk-group)); box-shadow: inset 3px 0 0 var(--sk-led); }
+.lg-lane[data-selected] { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--sk-led) 45%, transparent); }
+.lg-badges { display: inline-flex; gap: 2px; shrink: 0; }
+.lg-badges b { padding: 0 3px; font-size: 9px; font-weight: 800; line-height: 14px; color: var(--sk-on); background: var(--sk-led); border-radius: 2px; }
+.lg-auto-lane { position: absolute; inset: 0; z-index: 4; cursor: crosshair; background: oklch(0.14 0.02 68 / 0.36); }
+.lg-auto-lane svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; pointer-events: none; }
+.lg-auto-zero { stroke: oklch(0.9 0 0 / 0.22); stroke-dasharray: 2 2; stroke-width: 1; }
+.lg-auto-line { stroke: oklch(0.88 0.16 82); stroke-width: 2; }
+.lg-auto-dot { position: absolute; width: 11px; height: 11px; padding: 0; background: oklch(0.92 0.16 82); border: 2px solid oklch(0.14 0.02 60); border-radius: 50%; transform: translate(-50%, -50%); cursor: pointer; }
+.lg-auto-dot:hover { transform: translate(-50%, -50%) scale(1.25); }
+.lg-rec { --led: var(--sk-bad); }
+.lg-rec[aria-pressed="true"] { color: #fff; background: oklch(0.5 0.2 25); border-color: oklch(0.72 0.2 25); }
+.lg-smart { display: flex; flex-direction: column; gap: 10px; padding: 10px; }
+.lg-smart-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--sk-line); }
+.lg-smart-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.lg-smart-card { display: flex; flex-direction: column; gap: 8px; padding: 10px; background: var(--sk-group); border: 1px solid var(--sk-line); border-radius: var(--sk-r); }
+.lg-smart-card h4 { margin: 0; font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--sk-soft); }
+.lg-eq-svg { width: 100%; height: 86px; background: var(--sk-well); border: 1px solid var(--sk-rim); border-radius: var(--sk-r); }
+.lg-strip-pro { flex: 0 0 116px; gap: 5px; padding: 7px 6px; }
+.lg-strip-pro[data-selected] { border-color: var(--sk-led); box-shadow: 0 0 0 1px color-mix(in oklab, var(--sk-led) 50%, transparent); }
+.lg-mini-eq { width: 100%; height: 28px; background: var(--sk-well); border: 1px solid var(--sk-line); border-radius: 2px; cursor: pointer; }
+.lg-strip-ctl { display: grid; gap: 2px; width: 100%; font-size: 10px; color: var(--sk-soft); }
+.lg-strip-ctl span { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
+.lg-strip-ctl input { width: 100%; }
+.lg-master-strip { border-top-color: var(--sk-led); background: color-mix(in oklab, var(--sk-led) 8%, var(--sk-group)); }
+.lg-vu-pair { display: flex; gap: 2px; height: 150px; }
+@container (max-width: 960px) { .lg-smart-grid { grid-template-columns: minmax(0, 1fr); } }
 @container (max-width: 680px) { .lg-ms button { min-width: 19px; } }

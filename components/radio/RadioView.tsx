@@ -55,6 +55,9 @@ import { RunPanel } from "./RunPanel";
 import { RadioHero } from "./RadioHero";
 import { RadioSearch } from "./RadioSearch";
 import { ShowCard } from "./ShowCard";
+import { pickTopLibraryArtists } from "@/lib/radioPresets";
+import type { CopilotPlan } from "@/lib/radioCopilot";
+import { RadioCopilot } from "./RadioCopilot";
 import "./radio.css";
 
 const ACCENTS = [
@@ -105,8 +108,8 @@ export default function RadioView({
   };
 
   const busy = radio.phase === "search" || radio.phase === "analyze";
-  // once a radio has been launched the setup folds into a one-line summary, the results take the screen
-  const [folded, setFolded] = useState(false), [quick, setQuick] = useState(false);
+  // Simple by default ("copilot"): hides expert complexity until requested; switches to shows once composed
+  const [folded, setFolded] = useState(false), [expert, setExpert] = useState(false), [quick, setQuick] = useState(false);
   const setupVisible = !folded || radio.phase === "idle";
 
   // a finished radio brings its sets into view
@@ -562,6 +565,60 @@ export default function RadioView({
     if (id) onLaunchSet?.(dest, id);
   };
 
+  const buildPrefsFromCopilot = (plan: CopilotPlan, fast: boolean): RadioPrefs => {
+    const isGentle = plan.style.mode === "zen" || plan.style.mode === "calm";
+    const djBase = isGentle
+      ? gentlePatch(plan.style.mode as "zen" | "calm").dj!
+      : { ...normalDj(prefs.dj), genre: plan.style.genre };
+    return {
+      ...prefs,
+      ...plan.prefsPatch,
+      durationMin: plan.durationMin,
+      analysis: fast || isGentle ? "none" : "full",
+      dj: djBase,
+      artists: plan.artists.map((name) => ({
+        id: uid(),
+        name,
+        love: 2 as const,
+        ...(plan.style.mode === "zen" && !plan.blendStyle ? { topic: true } : {}),
+      })),
+    };
+  };
+
+  const launchCopilotPlan = (plan: CopilotPlan, fast: boolean) => {
+    const nextPrefs = buildPrefsFromCopilot(plan, fast);
+    commit({
+      ...book,
+      stations: book.stations.map((st) =>
+        st.id === station.id ? { ...st, name: plan.title.slice(0, 40), prefs: nextPrefs } : st,
+      ),
+    });
+    setFolded(true);
+    void startRadio(nextPrefs, { fresh: false });
+    flash(`Copilote : « ${plan.title} » lancée${fast ? " (instantané)" : ""} !`);
+  };
+
+  const customizeCopilotPlan = (plan: CopilotPlan) => {
+    const nextPrefs = buildPrefsFromCopilot(plan, false);
+    commit({
+      ...book,
+      stations: book.stations.map((st) =>
+        st.id === station.id ? { ...st, name: plan.title.slice(0, 40), prefs: nextPrefs } : st,
+      ),
+    });
+    setExpert(true);
+    setFolded(false);
+    flash(`Proposition « ${plan.title} » chargée en mode expert.`);
+  };
+
+  const saveAllShows = () => {
+    let added = 0;
+    for (const sh of radio.shows) {
+      if (radio.savedShows[sh.key] === undefined && saveShow(sh.key)) added++;
+    }
+    flash(added > 0 ? `${added} émission(s) enregistrée(s) dans Sets.` : "Toutes les émissions sont déjà dans Sets.");
+  };
+
   return (
     <div className="prep hw-panel flex flex-1 flex-col gap-4 p-4 sm:p-5">
       <RadioHero
@@ -576,7 +633,8 @@ export default function RadioView({
         prepDone={dockDone}
         canSend={!!onLaunchSet}
         setupVisible={setupVisible}
-        cover={allIds.length > 0 && <Mosaic tracks={tracksOf(allIds).slice(0, 4)} size={112} accent="var(--sk-led)" />}
+        hideIdleLaunch={setupVisible && !expert && radio.shows.length === 0}
+        cover={allIds.length > 0 && <Mosaic tracks={tracksOf(allIds).slice(0, 4)} size={116} accent="var(--sk-led)" />}
         onLaunch={(fresh) => launch(fresh)}
         onCancel={cancelRadio}
         onEdit={() => setFolded(false)}
@@ -585,32 +643,78 @@ export default function RadioView({
         onPrepareAll={() => void prepareAll()}
       />
 
-      <div className="hw-panel flex flex-col gap-3 p-3.5">
-        {setupVisible && <RadioSearch composer={classical} library={libraryAll.map((x) => x.name)} locked={busy} full={prefs.artists.length >= MAX_ARTISTS} onAdd={addWords} />}
-      <StationBar
-        stations={book.stations.map((st) => ({
-          id: st.id,
-          name: st.name,
-          artistCount: st.prefs.artists.length,
-        }))}
-        currentId={station.id}
-        locked={busy}
-        onSelect={selectStation}
-        onCreate={addStation}
-        onRename={(id, name) =>
-          commit({
-            ...book,
-            stations: book.stations.map((st) =>
-              st.id === id ? { ...st, name: name.slice(0, 40) } : st,
-            ),
-          })
-        }
-        onDuplicate={duplicateStation}
-        onDelete={deleteStation}
-      />
+      <div className="hw-panel flex flex-col gap-2.5 p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <StationBar
+            stations={book.stations.map((st) => ({
+              id: st.id,
+              name: st.name,
+              artistCount: st.prefs.artists.length,
+            }))}
+            currentId={station.id}
+            locked={busy}
+            onSelect={selectStation}
+            onCreate={addStation}
+            onRename={(id, name) =>
+              commit({
+                ...book,
+                stations: book.stations.map((st) =>
+                  st.id === id ? { ...st, name: name.slice(0, 40) } : st,
+                ),
+              })
+            }
+            onDuplicate={duplicateStation}
+            onDelete={deleteStation}
+          />
+          <div className="prep-seg inline-flex shrink-0" role="tablist" aria-label="Mode Radio-AVA">
+            <button
+              type="button"
+              role="tab"
+              className="px-3 text-xs font-bold"
+              aria-selected={setupVisible && !expert}
+              onClick={() => {
+                setFolded(false);
+                setExpert(false);
+              }}
+            >
+              Copilote &amp; Styles
+            </button>
+            {radio.shows.length > 0 && (
+              <button
+                type="button"
+                role="tab"
+                className="px-3 text-xs font-bold"
+                aria-selected={!setupVisible}
+                onClick={() => setFolded(true)}
+              >
+                Émissions ({radio.shows.length})
+              </button>
+            )}
+            <button
+              type="button"
+              role="tab"
+              className="px-3 text-xs font-bold"
+              aria-selected={setupVisible && expert}
+              onClick={() => {
+                setFolded(false);
+                setExpert(true);
+              }}
+            >
+              Mode expert
+            </button>
+          </div>
+        </div>
+        {setupVisible && expert && <RadioSearch composer={classical} library={libraryAll.map((x) => x.name)} locked={busy} full={prefs.artists.length >= MAX_ARTISTS} onAdd={addWords} />}
       </div>
 
-      {setupVisible ? (
+      {setupVisible && !expert ? (
+        <RadioCopilot
+          libraryArtists={pickTopLibraryArtists(libraryAll, 8)}
+          locked={busy}
+          onLaunchPlan={launchCopilotPlan}
+          onCustomizePlan={customizeCopilotPlan}
+        />
+      ) : setupVisible && expert ? (
         <div className="ra-cols">
           <div className="flex min-w-0 flex-col gap-4">
             <section className="hw-panel flex flex-col gap-3 p-3.5" aria-label="Trouver des idées">
@@ -768,7 +872,7 @@ export default function RadioView({
               </div>}
             </section>
           </div>
-          <aside>
+          <aside className="ra-aside">
               <ArtistsPanel
                 variant={classical ? "composer" : prefs.mode === "collection" || gentleCatalog ? "collection" : "artist"}
                 onRegenerate={
@@ -796,6 +900,14 @@ export default function RadioView({
                 }
                 onClear={() => change({ artists: [] })}
                 onTopic={(id) => change({ artists: prefs.artists.map((a) => (a.id === id ? { ...a, topic: !a.topic } : a)) })}
+                durationMin={prefs.durationMin}
+                durationChoices={DURATION_CHOICES}
+                durationLabel={durationLabel}
+                onDuration={(durationMin) => change({ durationMin })}
+                fastMode={prefs.analysis === "none"}
+                onToggleFast={(fast) => change({ analysis: fast ? "none" : "full" })}
+                wantedTotal={wantedTotal}
+                onLaunch={() => launch(false)}
               />
           </aside>
           <details className="hw-panel ra-all col-span-full">
@@ -931,7 +1043,19 @@ export default function RadioView({
             <span className="text-[12px] text-neutral-200">
               chaque set enchaîne tempos et tonalités compatibles
             </span>
-            <div className="ml-auto flex gap-2">
+            <div className="ml-auto flex flex-wrap gap-1.5">
+              {radio.shows.length >= 2 && (
+                <button
+                  type="button"
+                  className="hw-btn flex items-center gap-1.5 px-3 text-xs"
+                  onClick={saveAllShows}
+                  disabled={radioBusy()}
+                  title="Enregistre toutes les émissions composées dans ton onglet Sets"
+                >
+                  <Icon name="save" size={13} />
+                  Tout sauver dans Sets
+                </button>
+              )}
               <button
                 type="button"
                 className="hw-btn flex items-center gap-1.5 px-3"
@@ -1053,10 +1177,12 @@ export default function RadioView({
           2). Essaie d&apos;autres artistes, ou relance la radio.
         </div>
       )}
-      <details className="hw-panel ra-all" onToggle={(e) => setQuick(e.currentTarget.open)}>
-        <summary>One click<span>un set tiré de ta bibliothèque ou du catalogue, sans rien chercher</span></summary>
-        {quick && <div><OneClick onOpenSets={() => onOpenSets?.()} /></div>}
-      </details>
+      {expert && (
+        <details className="hw-panel ra-all" onToggle={(e) => setQuick(e.currentTarget.open)}>
+          <summary>One click<span>un set tiré de ta bibliothèque ou du catalogue, sans rien chercher</span></summary>
+          {quick && <div><OneClick onOpenSets={() => onOpenSets?.()} /></div>}
+        </details>
+      )}
       {notice && (
         <div
           role="status"

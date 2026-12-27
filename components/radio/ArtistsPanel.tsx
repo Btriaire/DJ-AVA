@@ -13,9 +13,37 @@ export interface ArtistsPanelProps {
   variant?: "artist" | "composer" | "collection"; // a classical radio talks about composers
   onRegenerate?: (id: string) => void; // a new list of songs for one artist
   onMore?: (id: string) => void; // more songs by the same artist
+  // Sticky launch controls right under the list (zero scrolling back up)
+  durationMin?: number;
+  durationChoices?: readonly number[];
+  durationLabel?: (m: number) => string;
+  onDuration?: (m: number) => void;
+  fastMode?: boolean;
+  onToggleFast?: (fast: boolean) => void;
+  wantedTotal?: number;
+  onLaunch?: () => void;
 }
 
-export function ArtistsPanel({ artists, max = 150, locked, onRemove, onLove, onClear, onTopic, variant = "artist", onRegenerate, onMore }: ArtistsPanelProps) {
+export function ArtistsPanel({
+  artists,
+  max = 150,
+  locked,
+  onRemove,
+  onLove,
+  onClear,
+  onTopic,
+  variant = "artist",
+  onRegenerate,
+  onMore,
+  durationMin,
+  durationChoices,
+  durationLabel,
+  onDuration,
+  fastMode,
+  onToggleFast,
+  wantedTotal,
+  onLaunch,
+}: ArtistsPanelProps) {
   const composer = variant === "composer";
   return (
     <section className="hw-panel flex flex-col gap-3 p-4">
@@ -116,6 +144,66 @@ export function ArtistsPanel({ artists, max = 150, locked, onRemove, onLove, onC
         </ul>
       )}
 
+      {onLaunch && (
+        <div className="flex flex-col gap-2 border-t border-line pt-3">
+          {onDuration && durationChoices && durationMin !== undefined && (
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="hw-cap">Durée</span>
+              <select
+                className="prep-input h-8 px-2 text-xs"
+                aria-label="Durée de la radio"
+                value={durationMin}
+                disabled={locked}
+                onChange={(e) => onDuration(Number(e.target.value))}
+              >
+                {durationChoices.map((m) => (
+                  <option key={m} value={m}>
+                    {durationLabel ? durationLabel(m) : `${m} min`}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          {onToggleFast && fastMode !== undefined && (
+            <div className="prep-seg grid grid-cols-2" role="group" aria-label="Mode de création">
+              <button
+                type="button"
+                className="px-2 text-[11px] font-bold"
+                aria-pressed={!fastMode}
+                disabled={locked}
+                title="Analyse tempo + tonalité pour des enchaînements harmoniques précis"
+                onClick={() => onToggleFast(false)}
+              >
+                Soigné (BPM+Clé)
+              </button>
+              <button
+                type="button"
+                className="px-2 text-[11px] font-bold"
+                aria-pressed={fastMode}
+                disabled={locked}
+                title="Instantané : alterne les artistes sans attendre l'analyse"
+                onClick={() => onToggleFast(true)}
+              >
+                Instantané
+              </button>
+            </div>
+          )}
+          <button
+            type="button"
+            className="hw-go flex min-h-10 w-full items-center justify-center gap-2 text-xs font-bold"
+            disabled={locked || artists.length === 0}
+            onClick={onLaunch}
+          >
+            <Icon name="play" size={14} />
+            <span>{artists.length ? "Lancer la radio (⌘↵)" : "Ajoute au moins 1 nom"}</span>
+          </button>
+          {artists.length > 0 && wantedTotal !== undefined && (
+            <p className="text-center text-[11px] text-neutral-400">
+              {fastMode ? `${wantedTotal} titres · démarrage rapide` : `${wantedTotal} titres · ~${Math.max(1, Math.round(wantedTotal / 12))} min d'analyse`}
+            </p>
+          )}
+        </div>
+      )}
     </section>
   );
 }

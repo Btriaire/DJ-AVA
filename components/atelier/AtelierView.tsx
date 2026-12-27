@@ -9,7 +9,7 @@ import { WaveEditor } from "./WaveEditor";
 import { EditTools } from "./EditTools";
 import { AtelierStems } from "./AtelierStems";
 import { AmbientHero } from "../prep/AmbientHero";
-import { AceStudio } from "../studio/AceStudio";
+import { AvaStudio } from "../studio/AceStudio";
 import { CellWorkshop } from "./CellWorkshop";
 import { SavedCellsPanel } from "./SavedCellsPanel";
 import { soundBank } from "@/lib/audio/soundBankRuntime";
@@ -41,7 +41,32 @@ function newId() {
   return Math.random().toString(36).slice(2, 10);
 }
 
-export function AtelierView({ engine, active, onLibrary }: { engine: DJEngine; active: boolean; onLibrary: () => void }) {
+export type AtelierMode = "cells" | "tracks" | "ace";
+const ATELIER_MODE_KEY = "djsynth.atelier.mode.v1";
+
+function readAtelierMode(fallback: AtelierMode): AtelierMode {
+  try {
+    const v = localStorage.getItem(ATELIER_MODE_KEY);
+    if (v === "cells" || v === "tracks" || v === "ace") return v;
+  } catch {
+    /* ignore */
+  }
+  return fallback;
+}
+
+export function AtelierView({
+  engine,
+  active,
+  onLibrary,
+  modeSignal,
+  onModeChange,
+}: {
+  engine: DJEngine;
+  active: boolean;
+  onLibrary: () => void;
+  modeSignal?: { mode: AtelierMode; seq: number } | null;
+  onModeChange?: (mode: AtelierMode) => void;
+}) {
   const [preview] = useState(() => new Previewer(engine.ctx, engine.masterIn));
   const [keys] = useState(() => new SampleKeys(engine.ctx, engine.masterIn));
   const [mixer] = useState(() => new StemMixer(engine.ctx, engine.masterIn));
@@ -64,7 +89,25 @@ export function AtelierView({ engine, active, onLibrary }: { engine: DJEngine; a
   const [sep, setSep] = useState<{ id: string; pct: number | null; phase: string } | null>(null);
   const [model, setModel] = useState<StemModel>("htdemucs");
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
-  const [mode, setMode] = useState<"cells" | "tracks" | "ace">("cells"); // the saved cells of the Stem Sample Pad first, the tracks and their stems second
+  const [mode, setModeState] = useState<AtelierMode>(() => modeSignal?.mode ?? readAtelierMode("cells"));
+  const setMode = useCallback((next: AtelierMode) => {
+    setModeState(next);
+    onModeChange?.(next);
+    try {
+      localStorage.setItem(ATELIER_MODE_KEY, next);
+    } catch {
+      /* ignore */
+    }
+  }, [onModeChange]);
+  const lastModeSeq = useRef(modeSignal?.seq ?? 0);
+  useEffect(() => {
+    if (!modeSignal || modeSignal.seq === lastModeSeq.current) return;
+    lastModeSeq.current = modeSignal.seq;
+    setMode(modeSignal.mode);
+  }, [modeSignal, setMode]);
+  useEffect(() => {
+    onModeChange?.(mode);
+  }, [mode, onModeChange]);
   const sepAbort = useRef<AbortController | null>(null);
   const curRef = useRef<WorkSample | null>(null);
   const noteTimer = useRef<NodeJS.Timeout | null>(null);
@@ -663,14 +706,14 @@ export function AtelierView({ engine, active, onLibrary }: { engine: DJEngine; a
   }, [note]);
 
   return (
-    <div className="flex flex-col gap-3 pb-[260px]">
+    <div className={mode === "ace" ? "flex flex-col gap-3 pb-4" : "flex flex-col gap-3 pb-[260px]"}>
       <AmbientHero level={1} label="Atelier" title="Atelier" overline="Travailler les sons hors du mix"
         subtitle={mode === "cells" ? "Les cellules sauvées depuis le Stem Sample Pad (bouton Sauver sous un pad) : ouvre-en une, retouche-la avec les outils et les recettes, puis ressauve-la ou envoie-la sur un pad. Une cellule de voix ouvre les outils voix en premier."
           : mode === "ace" ? "Crée des chansons, ou pars d'un vrai morceau : prolonge-le, refais un passage, change le style de ses stems, ajoute des boucles."
           : "1 · choisis une source · 2 · travaille le son (sélection, découpe, retouches) · 3 · sépare-le en stems et règle chaque piste · le clavier en bas joue n'importe quel son."}
         actions={
           <div role="radiogroup" aria-label="Ce que l'atelier travaille" className="prep flex flex-wrap gap-1.5">
-            {([["cells", "Cellules sauvées"], ["tracks", "Morceaux & stems"], ["ace", "ACE Music Studio"]] as const).map(([k, label]) => (
+            {([["cells", "Cellules sauvées"], ["tracks", "Morceaux & stems"], ["ace", "AVA Music Studio"]] as const).map(([k, label]) => (
               <button key={k} type="button" role="radio" aria-checked={mode === k} onClick={() => setMode(k)} className="hw-btn px-3">{label}</button>
             ))}
           </div>
@@ -683,7 +726,7 @@ export function AtelierView({ engine, active, onLibrary }: { engine: DJEngine; a
         )}
       </AmbientHero>
 
-      {mode === "ace" && <AceStudio engine={engine} onLibraryChange={onLibrary} onOpen={(name, buf, bpm) => { setMode("tracks"); void openBuffer(name, buf, bpm); }} />}
+      {mode === "ace" && <AvaStudio engine={engine} active={active && mode === "ace"} onLibraryChange={onLibrary} onOpen={(name, buf, bpm) => { setMode("tracks"); void openBuffer(name, buf, bpm); }} />}
       {mode === "tracks" ? (<>
       <SourcePanel
         active={active}

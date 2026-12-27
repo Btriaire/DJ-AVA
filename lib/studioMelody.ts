@@ -2,8 +2,8 @@
 // Ported from Lithophone (https://github.com/eyalamirmusic/Lithophone), MIT, Copyright (c) Eyal Amir: makeMelody, the harmony, PluckVoice and BellVoice.
 import type { Stereo } from "@/lib/studioSong";
 
-export type Play = "melody" | "arp" | "bass";
-export type Voice = "pluck" | "bell";
+export type Play = "melody" | "arp" | "bass" | "chords";
+export type Voice = "pluck" | "bell" | "pad" | "lead";
 export interface Note { at: number; hz: number; seconds: number; velocity: number; pan: number }
 
 const DEGREES = [0, 2, 4, 7, 9]; // major pentatonic
@@ -47,6 +47,9 @@ export function notesOf(play: Play, key: string, bpm: number, seconds: number, s
   for (let bar = 0; bar < bars; bar++) {
     const chord = CHORDS[prog[bar % 4]];
     if (play === "bass") for (const b of [0, 1.5, 2.5, 3.5]) add(bar * 4 + b, hz * 2 ** (chord.bass / 12), 0.8, b ? 0.75 : 1, 0);
+    else if (play === "chords") {
+      chord.pad.forEach((deg, idx) => add(bar * 4, tone(deg + 5), 3.9 * beat, idx === 0 ? 0.85 : 0.65, (idx - 1.5) * 0.28));
+    }
     else if (play === "arp") for (let i = 0; i < 8; i++) add(bar * 4 + i / 2, tone(chord.pad[[0, 1, 2, 3, 2, 1, 3, 2][i]] + 5), 1.6, i % 4 ? 0.7 : 1, i % 2 ? 0.45 : -0.45);
     else if (bar % 2 === 0) phrases[Math.floor(bar / 2) % 4 === 3 ? 1 : 0].forEach((s, i) => add(bar * 4 + steps[i], tone(10 + s), 2.6, i % 4 ? 0.8 : 1, (s - 3) / 8));
   }
@@ -84,10 +87,42 @@ export function bell(n: Note, rate: number): Float32Array { // three decaying pa
   return out;
 }
 
-export function writeMelody(play: Play, voice: Voice, key: string, bpm: number, seconds: number, seed: number, rate: number): Stereo {
+export function pad(n: Note, rate: number): Float32Array { // warm detuned synth pad with soft attack/release
+  const len = Math.floor(n.seconds * 1.15 * rate), out = new Float32Array(len);
+  const atk = Math.max(1, Math.floor(Math.min(0.28, n.seconds * 0.35) * rate));
+  const rel = Math.max(1, Math.floor(Math.min(0.45, n.seconds * 0.4) * rate));
+  const w1 = (2 * Math.PI * n.hz * 0.996) / rate, w2 = (2 * Math.PI * n.hz * 1.004) / rate, w3 = (2 * Math.PI * n.hz * 2) / rate;
+  for (let i = 0; i < len; i++) {
+    const env = Math.min(1, i / atk, (len - i) / rel);
+    const sig = 0.48 * Math.sin(w1 * i) + 0.48 * Math.sin(w2 * i) + 0.14 * Math.sin(w3 * i);
+    out[i] = sig * env * 0.45 * n.velocity;
+  }
+  return out;
+}
+
+export function lead(n: Note, rate: number): Float32Array { // soft filtered sawtooth lead with subtle vibrato
+  const len = Math.floor(n.seconds * 1.05 * rate), out = new Float32Array(len);
+  const atk = Math.max(1, Math.floor(0.015 * rate)), rel = Math.max(1, Math.floor(0.12 * rate));
+  const lp = 1 - Math.exp((-2 * Math.PI * Math.min(3400, n.hz * 6)) / rate);
+  let phase = 0, y = 0;
+  for (let i = 0; i < len; i++) {
+    const vib = 1 + 0.0035 * Math.sin((2 * Math.PI * 5.2 * i) / rate);
+    phase = (phase + (n.hz * vib) / rate) % 1;
+    const saw = 2 * phase - 1;
+    y += (saw - y) * lp;
+    const env = Math.min(1, i / atk, (len - i) / rel);
+    out[i] = y * env * 0.42 * n.velocity;
+  }
+  return out;
+}
+
+export function writeMelody(play: Play, voice: Voice, key: string, bpm: number, seconds: number, seed: number, rate: number, octave = 0): Stereo {
   const rnd = random(seed + 1), n = Math.round(seconds * rate), out: Stereo = [new Float32Array(n), new Float32Array(n)], edge = Math.round(rate * 0.003), fade = Math.round(rate * 0.1);
-  for (const note of notesOf(play, key, bpm, seconds, seed)) {
-    const v = voice === "pluck" ? pluck(note, rate, rnd) : bell(note, rate), at = Math.round(note.at * rate), angle = ((note.pan + 1) * Math.PI) / 4, l = Math.cos(angle), r = Math.sin(angle);
+  const mult = 2 ** Math.max(-2, Math.min(2, octave));
+  for (const rawNote of notesOf(play, key, bpm, seconds, seed)) {
+    const note: Note = mult === 1 ? rawNote : { ...rawNote, hz: rawNote.hz * mult };
+    const v = voice === "pluck" ? pluck(note, rate, rnd) : voice === "bell" ? bell(note, rate) : voice === "pad" ? pad(note, rate) : lead(note, rate);
+    const at = Math.round(note.at * rate), angle = ((note.pan + 1) * Math.PI) / 4, l = Math.cos(angle), r = Math.sin(angle);
     for (let i = 0; i < v.length && at + i < n; i++) { const s = v[i] * Math.min(1, i / edge, (v.length - i) / fade, (n - at - i) / fade); out[0][at + i] += s * l; out[1][at + i] += s * r; }
   }
   let top = 1e-6;
@@ -116,4 +151,7 @@ export function selfTest(): void {
   }
   const w = writeMelody("melody", "pluck", "A minor", 124, 4, 7, 8000);
   ok(w[0].length === 32000 && Math.abs(Math.max(...w[0].map(Math.abs), ...w[1].map(Math.abs)) - 0.6) < 0.01, "level");
+  const wPad = writeMelody("chords", "pad", "A minor", 124, 4, 7, 8000, 0);
+  const wLead = writeMelody("melody", "lead", "A minor", 124, 4, 7, 8000, 1);
+  ok(wPad[0].length === 32000 && wLead[0].length === 32000 && Number.isFinite(wPad[0][500]) && Number.isFinite(wLead[0][500]), "pad & lead");
 }

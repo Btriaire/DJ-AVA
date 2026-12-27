@@ -185,3 +185,16 @@ export function IconPlay({ className = "w-4 h-4" }: { className?: string }) {
     </svg>
   );
 }
+
+export function IconWaveform({ className = "w-4 h-4" }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <line x1="3" y1="12" x2="3" y2="12.01" />
+      <line x1="7" y1="8" x2="7" y2="16" />
+      <line x1="11" y1="4" x2="11" y2="20" />
+      <line x1="15" y1="7" x2="15" y2="17" />
+      <line x1="19" y1="10" x2="19" y2="14" />
+      <line x1="22" y1="12" x2="22" y2="12.01" />
+    </svg>
+  );
+}

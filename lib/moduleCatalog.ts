@@ -27,7 +27,7 @@ export const MODULES: ModuleDef[] = [
   R("mix", "croise", "Croisement", "Deux sons se tordent l'un l'autre : les deux decks, ou la voix et la batterie", "ring modulator anneau warps mutable metal robot bits", true),
   R("mix", "harmony", "Harmonie", "Tonalité des deux decks et accords qui vont ensemble", "key camelot transposer"),
   R("mix", "scratch", "Scratch", "18 techniques sur pads, disque à la main, rolls et freins", "vinyle platine censor backspin", true),
-  R("remix", "maker", "Compositeur", "Crée un morceau dans l'esprit d'une playlist, ou refait celui du deck dans un autre style", "ace step music audiocraft musicgen ia generer creer composer chanson paroles prolonger remixer", true),
+  R("remix", "maker", "Compositeur", "Crée un morceau dans l'esprit d'une playlist, ou refait celui du deck dans un autre style", "ava studio music audiocraft musicgen ia generer creer composer chanson paroles prolonger remixer", true),
   R("remix", "remix", "Remix auto", "Réarrange le morceau : intro, montée, drop, break", "club dub hip-hop arrangement"),
   R("remix", "microstems", "Micro-stems", "Les plus petites pièces du morceau, en kit et en boucles", "granulaire texture"),
   R("remix", "nuages", "Nuages", "Le morceau en pluie de grains : le figer, l'étirer, le noyer", "granulaire clouds mutable freeze ambient texture grains begaiement", true),

@@ -1,6 +1,6 @@
 "use client";
 import { useState, useMemo } from "react";
-import { Icon, Mosaic, fmtDur, type StemInfo } from "../prep/parts";
+import { Cover, Icon, Mosaic, fmtDur, type StemInfo } from "../prep/parts";
 import type { PrepWait } from "@/lib/stemPrep";
 import type { LibTrack } from "@/lib/library";
 import type { RadioShow, ShowPrep } from "@/lib/radio";
@@ -106,8 +106,8 @@ export function ShowCard({
 
   return (
     <article className="hw-panel flex flex-col gap-3 p-3" style={{ boxShadow: `inset 3px 0 0 ${accent}` }}>
-      <div className="flex items-start gap-3">
-        <Mosaic tracks={tracks.slice(0, 4)} size={56} accent={accent} />
+      <div className="flex items-start gap-3.5">
+        <Mosaic tracks={tracks.slice(0, 4)} size={136} accent={accent} />
         <div className="min-w-0 flex-1">
           {editing ? (
             <input
@@ -163,6 +163,28 @@ export function ShowCard({
         </div>
       </div>
 
+      {tracks.length > 0 && (
+        <div className="ra-disc-strip" aria-label="Pochettes de l'émission">
+          {tracks.slice(0, 10).map((t, idx) => (
+            <button
+              key={t.id}
+              type="button"
+              className="ra-disc-item text-left"
+              title={`#${idx + 1} · ${t.name}${t.bpm ? ` · ${Math.round(t.bpm)} BPM` : ""} — cliquer pour ${open ? "replier" : "voir"} l'ordre des titres`}
+              onClick={() => setOpen((v) => !v)}
+            >
+              <div className="relative">
+                <Cover art={t.art} name={t.name} camelot={t.camelot} size={118} rounded={10} />
+                <span className="absolute left-1.5 top-1.5 rounded bg-black/80 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
+                  #{idx + 1}
+                </span>
+              </div>
+              <span className="w-full truncate text-[11px] font-semibold text-neutral-200">{t.name}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Que faire de ce set">
         <button
           type="button"
@@ -199,7 +221,7 @@ export function ShowCard({
           type="button"
           className="hw-btn flex items-center gap-1.5 px-3"
           onClick={() => onSend("A")}
-          disabled={!canSend || tracks.length < 2}
+          disabled={!canSend || tracks.length < 1}
           title="Met le set en file sur ce deck, en boucle"
         >
           Deck A
@@ -209,7 +231,7 @@ export function ShowCard({
           type="button"
           className="hw-btn flex items-center gap-1.5 px-3"
           onClick={() => onSend("B")}
-          disabled={!canSend || tracks.length < 2}
+          disabled={!canSend || tracks.length < 1}
           title="Met le set en file sur ce deck, en boucle"
         >
           Deck B
@@ -219,11 +241,11 @@ export function ShowCard({
           type="button"
           className="hw-btn flex items-center gap-1.5 px-3"
           onClick={() => onSend("open")}
-          disabled={!canSend || tracks.length < 2}
-          title="Ouvre le set dans l'onglet Playlist sans le lancer"
+          disabled={!canSend || tracks.length < 1}
+          title="Ouvre le set dans l'onglet Sets sans le lancer"
         >
           <Icon name="send" />
-          Ouvrir dans Playlist
+          Ouvrir dans Sets
         </button>
 
         {onRegenerate && show.artist && (
@@ -314,12 +336,13 @@ export function ShowCard({
           tracks={tracks}
           onMove={onMove}
           onRemove={onRemove}
-          maxHeight="40vh"
+          maxHeight="44vh"
           plan={show.plan}
           onStepType={onStepType}
           onStepSec={onStepSec}
           stemOf={stemOf}
           stemTech={stemTech}
+          coverSize={72}
           onPrepareStem={(id) => onPrepareStems([id])}
         />
       )}

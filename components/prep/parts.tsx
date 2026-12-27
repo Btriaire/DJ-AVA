@@ -25,10 +25,12 @@ export function fmtDur(s?: number): string {
 // The track artwork, or a generated sleeve: key-coloured gradient, grooves and initials.
 // fill = square that takes the full width of its container (grid cards)
 export function Cover({ art, name, camelot, size = 40, rounded = 6, fill = false }: { art?: string; name: string; camelot?: string; size?: number; rounded?: number; fill?: boolean }) {
+  const elevated = fill || size >= 60;
+  const sleeveShadow = elevated ? "0 4px 12px oklch(0 0 0 / 0.28), inset 0 0 0 1px rgba(255,255,255,.12)" : "inset 0 0 0 1px rgba(255,255,255,.08)";
   const box = fill ? { width: "100%", aspectRatio: "1", borderRadius: rounded } : { width: size, height: size, borderRadius: rounded };
   if (art) {
      
-    return <img src={thumbSrc(art, fill ? 200 : size)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="shrink-0 object-cover" style={box} />;
+    return <img src={thumbSrc(art, fill ? 260 : size)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="shrink-0 object-cover" style={{ ...box, boxShadow: sleeveShadow }} />;
   }
   const c = keyColor(camelot);
   const initials = name
@@ -44,9 +46,9 @@ export function Cover({ art, name, camelot, size = 40, rounded = 6, fill = false
       className="relative flex shrink-0 items-center justify-center overflow-hidden font-black text-white/85"
       style={{
         ...box,
-        fontSize: fill ? 28 : Math.max(9, size * 0.3),
+        fontSize: fill ? 34 : Math.max(9, size * 0.3),
         background: `radial-gradient(circle at 50% 50%, transparent 0 18%, rgba(0,0,0,.35) 19% 20%, transparent 21% 34%, rgba(0,0,0,.25) 35% 36%, transparent 37%), linear-gradient(135deg, color-mix(in srgb, ${c} 70%, #000), color-mix(in srgb, ${c} 25%, #050608))`,
-        boxShadow: "inset 0 0 0 1px rgba(255,255,255,.08)" }}
+        boxShadow: sleeveShadow }}
     >
       {initials}
     </div>

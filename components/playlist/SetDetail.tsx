@@ -6,6 +6,19 @@ import { checkSet } from "@/lib/setCheck";
 import { NextIdeas, SetCheckPanel } from "./SetCheckPanel";
 import { SetEnergyPanel } from "./SetEnergyCurve";
 import { BpmChip, Cover, Icon, KeyChip, StemPill, fmtDur, keyCompat } from "../prep/parts";
+import { buildStarterSet, cumulativeOffsets, formatTracklist, pickChainedCompatible } from "@/lib/setCompat";
+import { downloadBlob } from "@/lib/atelier/download";
+import { copyText } from "@/lib/uiHelpers";
+import {
+  beginTrackDrag,
+  DRAG_SET_ROW,
+  endDrag,
+  hasAnyStudioDrag,
+  peekDrag,
+  readOnlineDrag,
+  readTrackDrag,
+} from "@/lib/setDrag";
+import type { AudiusTrack } from "@/lib/audius";
 import { setHealth } from "@/lib/setHealth";
 import type { PrepProgress } from "@/lib/setPrep";
 import type { DjOptions } from "@/lib/mixPlan";
@@ -15,9 +28,9 @@ import { NextStepBar, STATUS_COLOR } from "./NextStep";
 import { TRANSITIONS, TRANSITION_HINT } from "@/lib/transitions";
 import { isDrawn, type Drawing } from "@/lib/drawnTransition";
 import { TransitionDrawer } from "./TransitionDrawer";
-import { DECK_COLOR, DRAG_TYPE, type SendDest, type StemInfo, type TrackMark } from "./types";
+import { DECK_COLOR, type SendDest, type StemInfo, type TrackMark } from "./types";
 
-const ROW_DRAG = "application/x-djsynth-setrow";
+const ROW_DRAG = DRAG_SET_ROW;
 
 export interface SetDetailProps {
   playlist: Playlist | null;
@@ -39,6 +52,7 @@ export interface SetDetailProps {
   onMove: (from: number, to: number) => void;
   onRemove: (trackId: string) => void;
   onAddTracks: (ids: string[], at?: number) => void;
+  onAddOnline?: (track: AudiusTrack, at?: number) => void;
   onPlay: (dest: SendDest, startIdx?: number) => void;
   onOptimize: (arc: SetArc) => void;
   onReorder: (ids: string[]) => void;
@@ -103,11 +117,42 @@ function PrepRow({ title, text, status, bar, children }: { title: string; text: 
   );
 }
 
+const COVER_VIEW_KEY = "djsynth.sets.coverView.v1";
+
+function readCoverView(): boolean {
+  try {
+    return localStorage.getItem(COVER_VIEW_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 export function SetDetail(props: SetDetailProps) {
   const [editing, setEditing] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<"clear" | "delete" | null>(null);
-  const [tab, setTab] = useState<TabKey>(props.view === "titles" ? "tracks" : props.view === "mix" ? "check" : "tracks");
+  const [mixTab, setMixTab] = useState<TabKey>("check");
+  const [freeTab, setFreeTab] = useState<TabKey>("tracks");
+  const tab: TabKey = props.view === "titles" ? "tracks" : props.view === "mix" ? mixTab : freeTab;
+  const setTab = (next: TabKey) => {
+    if (props.view === "mix") setMixTab(next);
+    else setFreeTab(next);
+  };
   const [showOptimize, setShowOptimize] = useState(false);
+  const [showCharts, setShowCharts] = useState(false);
+  const [coverView, setCoverViewState] = useState<boolean>(readCoverView);
+  const setCoverView = (next: boolean | ((v: boolean) => boolean)) => {
+    setCoverViewState((prev) => {
+      const value = typeof next === "function" ? next(prev) : next;
+      try {
+        localStorage.setItem(COVER_VIEW_KEY, value ? "1" : "0");
+      } catch {
+        /* ignore */
+      }
+      return value;
+    });
+  };
+  const [copiedTracklist, setCopiedTracklist] = useState(false);
+  const [filterText, setFilterText] = useState("");
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [overIdx, setOverIdx] = useState<number | null>(null);
 
@@ -192,8 +237,13 @@ export function SetDetail(props: SetDetailProps) {
     setConfirm(null);
   };
 
-  const dragKind = (e: DragEvent) =>
-    e.dataTransfer.types.includes(ROW_DRAG) ? "row" : e.dataTransfer.types.includes(DRAG_TYPE) ? "lib" : null;
+  const dragKind = (e: DragEvent) => {
+    const active = peekDrag();
+    if (active?.meta.source === "set" && active.meta.setId === pl.id && active.meta.rowIndex !== undefined) return "row";
+    if (e.dataTransfer.types.includes(ROW_DRAG)) return "row";
+    if (hasAnyStudioDrag(e.dataTransfer)) return "lib";
+    return null;
+  };
 
   // `fixed` = the insertion index is known (connector between two rows, end zone): no half-row maths
   const handleDragOver = (e: DragEvent, i: number, fixed?: number) => {
@@ -216,19 +266,17 @@ export function SetDetail(props: SetDetailProps) {
     e.preventDefault();
     e.stopPropagation();
     const to = fixed ?? overIdx ?? i;
+    const online = readOnlineDrag<AudiusTrack>(e.dataTransfer);
+    const { ids, meta } = readTrackDrag(e.dataTransfer);
+    const rawRow = e.dataTransfer.getData(ROW_DRAG);
+    endDrag();
     if (kind === "row") {
-      const from = parseInt(e.dataTransfer.getData(ROW_DRAG), 10);
+      const from = meta?.rowIndex ?? parseInt(rawRow, 10);
       if (!isNaN(from) && from !== to && from + 1 !== to) props.onMove(from, from < to ? to - 1 : to);
-    } else {
-      try {
-        const ids: unknown = JSON.parse(e.dataTransfer.getData(DRAG_TYPE) || "[]");
-        if (Array.isArray(ids)) {
-          const strings = ids.filter((id): id is string => typeof id === "string");
-          if (strings.length > 0) props.onAddTracks(strings, to);
-        }
-      } catch {
-        // not one of our drags: ignore it
-      }
+    } else if (online && props.onAddOnline) {
+      props.onAddOnline(online, to);
+    } else if (ids.length > 0) {
+      props.onAddTracks(ids, to);
     }
     setDragFrom(null);
     setOverIdx(null);
@@ -393,7 +441,7 @@ export function SetDetail(props: SetDetailProps) {
 
       {/* Work area: one tab per job */}
       <div className="hw-panel overflow-hidden">
-        {list.length > 1 && <SetEnergyPanel list={list} />}
+        {list.length > 1 && (props.view !== "titles" || showCharts) && <SetEnergyPanel list={list} />}
         <div className={props.view === "titles" ? "hidden" : "flex gap-1 overflow-x-auto"} role="tablist" aria-label="Réglages du set" onKeyDown={onTabKey}>
           {tabs.map(t => (
             <button
@@ -416,20 +464,142 @@ export function SetDetail(props: SetDetailProps) {
         <div role="tabpanel" id={`pl-panel-${tab}`} aria-labelledby={`pl-tab-${tab}`} className="p-3">
           {tab === "tracks" && (
             <div className="flex flex-col gap-3">
+              {unanalyzed.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warn/30 bg-warn/10 px-2.5 py-1.5 text-[11px] text-neutral-200">
+                  <span>{unanalyzed.length} titre(s) sans BPM/tonalité détectés</span>
+                  <button
+                    type="button"
+                    className="hw-btn px-2.5 text-[11px]"
+                    disabled={analyzingNow}
+                    onClick={() => props.onAnalyze(unanalyzed)}
+                  >
+                    {analyzingNow ? "Analyse en cours…" : "Analyser BPM & clé"}
+                  </button>
+                </div>
+              )}
+              {weak > 0 && list.length >= 2 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-bad/30 bg-bad/10 px-2.5 py-1.5 text-[11px] text-neutral-200">
+                  <span>{weak} enchaînement{weak > 1 ? "s" : ""} brusque{weak > 1 ? "s" : ""} (BPM ou tonalité éloignés)</span>
+                  <button
+                    type="button"
+                    className="hw-btn px-2.5 text-[11px]"
+                    onClick={() => props.onOptimize("flow")}
+                  >
+                    Corriger en 1 clic
+                  </button>
+                </div>
+              )}
               <div className="flex flex-wrap items-center gap-2">
-                <p className="min-w-0 flex-1 basis-[220px] text-[11px] text-neutral-400">
-                  Glisse les titres pour les réordonner, ou dépose ici des titres de la bibliothèque.
-                </p>
+                {list.length >= 6 ? (
+                  <div className="relative min-w-0 flex-1 basis-[180px]">
+                    <Icon name="search" size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-neutral-500" />
+                    <input
+                      type="search"
+                      className="prep-input h-8 w-full pl-7 pr-2 text-xs"
+                      value={filterText}
+                      onChange={(e) => setFilterText(e.target.value)}
+                      placeholder={`Filtrer dans les ${list.length} titres…`}
+                      aria-label="Filtrer les titres du set"
+                    />
+                  </div>
+                ) : (
+                  <p className="min-w-0 flex-1 basis-[180px] text-[11px] text-neutral-400">
+                    Glisse les titres pour réordonner ou dépose depuis la bibliothèque.
+                  </p>
+                )}
                 <button
                   type="button"
-                  className="hw-btn flex items-center gap-1.5 px-3"
+                  className="hw-btn flex items-center gap-1.5 px-2.5 text-xs"
                   onClick={() => setShowOptimize(!showOptimize)}
                   aria-pressed={showOptimize}
                   title="Réordonner automatiquement : tempos proches, tonalités compatibles"
                 >
                   <Icon name="bolt" size={14} />
-                  Réordonner
+                  Forme du set
                 </button>
+                {list.length >= 1 && (() => {
+                  const nextBatch = pickChainedCompatible(list[list.length - 1], props.tracks, new Set(pl.trackIds), 3);
+                  if (!nextBatch.length) return null;
+                  return (
+                    <button
+                      type="button"
+                      className="hw-go px-2.5 text-xs font-bold"
+                      title={`Ajoute automatiquement ${nextBatch.length} titre(s) compatibles (BPM & Camelot) enchaînés après « ${list[list.length - 1].name} »`}
+                      onClick={() => props.onAddTracks(nextBatch.map((t) => t.id))}
+                    >
+                      + {nextBatch.length} compatible{nextBatch.length > 1 ? "s" : ""}
+                    </button>
+                  );
+                })()}
+                {list.length >= 2 && (
+                  <button
+                    type="button"
+                    className={`hw-btn px-2 text-xs ${showCharts ? "hw-btn-on" : ""}`}
+                    aria-pressed={showCharts}
+                    title="Afficher ou masquer les courbes BPM et énergie"
+                    onClick={() => setShowCharts((v) => !v)}
+                  >
+                    Courbes
+                  </button>
+                )}
+                {list.length >= 1 && (
+                  <button
+                    type="button"
+                    className={`hw-btn px-2 text-xs ${coverView ? "hw-btn-on" : ""}`}
+                    aria-pressed={coverView}
+                    title="Basculer entre la liste détaillée et la galerie de grandes pochettes"
+                    onClick={() => setCoverView((v) => !v)}
+                  >
+                    {coverView ? "Liste" : "Pochettes"}
+                  </button>
+                )}
+                {list.length >= 2 && (
+                  <button
+                    type="button"
+                    className="hw-btn px-2 text-xs"
+                    title="Inverser l'ordre des titres du set"
+                    onClick={() => props.onReorder([...pl.trackIds].reverse())}
+                  >
+                    Inverser
+                  </button>
+                )}
+                {list.length >= 1 && (
+                  <>
+                    <button
+                      type="button"
+                      className="hw-btn inline-flex items-center gap-1 px-2 text-xs"
+                      title="Copier la tracklist horodatée dans le presse-papiers"
+                      onClick={() => {
+                        const txt = formatTracklist(pl.name, list, transitionType === "cut" ? 0 : transitionSec);
+                        void copyText(txt).then((ok) => {
+                          if (!ok) return;
+                          setCopiedTracklist(true);
+                          window.setTimeout(() => setCopiedTracklist(false), 2000);
+                        });
+                      }}
+                    >
+                      {copiedTracklist ? (
+                        <>
+                          <Icon name="check" size={12} />
+                          <span>Copié</span>
+                        </>
+                      ) : (
+                        <span>Copier</span>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      className="hw-btn px-2 text-xs"
+                      title="Télécharger la tracklist horodatée (.txt)"
+                      onClick={() => {
+                        const txt = formatTracklist(pl.name, list, transitionType === "cut" ? 0 : transitionSec);
+                        downloadBlob(new Blob([txt], { type: "text/plain;charset=utf-8" }), `${pl.name}.txt`);
+                      }}
+                    >
+                      .txt
+                    </button>
+                  </>
+                )}
               </div>
 
               {showOptimize && (
@@ -446,7 +616,7 @@ export function SetDetail(props: SetDetailProps) {
                 </div>
               )}
 
-              {bpms.length >= 2 && (
+              {bpms.length >= 2 && showCharts && (
                 <figure className="rounded-lg bg-black/20 px-3 py-2">
                   <div className="flex items-center gap-3">
                     <div className="flex h-14 shrink-0 flex-col justify-between py-0.5 text-right font-mono text-[10px] text-neutral-500">
@@ -484,6 +654,75 @@ export function SetDetail(props: SetDetailProps) {
                 </figure>
               )}
 
+              {coverView && list.length > 0 ? (
+                <ol
+                  className="pl-cover-grid lg:max-h-[62vh] lg:overflow-y-auto"
+                  aria-label="Pochettes du set"
+                  onDragOver={(e) => handleDragOver(e, list.length, list.length)}
+                  onDragLeave={(e) => {
+                    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOverIdx(null);
+                  }}
+                  onDrop={(e) => handleDrop(e, list.length, list.length)}
+                >
+                  {(() => {
+                    const offsets = cumulativeOffsets(list, transitionType === "cut" ? 0 : transitionSec);
+                    return list.map((t, i) => {
+                      const q = filterText.trim().toLowerCase();
+                      if (q && !`${t.name} ${t.camelot ?? ""} ${t.bpm ?? ""}`.toLowerCase().includes(q)) return null;
+                      const m = props.marks(t.id);
+                      return (
+                        <li
+                          key={t.id}
+                          draggable
+                          data-checked={m.cur !== null}
+                          data-over={overIdx === i || undefined}
+                          className="pl-cover-card hw-panel flex cursor-grab flex-col gap-2.5 p-2.5 active:cursor-grabbing"
+                          title={`Glisser pour réordonner, ou déposer sur un autre set, une catégorie ou une platine A/B`}
+                          onDragStart={(e) => {
+                            beginTrackDrag(e.dataTransfer, [t.id], {
+                              source: "set",
+                              setId: pl.id,
+                              rowIndex: i,
+                              label: t.name,
+                              count: 1,
+                            });
+                            setDragFrom(i);
+                          }}
+                          onDragEnd={() => {
+                            endDrag();
+                            setDragFrom(null);
+                            setOverIdx(null);
+                          }}
+                          onDragOver={(e) => handleDragOver(e, i, i)}
+                          onDrop={(e) => handleDrop(e, i, i)}
+                        >
+                          <div className="relative w-full">
+                            <Cover art={t.art} name={t.name} camelot={t.camelot} fill rounded={10} />
+                            <span className="absolute left-1.5 top-1.5 rounded bg-black/80 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
+                              #{i + 1} · @{fmtDur(offsets[i] ?? 0)}
+                            </span>
+                          </div>
+                          <div className="min-w-0">
+                            <div className="truncate text-xs font-bold text-white" title={t.name}>{t.name}</div>
+                            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                              <BpmChip bpm={t.bpm} estimated={t.bpmEstimated} />
+                              <KeyChip camelot={t.camelot} />
+                            </div>
+                          </div>
+                          <div className="mt-auto flex items-center justify-between gap-1 border-t border-line pt-1.5">
+                            <div className="flex items-center gap-0.5">
+                              <button type="button" className="hw-flat font-mono text-[10px] font-bold" style={{ color: DECK_COLOR.A }} onClick={() => props.onPlay("A", i)} title="Deck A">A</button>
+                              <button type="button" className="hw-flat font-mono text-[10px] font-bold" style={{ color: DECK_COLOR.B }} onClick={() => props.onPlay("B", i)} title="Deck B">B</button>
+                              <button type="button" className="hw-flat" disabled={!canPlay} onClick={() => props.onPlay("relay", i)} title="Relais à partir d'ici"><Icon name="play" size={13} /></button>
+                            </div>
+                            <button type="button" className="hw-flat" data-danger onClick={() => props.onRemove(t.id)} aria-label={`Retirer ${t.name}`} title="Retirer"><Icon name="x" size={13} /></button>
+                          </div>
+                        </li>
+                      );
+                    });
+                  })()}
+                </ol>
+              ) : (
               <ol
                 className="flex flex-col lg:max-h-[62vh] lg:overflow-y-auto"
                 aria-label="Titres du set"
@@ -500,31 +739,49 @@ export function SetDetail(props: SetDetailProps) {
                     <Icon name="crate" size={32} className="text-neutral-600" />
                     <div className="text-[13px] font-bold text-neutral-200">Ce set est vide</div>
                     <p className="max-w-xs text-[11px] text-neutral-500">
-                      Glisse des titres de la bibliothèque ici, ou clique sur « Set » à côté d&apos;un titre. Il en faut au moins 2 pour enchaîner.
+                      Clique sur « + Ajouter » (ou double-clic) dans la bibliothèque à droite, glisse des titres ici, ou remplis automatiquement.
                     </p>
                     <div className="flex flex-wrap justify-center gap-2">
+                      {props.tracks.length >= 2 && (
+                        <button
+                          type="button"
+                          className="hw-go flex items-center gap-1.5 px-4 text-xs font-bold"
+                          onClick={() => {
+                            const starter = buildStarterSet(props.tracks, Math.min(6, props.tracks.length));
+                            if (starter.length) props.onAddTracks(starter.map((t) => t.id));
+                          }}
+                        >
+                          <Icon name="bolt" size={14} />
+                          Remplir ({Math.min(6, props.tracks.length)} titres fluides)
+                        </button>
+                      )}
                       {props.onOpenLibrary && (
-                        <button type="button" className="hw-go flex items-center gap-1.5 px-4 lg:hidden" onClick={props.onOpenLibrary}>
+                        <button type="button" className="hw-btn flex items-center gap-1.5 px-4 lg:hidden" onClick={props.onOpenLibrary}>
                           <Icon name="search" />
-                          Choisir dans la bibliothèque
+                          Bibliothèque
                         </button>
                       )}
                       {props.onWizard && (
                         <button type="button" className="hw-btn flex items-center gap-1.5 px-4" onClick={props.onWizard}>
                           <Icon name="plus" />
-                          Créer pas à pas
+                          Assistant pas à pas
                         </button>
                       )}
                     </div>
                   </li>
                 )}
 
-                {list.map((t, i) => {
+                {(() => {
+                  const offsets = cumulativeOffsets(list, transitionType === "cut" ? 0 : transitionSec);
+                  return list.map((t, i) => {
+                  const q = filterText.trim().toLowerCase();
+                  if (q && !`${t.name} ${t.camelot ?? ""} ${t.bpm ?? ""}`.toLowerCase().includes(q)) return null;
                   const m = props.marks(t.id);
                   const cur = m.cur;
                   const next = m.next;
                   const stem = props.stemOf(t.id);
                   const nextTrack = i < list.length - 1 ? list[i + 1] : null;
+                  const startAt = offsets[i] ?? 0;
 
                   return (
                     <Fragment key={t.id}>
@@ -537,11 +794,17 @@ export function SetDetail(props: SetDetailProps) {
                         data-checked={cur !== null}
                         className="pl-row prep-row flex cursor-grab flex-wrap items-center gap-x-2 gap-y-1 px-2 py-1.5 active:cursor-grabbing"
                         onDragStart={e => {
-                          e.dataTransfer.setData(ROW_DRAG, String(i));
-                          e.dataTransfer.effectAllowed = "move";
+                          beginTrackDrag(e.dataTransfer, [t.id], {
+                            source: "set",
+                            setId: pl.id,
+                            rowIndex: i,
+                            label: t.name,
+                            count: 1,
+                          });
                           setDragFrom(i);
                         }}
                         onDragEnd={() => {
+                          endDrag();
                           setDragFrom(null);
                           setOverIdx(null);
                         }}
@@ -550,7 +813,7 @@ export function SetDetail(props: SetDetailProps) {
                       >
                         <Icon name="grip" size={14} className="hidden text-neutral-600 sm:block" />
                         <div className="w-5 shrink-0 text-right font-mono text-[11px] text-neutral-500">{i + 1}</div>
-                        <Cover art={t.art} name={t.name} camelot={t.camelot} size={38} rounded={6} />
+                        <Cover art={t.art} name={t.name} camelot={t.camelot} size={72} rounded={9} />
                         <div className="min-w-0 flex-1 basis-[150px]">
                           <div className="flex min-w-0 items-center gap-1.5">
                             <span className="truncate text-[13px] font-semibold text-neutral-100" title={t.name}>
@@ -567,7 +830,8 @@ export function SetDetail(props: SetDetailProps) {
                               </span>
                             )}
                           </div>
-                          <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+                          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                            <span className="font-mono text-[10px] tabular-nums text-neutral-400" title="Position estimée dans le set">@{fmtDur(startAt)}</span>
                             <BpmChip bpm={t.bpm} estimated={t.bpmEstimated} />
                             <KeyChip camelot={t.camelot} />
                             <span className="font-mono text-[11px] tabular-nums text-neutral-500">{fmtDur(t.durationSec)}</span>
@@ -575,7 +839,27 @@ export function SetDetail(props: SetDetailProps) {
                           </div>
                         </div>
 
-                        <div className="pl-row-actions ml-auto flex items-center">
+                        <div className="pl-row-actions ml-auto flex items-center gap-0.5">
+                          <button
+                            type="button"
+                            className="hw-flat font-mono text-[10px] font-bold"
+                            style={{ color: DECK_COLOR.A }}
+                            onClick={() => props.onPlay("A", i)}
+                            aria-label={`Charger « ${t.name} » sur le deck A`}
+                            title="Lancer sur le deck A à partir de ce titre"
+                          >
+                            A
+                          </button>
+                          <button
+                            type="button"
+                            className="hw-flat font-mono text-[10px] font-bold"
+                            style={{ color: DECK_COLOR.B }}
+                            onClick={() => props.onPlay("B", i)}
+                            aria-label={`Charger « ${t.name} » sur le deck B`}
+                            title="Lancer sur le deck B à partir de ce titre"
+                          >
+                            B
+                          </button>
                           <button
                             type="button"
                             className="hw-flat"
@@ -625,7 +909,6 @@ export function SetDetail(props: SetDetailProps) {
                         const tempoColor = pct === null ? "var(--sk-soft)" : Math.abs(pct) <= 3 ? "#34d399" : Math.abs(pct) <= 6 ? "#f59e0b" : "#f87171";
                         return (
                           <li
-                            aria-hidden
                             className="flex items-center gap-2 py-0.5 pl-10 pr-2 sm:pl-14"
                             onDragOver={e => handleDragOver(e, i, i + 1)}
                             onDrop={e => handleDrop(e, i, i + 1)}
@@ -635,12 +918,21 @@ export function SetDetail(props: SetDetailProps) {
                               {pct === null ? "? %" : `${pct > 0 ? "+" : ""}${pct.toFixed(1)} %`}
                             </div>
                             <div className="text-[10px]" style={{ color: compat.color }}>{compat.label}</div>
+                            <button
+                              type="button"
+                              className="hw-flat ml-auto px-1.5 text-[10px] text-neutral-400 hover:text-white"
+                              title={`Écouter l'enchaînement ${i + 1} → ${i + 2}`}
+                              onClick={() => props.onRehearse(i)}
+                            >
+                              Tester transition
+                            </button>
                           </li>
                         );
                       })()}
                     </Fragment>
                   );
-                })}
+                });
+                })()}
 
                 {list.length > 0 && (
                   <li
@@ -653,6 +945,7 @@ export function SetDetail(props: SetDetailProps) {
                   </li>
                 )}
               </ol>
+              )}
               {list.length > 0 && <NextIdeas last={list[list.length - 1]} library={props.tracks} used={new Set(pl.trackIds)} onAdd={(id) => props.onAddTracks([id])} />}
             </div>
           )}

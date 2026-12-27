@@ -1,5 +1,5 @@
 "use client";
-// The sounds the Compositeur made, and the words it shares with ACE Music Studio.
+// The sounds the Compositeur made, and the words it shares with AVA Music Studio.
 import { useEffect, useRef, useState } from "react";
 import type { DJEngine } from "@/lib/audio/engine";
 import type { Deck } from "@/lib/audio/Deck";
@@ -13,7 +13,7 @@ export const FR = new Map<string, string>([...CHIPS.flatMap(([, l]) => l.map(([f
 export const REMIX: [string, string, number][] = [["techno", "Techno", 285], ["house", "House", 60], ["dub techno", "Dub techno", 200], ["drum and bass", "Drum and bass", 145], ["trance", "Trance", 250], ["disco funk", "Disco", 25], ["ambient", "Ambient", 175], ["hip hop", "Hip-hop", 90], ["80s synthwave", "Années 80", 330]];
 export const KEYS = Array.from({ length: 24 }, (_, i) => `${(i >> 1) + 1}${i % 2 ? "B" : "A"}`), keyFr = (c: string) => `${c} · ${keyOf(c).replace(" minor", "m").replace(" major", "").replace("#", "♯")}`;
 export const LANGS = [["fr", "Français"], ["en", "Anglais"], ["es", "Espagnol"], ["it", "Italien"], ["de", "Allemand"], ["pt", "Portugais"]];
-export const clock = (s: number) => (s < 60 ? `${s} s` : `${s / 60} min`);
+export const clock = (s: number) => (s < 60 ? `${s} s` : s % 60 === 0 ? `${s / 60} min` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`);
 
 export interface Made extends GenDone { id: number; url: string; kept: boolean }
 const store: Partial<Record<Owner, Made[]>> = {}; // the last sounds, kept while the app is open: closing the module loses nothing

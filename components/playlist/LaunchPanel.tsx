@@ -26,13 +26,14 @@ export function LaunchPanel(props: {
   onBack: () => void;
 }) {
   const { playlist, tracks, driving, ready, totalSec, bpmRange, onPlay, onBack } = props;
-  const hasEnoughTracks = tracks.length >= 2;
+  const hasOneTrack = tracks.length >= 1;
+  const hasEnoughForRelay = tracks.length >= 2;
   const card = "flex h-36 flex-col items-center justify-center rounded-xl p-4 text-center disabled:cursor-not-allowed disabled:opacity-50";
 
   return (
     <div className="hw-panel space-y-6 p-6">
       <div className="flex items-center gap-4">
-        <Mosaic tracks={tracks} size={96} accent="var(--sk-led)" cover={playlist?.cover} />
+        <Mosaic tracks={tracks} size={136} accent="var(--sk-led)" cover={playlist?.cover} />
         <div className="min-w-0 space-y-1">
           <p className="hw-cap">Lancer le set</p>
           <h2 className="truncate text-2xl font-black text-white" title={playlist?.name}>{playlist?.name ?? "Aucun set"}</h2>
@@ -43,7 +44,7 @@ export function LaunchPanel(props: {
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <button type="button" className={`hw-go ${card}`} onClick={() => onPlay("relay")} disabled={!hasEnoughTracks}>
+        <button type="button" className={`hw-go ${card}`} onClick={() => onPlay("relay")} disabled={!hasEnoughForRelay}>
           <Icon name="swap" size={28} className="mb-2" />
           <span className="font-bold">Relais automatique</span>
           <span className="mt-1 text-xs">Les deux platines s&apos;enchaînent seules (A→B→A) avec les enchaînements du set.</span>
@@ -51,7 +52,7 @@ export function LaunchPanel(props: {
         </button>
 
         {(["A", "B"] as const).map((side) => (
-          <button key={side} type="button" className={`hw-btn ${card}`} onClick={() => onPlay(side)} disabled={!hasEnoughTracks}>
+          <button key={side} type="button" className={`hw-btn ${card}`} onClick={() => onPlay(side)} disabled={!hasOneTrack}>
             <span style={{ color: DECK_COLOR[side] }}>
               <Icon name="disc" size={28} className="mb-2" />
             </span>
@@ -62,10 +63,10 @@ export function LaunchPanel(props: {
         ))}
       </div>
 
-      {!hasEnoughTracks && (
+      {!hasEnoughForRelay && (
         <p className="flex items-center gap-2 text-sm text-warn">
           <Icon name="bolt" size={16} />
-          Ajoute au moins 2 titres pour lancer le set.
+          {hasOneTrack ? "Tu peux déjà lancer ce titre sur Deck A ou B. Ajoute un 2e titre pour le relais automatique A↔B." : "Ajoute au moins 1 titre pour lancer le set."}
         </p>
       )}
 

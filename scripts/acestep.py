@@ -71,7 +71,7 @@ def main():
     mx.set_cache_limit(256 * 1024**2)
     full = step.recipe
     step.recipe = lambda path, dit=None: full(path)  # the weights were checked at the install: not hashed again for every sound
-    places = cuts(total) if a.get("source") else [(0, total)]
+    places = cuts(total) if (a.get("source") or total > PIECE) else [(0, total)]
     sound = fit(read_wav(a["source"]), total * RATE) if a.get("source") else None
 
     words = share(a.get("lyrics") or "", len(places))
@@ -116,7 +116,8 @@ def main():
     parts = []
     for k, (start, seconds) in enumerate(places):
         x = make(k, start, seconds)
-        parts.append(x if len(places) == 1 else x * loud(sound[start * RATE:(start + seconds) * RATE]) / loud(x))  # as loud as the song is there
+        ref = sound[start * RATE:(start + seconds) * RATE] if sound is not None else (parts[0] if parts else None)
+        parts.append(x if len(places) == 1 or ref is None else x * loud(ref) / loud(x))  # steady loudness across pieces
         gc.collect(); mx.clear_cache()
     pcm = join(parts, places, RATE)
     if sound is not None:

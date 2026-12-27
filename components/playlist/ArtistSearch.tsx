@@ -4,6 +4,7 @@ import { dedupeOnline, rankOnline } from "@/lib/trackRank";
 import { useState, useEffect, useRef } from "react";
 import { Icon } from "../prep/parts";
 import type { AudiusTrack } from "@/lib/audius";
+import { beginOnlineDrag, endDrag } from "@/lib/setDrag";
 
 interface ArtistSearchProps {
   setName: string | null;
@@ -142,13 +143,21 @@ export default function ArtistSearch({ setName, onAdd }: ArtistSearchProps) {
           <div className="max-h-[50vh] overflow-y-auto">
             <ul className="divide-y divide-neutral-200">
               {results.map((track) => (
-                <li key={track.id} className="py-2">
+                <li
+                  key={track.id}
+                  draggable
+                  className="cursor-grab py-2 active:cursor-grabbing"
+                  title="Glisse ce titre dans le set ouvert, sur un set à gauche, une catégorie ou une platine"
+                  onDragStart={(e) => beginOnlineDrag(e.dataTransfer, track, track.title)}
+                  onDragEnd={endDrag}
+                >
                   <div className="flex items-center gap-3">
+                    <Icon name="grip" size={14} className="shrink-0 text-neutral-600" />
                     {track.artwork ? <img loading="lazy" decoding="async" referrerPolicy="no-referrer"
                       src={track.artwork}
                       alt={`Pochette de ${track.title}`}
-                      className="w-10 h-10 object-cover rounded"
-                    /> : <span aria-hidden className="h-10 w-10 shrink-0 rounded bg-neutral-700" />}
+                      className="h-14 w-14 shrink-0 rounded-lg object-cover"
+                    /> : <span aria-hidden className="h-14 w-14 shrink-0 rounded-lg bg-neutral-700" />}
                     <div className="flex-grow min-w-0">
                       <div className="font-medium truncate">{track.title}</div>
                       <div className="text-sm text-neutral-500 truncate">
