@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Knob } from "../Knob";
+import { HwKnob as Knob } from "../hw/HwKnob";
 import { WaveEditor } from "./WaveEditor";
 import { StemEditPanel } from "./StemEditPanel";
 import type { Region, StemCtl } from "@/lib/atelier/types";
@@ -160,8 +160,8 @@ export function StemZoom({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-2">
-          <h2 className="text-[10px] font-bold uppercase tracking-[0.25em] text-neutral-500">
-            ÉDITEUR DE STEM
+          <h2 className="hw-cap">
+            Éditeur de stem
           </h2>
           <span className="text-sm font-black" style={{ color }}>
             {label}
@@ -170,47 +170,47 @@ export function StemZoom({
             {draft
               ? `PARTIE ${draft.a.toFixed(2)} → ${draft.b.toFixed(2)} s · ${partDur.toFixed(2)} s${
                   grid?.bpm ? ` · ${beats.toFixed(1)} temps` : ""
-                }${ctl.part?.loop ? " · BOUCLE" : ""}`
-              : "TOUT LE STEM"}
+                }${ctl.part?.loop ? " · Boucle" : ""}`
+              : "Tout le stem"}
             {busy && (
               <span className="ml-2" style={{ color }}>
-                CALCUL…
+                Calcul…
               </span>
             )}
           </span>
           <button
-            className="hw-btn px-2 py-1 text-[11px] font-bold"
+            className="hw-btn px-2"
             onClick={onClose}
           >
-            ✕
+            ×
           </button>
         </div>
 
         <div className="hw-recess flex flex-wrap items-center gap-1.5 p-1.5">
           <button
-            className="hw-btn px-2 py-1 text-[11px] font-bold"
+            className="hw-btn px-2"
             onClick={() => setView(null)}
           >
-            TOUT VOIR
+            Tout voir
           </button>
           <button
-            className="hw-btn px-2 py-1 text-[11px] font-bold"
+            className="hw-btn px-2"
             onClick={() => setView(draft ? {
               a: Math.max(0, draft.a - partDur * 0.15),
               b: Math.min(dur, draft.b + partDur * 0.15),
             } : null)}
             disabled={!draft}
           >
-            ZOOM SUR LA PARTIE
+            Zoom sur la partie
           </button>
           <button
-            className="hw-btn px-2 py-1 text-[11px] font-bold"
+            className="hw-btn px-2"
             onClick={zoomIn}
           >
             +
           </button>
           <button
-            className="hw-btn px-2 py-1 text-[11px] font-bold"
+            className="hw-btn px-2"
             onClick={zoomOut}
           >
             −
@@ -230,39 +230,39 @@ export function StemZoom({
 
         <div className="hw-recess flex flex-wrap items-center gap-1.5 p-1.5">
           <button
-            className={`hw-btn px-2 py-1 text-[11px] font-bold ${playing ? "hw-btn-on" : ""}`}
+            className={`hw-btn px-2 ${playing ? "hw-btn-on" : ""}`}
             style={playing ? { ["--led" as string]: color } : {}}
             onClick={() => (playing ? onStop() : onPlay(ctl.part ? { a: ctl.part.a, b: ctl.part.b } : null, ctl.part ? ctl.part.loop : false, solo))}
             disabled={isDisabled}
           >
-            {playing ? "■ STOP" : "▶ JOUER LA PARTIE"}
+            {playing ? "■ Stop" : "Jouer la partie"}
           </button>
           <button
-            className={`hw-btn px-2 py-1 text-[11px] font-bold ${solo ? "hw-btn-on" : ""}`}
+            className={`hw-btn px-2 ${solo ? "hw-btn-on" : ""}`}
             style={solo ? { ["--led" as string]: color } : {}}
             onClick={() => setSolo(!solo)}
             disabled={isDisabled}
           >
-            SEUL
+            Seul
           </button>
           <button
-            className={`hw-btn px-2 py-1 text-[11px] font-bold ${ctl.part?.loop ? "hw-btn-on" : ""}`}
+            className={`hw-btn px-2 ${ctl.part?.loop ? "hw-btn-on" : ""}`}
             style={ctl.part?.loop ? { ["--led" as string]: color } : {}}
             onClick={() => onCtl({ ...ctl, part: ctl.part ? { ...ctl.part, loop: !ctl.part.loop } : null })}
             disabled={!draft || isDisabled}
           >
-            BOUCLE
+            Boucle
           </button>
           <button
-            className={`hw-btn px-2 py-1 text-[11px] font-bold ${ctl.reverse ? "hw-btn-on" : ""}`}
+            className={`hw-btn px-2 ${ctl.reverse ? "hw-btn-on" : ""}`}
             style={ctl.reverse ? { ["--led" as string]: color } : {}}
             onClick={() => onCtl({ ...ctl, reverse: !ctl.reverse })}
             disabled={isDisabled}
           >
-            REVERSE
+            Reverse
           </button>
           <Knob
-            label="SUB"
+            label="Sub"
             value={ctl.sub}
             min={0}
             max={1}
@@ -270,11 +270,10 @@ export function StemZoom({
             onChange={(v) => onCtl({ ...ctl, sub: v })}
             color={color}
             size={36}
-            led
             format={(v) => `${Math.round(v * 100)}%`}
           />
           <Knob
-            label="HAUTEUR"
+            label="Hauteur"
             value={ctl.pitch}
             min={-12}
             max={12}
@@ -282,23 +281,22 @@ export function StemZoom({
             onChange={(v) => onCtl({ ...ctl, pitch: Math.round(v) })}
             color={color}
             size={36}
-            led
             format={(v) => `${v >= 0 ? "+" : ""}${Math.round(v)}`}
           />
           <button
-            className={`hw-btn px-2 py-1 text-[11px] font-bold ${snap ? "hw-btn-on" : ""}`}
+            className={`hw-btn px-2 ${snap ? "hw-btn-on" : ""}`}
             style={snap ? { ["--led" as string]: color } : {}}
             onClick={() => setSnap(!snap)}
             disabled={!grid?.bpm || isDisabled}
           >
-            CALER SUR LES TEMPS
+            Caler sur les temps
           </button>
           {grid?.bpm ? (
             <>
               {[1, 2, 4, 8, 16].map((b) => (
                 <button
                   key={b}
-                  className={`hw-btn px-2 py-1 text-[11px] font-bold ${ctl.part?.loop && Math.abs((ctl.part.b - ctl.part.a) / spb - b) < 0.01 ? "hw-btn-on" : ""}`}
+                  className={`hw-btn px-2 ${ctl.part?.loop && Math.abs((ctl.part.b - ctl.part.a) / spb - b) < 0.01 ? "hw-btn-on" : ""}`}
                   style={ctl.part?.loop && Math.abs((ctl.part.b - ctl.part.a) / spb - b) < 0.01 ? { ["--led" as string]: color } : {}}
                   onClick={() => setPartLength(b)}
                   disabled={isDisabled}
@@ -306,46 +304,46 @@ export function StemZoom({
                   {b}
                 </button>
               ))}
-              <span className="text-[10px]">TEMPS</span>
+              <span className="text-[10px]">Temps</span>
             </>
           ) : null}
           <button
-            className="hw-btn px-2 py-1 text-[11px] font-bold"
+            className="hw-btn px-2"
             onClick={() => onCtl({ ...ctl, part: null })}
             disabled={isDisabled}
           >
-            TOUT LE STEM
+            Tout le stem
           </button>
         </div>
 
         <div className="hw-recess flex flex-wrap items-center gap-1.5 p-1.5">
           <button
-            className="hw-btn px-2 py-1 text-[11px] font-bold"
+            className="hw-btn px-2"
             onClick={() => onAction("keys")}
             disabled={isDisabled}
           >
-            → CLAVIER
+            → Clavier
           </button>
           <button
-            className="hw-btn px-2 py-1 text-[11px] font-bold"
+            className="hw-btn px-2"
             onClick={() => onAction("sound")}
             disabled={isDisabled}
           >
-            + SON
+            + Son
           </button>
           <button
-            className="hw-btn px-2 py-1 text-[11px] font-bold"
+            className="hw-btn px-2"
             onClick={() => onAction("save")}
             disabled={isDisabled}
           >
-            {working === "save" ? "…" : "SAUVER"}
+            {working === "save" ? "…" : "Sauver"}
           </button>
           <button
-            className="hw-btn px-2 py-1 text-[11px] font-bold"
+            className="hw-btn px-2"
             onClick={() => onAction("wav")}
             disabled={isDisabled}
           >
-            ⤓ WAV
+            WAV
           </button>
         </div>
 

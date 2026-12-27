@@ -58,53 +58,6 @@ export function normalizeTrack(t: RawTrack): AudiusTrack {
 
 // --- crate-digging helpers (server-side) used by the AI auto-playlist ---
 
-function pickData(j: unknown): RawTrack[] {
-  const d = (j as { data?: unknown[] })?.data;
-  return Array.isArray(d) ? (d as RawTrack[]) : [];
-}
-
-// free-text track search
-export async function audiusSearch(query: string): Promise<AudiusTrack[]> {
-  if (!query.trim()) return [];
-  try {
-    const host = await getDiscoveryHost();
-    const url = `${host}/v1/tracks/search?query=${encodeURIComponent(query)}&app_name=${appName()}`;
-    const r = await fetch(url, { cache: "no-store" });
-    if (!r.ok) return [];
-    return pickData(await r.json()).map(normalizeTrack).filter((t) => t.title);
-  } catch {
-    return [];
-  }
-}
-
-// most popular tracks (optionally within a genre) — a strong "same style" pool
-export async function audiusTrending(genre?: string): Promise<AudiusTrack[]> {
-  try {
-    const host = await getDiscoveryHost();
-    const g = genre ? `&genre=${encodeURIComponent(genre)}` : "";
-    const url = `${host}/v1/tracks/trending?time=month${g}&app_name=${appName()}`;
-    const r = await fetch(url, { cache: "no-store" });
-    if (!r.ok) return [];
-    return pickData(await r.json()).map(normalizeTrack).filter((t) => t.title);
-  } catch {
-    return [];
-  }
-}
-
-// Audius' own "related tracks" recommendation for a given track (best-effort —
-// the full-node endpoint may be unavailable on some discovery hosts)
-export async function audiusRelated(id: string): Promise<AudiusTrack[]> {
-  try {
-    const host = await getDiscoveryHost();
-    const url = `${host}/v1/full/tracks/${id}/related?limit=20&app_name=${appName()}`;
-    const r = await fetch(url, { cache: "no-store" });
-    if (!r.ok) return [];
-    return pickData(await r.json()).map(normalizeTrack).filter((t) => t.title);
-  } catch {
-    return [];
-  }
-}
-
 // full metadata for one track (used to enrich a seed with genre / bpm)
 export async function audiusGetTrack(id: string): Promise<AudiusTrack | null> {
   try {

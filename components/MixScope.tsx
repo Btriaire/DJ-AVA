@@ -74,7 +74,6 @@ export function MixScope({ deckA, deckB, colorA, colorB, crossfade, onCrossfade 
     const h = canvas.height;
     const mid = h / 2;
     let raf = 0;
-    let frame = 0;
     // last beat index seen per deck — lets us paint a tick the instant a deck
     // crosses a beat boundary, so the grid scrolls with the spectrogram
     let beatA = -1;
@@ -324,11 +323,14 @@ export function MixScope({ deckA, deckB, colorA, colorB, crossfade, onCrossfade 
     const io = new IntersectionObserver((es) => { visible = es.some((e) => e.isIntersecting); }, { rootMargin: "100px" });
     io.observe(canvas);
     let lastDraw = 0;
+    let lastPlaying = performance.now();
     const draw = (now: number) => {
       raf = requestAnimationFrame(draw);
       if (!visible || document.hidden || now - lastDraw < 32) return;
+      if (deckA.playing || deckB.playing || scrubbingRef.current || advanceRef.current >= 1) lastPlaying = now;
+      else if (now - lastPlaying > 1500) return; // at rest the scope drew the same silent frame 30 times a second
       lastDraw = now;
-      frame++;
+
       if (mode === "waterfall") {
         // slide slowly on its own — but hand control to the drag while scrubbing (one column a frame at 30 a second = the former pace)
         if (!frozenRef.current && !scrubbingRef.current) appendSpectrogramColumn();
@@ -398,16 +400,14 @@ export function MixScope({ deckA, deckB, colorA, colorB, crossfade, onCrossfade 
           <button
             onClick={() => nudge(deckA, -1)}
             title="Décaler A en arrière (1/16 de temps) — aligne les ticks"
-            className="hw-btn px-1 py-0.5 text-[10px] leading-none"
-            style={{ ["--led" as string]: colorA, color: colorA }}
+            className="hw-btn w-7"
           >
             ‹
           </button>
           <button
             onClick={() => nudge(deckA, 1)}
             title="Décaler A en avant (1/16 de temps) — aligne les ticks"
-            className="hw-btn px-1 py-0.5 text-[10px] leading-none"
-            style={{ ["--led" as string]: colorA, color: colorA }}
+            className="hw-btn w-7"
           >
             ›
           </button>
@@ -418,8 +418,7 @@ export function MixScope({ deckA, deckB, colorA, colorB, crossfade, onCrossfade 
               key={m}
               onClick={() => setMode(m)}
               title={title}
-              className={`hw-btn px-2 py-0.5 text-[10px] ${mode === m ? "hw-btn-on" : "text-neutral-300"}`}
-              style={{ ["--led" as string]: "#ffcc00" }}
+              className={`hw-btn px-2 ${mode === m ? "hw-btn-on" : ""}`}
             >
               {label}
             </button>
@@ -428,35 +427,31 @@ export function MixScope({ deckA, deckB, colorA, colorB, crossfade, onCrossfade 
             <button
               onClick={() => setBeats((b) => !b)}
               title="Grille de beats colorée par intensité — jaune ≈ moyenne, orange/rouge = plus fort, blanc = ≥2× la moyenne (ou 2 decks calés)"
-              className={`hw-btn px-2 py-0.5 text-[10px] ${beats ? "hw-btn-on" : "text-neutral-300"}`}
-              style={{ ["--led" as string]: "#ffffff" }}
+              className={`hw-btn px-2 ${beats ? "hw-btn-on" : ""}`}
             >
-              ♪ Sync
+              Sync
             </button>
           )}
           <button
             onClick={() => setFrozen((f) => !f)}
             title={frozen ? "Reprendre le défilement" : "Figer les spectres"}
-            className={`hw-btn px-2 py-0.5 text-[10px] ${frozen ? "hw-btn-on" : "text-neutral-300"}`}
-            style={{ ["--led" as string]: "#ffcc00" }}
+            className={`hw-btn px-2 ${frozen ? "hw-btn-on" : ""}`}
           >
-            {frozen ? "▶ Live" : "⏸ Geler"}
+            {frozen ? "Live" : "Geler"}
           </button>
         </div>
         <div className="flex min-w-0 items-center justify-end gap-1 text-[10px] font-bold">
           <button
             onClick={() => nudge(deckB, -1)}
             title="Décaler B en arrière (1/16 de temps) — aligne les ticks"
-            className="hw-btn px-1 py-0.5 text-[10px] leading-none"
-            style={{ ["--led" as string]: colorB, color: colorB }}
+            className="hw-btn w-7"
           >
             ‹
           </button>
           <button
             onClick={() => nudge(deckB, 1)}
             title="Décaler B en avant (1/16 de temps) — aligne les ticks"
-            className="hw-btn px-1 py-0.5 text-[10px] leading-none"
-            style={{ ["--led" as string]: colorB, color: colorB }}
+            className="hw-btn w-7"
           >
             ›
           </button>
@@ -470,7 +465,7 @@ export function MixScope({ deckA, deckB, colorA, colorB, crossfade, onCrossfade 
           ref={canvasRef}
           width={VIEW}
           height={HEIGHT}
-          className="h-32 w-full cursor-ew-resize rounded bg-neutral-950 ring-1 ring-neutral-800"
+          className="hw-screen h-32 w-full cursor-ew-resize"
           onPointerDown={(e) => {
             dragging.current = true;
             scrubbingRef.current = true;
@@ -505,11 +500,11 @@ export function MixScope({ deckA, deckB, colorA, colorB, crossfade, onCrossfade 
         {bar && (
           <div
             className="pointer-events-none absolute top-0 bottom-0 w-[2px] -translate-x-1/2"
-            style={{ left: `${bar.x}%`, background: bar.color, boxShadow: `0 0 8px ${bar.color}` }}
+            style={{ left: `${bar.x}%`, background: bar.color }}
           />
         )}
-        <div className="pointer-events-none absolute bottom-1 left-1/2 -translate-x-1/2 text-[9px] uppercase tracking-[0.25em] text-neutral-600">
-          ◄ glisser un spectre = recul / avance ►
+        <div className="pointer-events-none absolute bottom-1 left-1/2 -translate-x-1/2 text-[11px] text-soft">
+          Glisse un spectre pour reculer ou avancer
         </div>
       </div>
     </div>

@@ -61,6 +61,10 @@ export function splitTitle(name: string): { title: string; artist: string; extra
   // First try splitting on separators (only first occurrence)
   const splitRegex = /( - | – | — | ~ | • )/;
   const splitMatch = cleaned.match(splitRegex);
+  // "by" inside a title is not an artist: "Stand by Me", "Step by Step"
+  const byFound = cleaned.match(/^(.+) by (.+)$/i);
+  const byMatch = byFound && !/^(?:me|you|us|myself|yourself|my side|your side|the way)$/i.test(byFound[2].trim())
+    && byFound[1].trim().split(/\s+/).pop()!.toLowerCase() !== byFound[2].trim().split(/\s+/)[0].toLowerCase() ? byFound : null;
   if (splitMatch) {
     const index = splitMatch.index!;
     const left = cleaned.substring(0, index).trim();
@@ -78,11 +82,10 @@ export function splitTitle(name: string): { title: string; artist: string; extra
         title = right;
       }
     }
-  } else if (cleaned.toLowerCase().includes(' by ')) {
-    // Rule 6: "by" separator
-    const byParts = cleaned.split(/ by /i, 2);
-    artist = byParts[1].trim();
-    title = byParts[0].trim();
+  } else if (byMatch) {
+    // Rule 6: "by" separator, the last one ("Stand by Me by Ben E. King")
+    title = byMatch[1].trim();
+    artist = byMatch[2].trim();
   } else if (cleaned.includes(':')) {
     // Composer format with colon
     const at = cleaned.indexOf(':');
@@ -173,6 +176,11 @@ export function selfTest(): void {
 
   assert(JSON.stringify(splitTitle("hania rani - esja")) ===
     '{"title":"esja","artist":"hania rani","extra":""}', "Case 13 failed");
+
+  for (const [raw, title, artist] of [["Stand by Me", "Stand by Me", ""], ["Step by Step", "Step by Step", ""], ["Stand by Me by Ben E. King", "Stand by Me", "Ben E. King"]]) {
+    const r = splitTitle(raw);
+    assert(r.title === title && r.artist === artist, `"by" in a title: ${raw}`);
+  }
 
   assert(JSON.stringify(splitTitle("One More Time")) ===
     '{"title":"One More Time","artist":"","extra":""}', "Case 14 failed");

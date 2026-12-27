@@ -102,7 +102,6 @@ export class DeckAutomation {
     this.wrap(deck.fxRack, "fx", RECORDED.fx, false);
     this.wrap(deck.rack, "rack", RECORDED.rack, false);
     this.wrap(deck.retouchFx, "retouch", RECORDED.retouch, false);
-    setInterval(() => this.tick(), 40);
   }
 
   get take(): AutoTake | null {
@@ -207,7 +206,7 @@ export class DeckAutomation {
     this.cursor = cursorAfter(take.events, pos);
   }
 
-  private tick(): void {
+  tick(): void {
     const deck = this.deck;
     if (deck.name !== this.key) {
       if (this.recording) this.stop(); // song changed while recording: keep what was done on the old one

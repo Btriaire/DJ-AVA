@@ -3,14 +3,14 @@ import { StepClock, type ClockInfo } from "./stepClock";
 export type SlicePresetId = "orig" | "rev" | "stutter" | "half" | "double" | "skip" | "shuffle" | "gate";
 
 export const SLICE_PRESETS: { id: SlicePresetId; label: string; title: string }[] = [
-  { id: "orig", label: "ORIGINAL", title: "Rien ne change : le point de départ pour éditer les pas" },
-  { id: "rev", label: "INVERSE", title: "La mesure rejouée de la fin au début, tranche par tranche" },
-  { id: "stutter", label: "BÉGAIE", title: "Chaque temps répète sa première tranche : bégaiement" },
-  { id: "half", label: "DEMI", title: "Chaque tranche deux fois : la mesure semble deux fois plus lente" },
-  { id: "double", label: "DOUBLE", title: "Une tranche sur deux, deux fois : la mesure file deux fois plus vite" },
-  { id: "skip", label: "SAUT", title: "La fin de chaque temps remplacée par la tranche d'avant : petit accroc" },
-  { id: "shuffle", label: "ALÉA", title: "Tranches mélangées au hasard, nouveau tirage à chaque clic" },
-  { id: "gate", label: "HACHE", title: "Une tranche sur deux devient silence : effet hachoir" },
+  { id: "orig", label: "Original", title: "Rien ne change : le point de départ pour éditer les pas" },
+  { id: "rev", label: "Inverse", title: "La mesure rejouée de la fin au début, tranche par tranche" },
+  { id: "stutter", label: "Bégaie", title: "Chaque temps répète sa première tranche : bégaiement" },
+  { id: "half", label: "Demi", title: "Chaque tranche deux fois : la mesure semble deux fois plus lente" },
+  { id: "double", label: "Double", title: "Une tranche sur deux, deux fois : la mesure file deux fois plus vite" },
+  { id: "skip", label: "Saut", title: "La fin de chaque temps remplacée par la tranche d'avant : petit accroc" },
+  { id: "shuffle", label: "Aléa", title: "Tranches mélangées au hasard, nouveau tirage à chaque clic" },
+  { id: "gate", label: "Hache", title: "Une tranche sur deux devient silence : effet hachoir" },
 ];
 
 export interface SliceDeck {
@@ -36,6 +36,39 @@ export interface SlicerState {
   pattern: number[];
   barShift: number;
   target?: number;
+  len?: number;
+  edge?: number;
+  swing?: number;
+  holes?: number;
+  pitch?: number;
+  bed?: number;
+}
+
+// TROU: whether a slice is left out, drawn once per bar and slot from a fixed hash (the same bar always draws the same holes,
+// so a loop that is replayed is not different each time, and a new bar breathes differently from the last one)
+export function holeAt(bar: number, slot: number, p: number): boolean {
+  if (!(p > 0)) return false;
+  let h = (Math.imul(Math.floor(bar) | 0, 374761393) + Math.imul(slot | 0, 668265263)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  h ^= h >>> 16;
+  return ((h >>> 0) / 4294967296) < Math.min(1, p);
+}
+
+// SWING: the odd steps start late by this share of a step and end where the next one starts (no overlap)
+export function swingTiming(slot: number, stepDur: number, swing: number): { delay: number; dur: number } {
+  const sw = Math.max(0, Math.min(0.33, Number.isFinite(swing) ? swing : 0));
+  if (slot % 2 === 0 || sw === 0) return { delay: 0, dur: stepDur };
+  return { delay: stepDur * sw, dur: stepDur * (1 - sw) };
+}
+
+// The envelope of one slice: LONGUEUR is how much of its step it sounds (a gate), ARRONDI how long its edges are
+// (2 ms of click-free edge at 0, 25 ms at 1, never more than a third of the sounding time on each side).
+export function sliceEnv(stepDur: number, len: number, edge: number): { attack: number; hold: number; release: number } {
+  const l = Math.max(0.1, Math.min(1, Number.isFinite(len) ? len : 1));
+  const e = Math.max(0, Math.min(1, Number.isFinite(edge) ? edge : 0));
+  const sounding = Math.max(0.004, stepDur * l);
+  const ramp = Math.min(0.002 + 0.023 * e, sounding / 3);
+  return { attack: ramp, hold: sounding - 2 * ramp, release: ramp };
 }
 
 export class Slicer {
@@ -53,6 +86,12 @@ export class Slicer {
   onSlot: ((slot: number) => void) | null = null;
   scheduled: { src: AudioBufferSourceNode; start: number }[] = [];
   target = -1;
+  len = 1; // 0.1..1 share of each step that sounds
+  edge = 0.04; // 0..1 how rounded the edges of a slice are: about 3 ms by default, never a click
+  swing = 0; // 0..0.33
+  holes = 0; // 0..1 chance that a slice is left out
+  pitch = 0; // -12..12 semitones, the module alone
+  bed = 0; // 0..0.6 DOUCEUR: how much of the original stays under the slices (0 = it goes away completely)
   private gateRef: GainNode | null = null;
   private inputRef: AudioNode | null = null;
 
@@ -91,7 +130,7 @@ export class Slicer {
       const g = this.gateRef!.gain;
       g.cancelScheduledValues(this.ctx.currentTime);
       g.setValueAtTime(1, Math.max(this.ctx.currentTime, time - 0.002));
-      g.linearRampToValueAtTime(0, time);
+      g.linearRampToValueAtTime(this.bed, time);
     }
 
     const buf = this.buf()!;
@@ -109,6 +148,7 @@ export class Slicer {
 
     const want = this.holdIdx !== null ? this.holdIdx : this.pattern[slot];
     if (want < 0) return;
+    if (this.holdIdx === null && holeAt(Math.floor(grid / this.slicesN), slot, this.holes)) return;
 
     const base = this.deck.beatGridOffset + grid * sliceTrack;
     const startTrack = base + (want - slot) * sliceTrack;
@@ -116,13 +156,17 @@ export class Slicer {
 
     const src = this.ctx.createBufferSource();
     src.buffer = buf;
-    src.playbackRate.value = rate;
+    src.playbackRate.value = rate * Math.pow(2, this.pitch / 12);
 
+    const sw = swingTiming(slot, stepDur, this.swing);
+    time += sw.delay;
+    stepDur = sw.dur;
     const g = this.ctx.createGain();
+    const env = sliceEnv(stepDur, this.len, this.edge);
     g.gain.setValueAtTime(0, time);
-    g.gain.linearRampToValueAtTime(1, time + 0.002);
-    g.gain.setValueAtTime(1, time + stepDur - 0.002);
-    g.gain.linearRampToValueAtTime(0, time + stepDur);
+    g.gain.linearRampToValueAtTime(1, time + env.attack);
+    g.gain.setValueAtTime(1, time + env.attack + env.hold);
+    g.gain.linearRampToValueAtTime(0, time + env.attack + env.hold + env.release);
 
     src.connect(g);
     g.connect(this.inputRef!);
@@ -137,6 +181,9 @@ export class Slicer {
       g.disconnect();
     };
   }
+
+  // the audio the Slicer is cutting right now (the chosen stem, else the whole song): the panel draws its slices from it
+  sourceBuffer(): AudioBuffer | null { return this.buf(); }
 
   engage(): boolean {
     if (this.engagedFlag) return true;
@@ -202,6 +249,21 @@ export class Slicer {
       this.momentary = false;
       this.release();
     }
+  }
+
+  setLen(v: number): void { this.len = Math.max(0.1, Math.min(1, Number.isFinite(v) ? v : 1)); }
+  setSwing(v: number): void { this.swing = Math.max(0, Math.min(0.33, Number.isFinite(v) ? v : 0)); }
+  setHoles(v: number): void { this.holes = Math.max(0, Math.min(1, Number.isFinite(v) ? v : 0)); }
+  setPitch(v: number): void { this.pitch = Math.max(-12, Math.min(12, Number.isFinite(v) ? Math.round(v) : 0)); }
+  // what step `slot` plays: a slice 0..slices-1, or -1 for silence
+  setStep(slot: number, v: number): void {
+    if (slot < 0 || slot >= this.slicesN) return;
+    this.pattern[slot] = Math.max(-1, Math.min(this.slicesN - 1, Math.round(v)));
+  }
+
+  setBed(v: number): void {
+    this.bed = Math.max(0, Math.min(0.6, Number.isFinite(v) ? v : 0));
+    if (this.gated && this.gateRef) this.gateRef.gain.setTargetAtTime(this.bed, this.ctx.currentTime, 0.05);
   }
 
   get slices(): 8 | 16 { return this.slicesN; }
@@ -273,6 +335,12 @@ export class Slicer {
       pattern: [...this.pattern],
       barShift: this.shift,
       target: this.target,
+      len: this.len,
+      edge: this.edge,
+      swing: this.swing,
+      holes: this.holes,
+      pitch: this.pitch,
+      bed: this.bed,
     };
   }
 
@@ -281,6 +349,12 @@ export class Slicer {
     if (partial.pattern !== undefined) this.pattern = [...partial.pattern];
     if (partial.barShift !== undefined) this.setBarShift(partial.barShift);
     if (partial.target !== undefined) this.setTarget(partial.target);
+    if (typeof partial.len === "number") this.len = Math.max(0.1, Math.min(1, partial.len));
+    if (typeof partial.edge === "number") this.edge = Math.max(0, Math.min(1, partial.edge));
+    if (typeof partial.swing === "number") this.swing = Math.max(0, Math.min(0.33, partial.swing));
+    if (typeof partial.holes === "number") this.holes = Math.max(0, Math.min(1, partial.holes));
+    if (typeof partial.bed === "number") this.bed = Math.max(0, Math.min(0.6, partial.bed));
+    if (typeof partial.pitch === "number") this.pitch = Math.max(-12, Math.min(12, Math.round(partial.pitch)));
   }
 
   panic(): void {
@@ -316,4 +390,23 @@ export function slicerTest(): void {
   if (s.buf() !== drums || s.gateNode().n !== "sgate" || s.inputNode().n !== "sin") throw new Error("slicer stem target");
   (deck as { stemsActive: boolean }).stemsActive = false;
   if (s.buf() !== mix || s.gateNode().n !== "gate" || s.inputNode().n !== "in") throw new Error("slicer fallback");
+  // the slice envelope: full length keeps the old 2 ms edges, a gate shortens the sound, rounded edges lengthen the ramps
+  const full = sliceEnv(0.25, 1, 0);
+  if (Math.abs(full.attack - 0.002) > 1e-9 || Math.abs(full.attack + full.hold + full.release - 0.25) > 1e-9) throw new Error("slice envelope full");
+  const gate = sliceEnv(0.25, 0.4, 0);
+  if (Math.abs(gate.attack + gate.hold + gate.release - 0.1) > 1e-9) throw new Error("slice envelope gate");
+  const soft = sliceEnv(0.25, 1, 1);
+  if (Math.abs(soft.attack - 0.025) > 1e-9) throw new Error("slice envelope rounded");
+  const tiny = sliceEnv(0.01, 0.5, 1);
+  if (tiny.attack > tiny.attack + tiny.hold + tiny.release || tiny.attack * 3 > 0.005 + 1e-9 || !Number.isFinite(tiny.hold)) throw new Error("slice envelope short step");
+  const bad = sliceEnv(0.25, Number.NaN, -4);
+  if (bad.attack !== 0.002) throw new Error("slice envelope bad input");
+  // holes: none at 0, all at 1, about p in between, the same draw for the same bar and slot, another draw for another bar
+  let hit = 0, total = 0, same = true, differs = false;
+  for (let bar = 0; bar < 200; bar++) for (let slot = 0; slot < 16; slot++) { total++; if (holeAt(bar, slot, 0.3)) hit++; if (holeAt(bar, slot, 0.3) !== holeAt(bar, slot, 0.3)) same = false; if (holeAt(bar, slot, 0.3) !== holeAt(bar + 1, slot, 0.3)) differs = true; }
+  if (holeAt(3, 4, 0) || !holeAt(3, 4, 1) || !same || !differs || Math.abs(hit / total - 0.3) > 0.04) throw new Error(`slicer holes: ${(hit / total).toFixed(3)}`);
+  // swing: even steps untouched, odd steps late and shortened so they end on the next step
+  const e0 = swingTiming(0, 0.25, 0.2), o1 = swingTiming(1, 0.25, 0.2);
+  if (e0.delay !== 0 || e0.dur !== 0.25 || Math.abs(o1.delay - 0.05) > 1e-9 || Math.abs(o1.delay + o1.dur - 0.25) > 1e-9) throw new Error("slicer swing");
+  if (swingTiming(1, 0.25, 9).delay > 0.25 * 0.33 + 1e-9 || swingTiming(1, 0.25, Number.NaN).delay !== 0) throw new Error("slicer swing bounds");
 }

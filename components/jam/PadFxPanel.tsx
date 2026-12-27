@@ -1,5 +1,5 @@
 "use client";
-import { Knob } from "../Knob";
+import { HwKnob as Knob } from "../hw/HwKnob";
 import { PAD_FX, harmonyInterval, transSemis, type PadFxId } from "@/lib/audio/padFx";
 import { PadEqSection } from "./PadEqSection";
 
@@ -9,18 +9,18 @@ export function PadFxPanel(props: { stems: { stem: string; label: string; color:
   return (
     <aside className="flex w-full flex-col gap-3 rounded-lg p-3 ring-1 ring-white/10" aria-label="Effets des pads">
       <div className="flex items-center justify-between">
-        <span className="text-[11px] font-black uppercase tracking-[0.2em] text-neutral-200">Effets</span>
-        <button onClick={props.onReset} title="Coupe tous les effets de cette rangée" className="rounded px-2 py-1 text-[10px] font-bold bg-neutral-700 text-neutral-200">AUCUN</button>
+        <span className="hw-cap">Effets</span>
+        <button onClick={props.onReset} title="Coupe tous les effets de cette rangée" className="hw-btn px-2">Aucun</button>
       </div>
       <div className="flex items-center gap-2">
-        <span className="text-[9px] uppercase text-neutral-400">Rangée</span>
+        <span className="hw-cap">Rangée</span>
         {props.stems.map((s) => (
           <button
             key={s.stem}
             onClick={() => props.onCurrent(s.stem)}
             aria-pressed={s.stem === props.current}
-            className="rounded px-2 py-1 text-[10px] font-bold"
-            style={s.stem === props.current ? { background: s.color, color: "#0a0a0a" } : { background: "rgba(255,255,255,0.08)", color: "#d4d4d4" }}
+            className={`hw-btn px-2 ${s.stem === props.current ? "hw-btn-on" : ""}`}
+            style={{ ["--led" as string]: s.color }}
           >
             {s.label}
           </button>
@@ -32,13 +32,13 @@ export function PadFxPanel(props: { stems: { stem: string; label: string; color:
         <>
           <div className="grid grid-cols-3 gap-1.5">
             {PAD_FX.map((f) => (
-              <div key={f.id} className="flex flex-col items-center gap-1 rounded p-1.5" style={{ background: fx.on[f.id] ? "rgba(255,255,255,0.08)" : "transparent" }}>
+              <div key={f.id} className="flex flex-col items-center gap-1 rounded p-1.5" style={{ background: fx.on[f.id] ? "var(--sk-lane)" : "transparent" }}>
                 <button
                   onClick={() => props.onFx(f.id, !fx.on[f.id])}
                   aria-pressed={fx.on[f.id]}
                   title={f.title}
-                  className="w-full rounded px-2 py-1 text-[10px] font-bold"
-                  style={fx.on[f.id] ? { background: color, color: "#0a0a0a" } : { background: "rgba(255,255,255,0.08)", color: "#d4d4d4" }}
+                  className={`hw-btn w-full px-2 ${fx.on[f.id] ? "hw-btn-on" : ""}`}
+                  style={{ ["--led" as string]: color }}
                 >
                   {f.label}
                 </button>
@@ -47,7 +47,6 @@ export function PadFxPanel(props: { stems: { stem: string; label: string; color:
                   min={0}
                   max={1}
                   defaultValue={f.def}
-                  led
                   color={color}
                   label=""
                   value={fx.amount[f.id]}
@@ -69,13 +68,13 @@ export function PadFxPanel(props: { stems: { stem: string; label: string; color:
             <PadEqSection gains={props.eq.gains} color={color} onGain={props.eq.onGain} onAuto={props.eq.onAuto} onReset={props.eq.onEqReset} />
           )}
           <div className="flex items-center gap-2">
-            <span className="text-[9px] uppercase text-neutral-400">Lecture</span>
+            <span className="hw-cap">Lecture</span>
             <button
               onClick={() => props.onMod("reverse", !mods.reverse)}
               aria-pressed={mods.reverse}
               title="La boucle jouée à l'envers"
-              className="rounded px-2 py-1 text-[10px] font-bold"
-              style={mods.reverse ? { background: color, color: "#0a0a0a" } : { background: "rgba(255,255,255,0.08)", color: "#d4d4d4" }}
+              className={`hw-btn px-2 ${mods.reverse ? "hw-btn-on" : ""}`}
+              style={{ ["--led" as string]: color }}
             >
               Inverse
             </button>
@@ -83,8 +82,8 @@ export function PadFxPanel(props: { stems: { stem: string; label: string; color:
               onClick={() => props.onMod("half", !mods.half)}
               aria-pressed={mods.half}
               title="Deux fois plus lent, une octave plus grave"
-              className="rounded px-2 py-1 text-[10px] font-bold"
-              style={mods.half ? { background: color, color: "#0a0a0a" } : { background: "rgba(255,255,255,0.08)", color: "#d4d4d4" }}
+              className={`hw-btn px-2 ${mods.half ? "hw-btn-on" : ""}`}
+              style={{ ["--led" as string]: color }}
             >
               Demi-vitesse
             </button>

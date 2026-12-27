@@ -1,12 +1,22 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Knob } from "./Knob";
+import { HwKnob } from "./hw/HwKnob";
+import { HwLcd } from "./hw/HwLcd";
+import { HwButton } from "./hw/HwButton";
+import { FxIcon } from "./hw/FxIcon";
 import { FxXyPad } from "./FxXyPad";
 import { FXRack, FX_LIST, FX_META, BEAT_LABELS, type FxName } from "@/lib/audio/FXRack";
+import { FX_FAMILIES, familyOf } from "@/lib/audio/fxFamilies";
 
 type FxMode = "auto" | "lock" | "hold";
 
-export function DjFxPanel({ rack, color }: { rack: FXRack; color: string }) {
+const MODE_TITLES: Record<FxMode, string> = {
+  auto: "Auto : effets trigger à maintenir, autres basculent au clic",
+  lock: "Verrou : tout bascule au clic",
+  hold: "Maintien : tout est à maintenir",
+};
+
+export function DjFxPanel({ rack }: { rack: FXRack }) {
   const [selected, setSelected] = useState<FxName>(FX_LIST[0].id);
   const [mode, setMode] = useState<FxMode>("auto");
   const [, forceUpdate] = useState(0);
@@ -40,11 +50,10 @@ export function DjFxPanel({ rack, color }: { rack: FXRack; color: string }) {
   const wet = rack.getWet(selected);
   const isActive = wet > 0;
 
-  const handleModeChange = () => {
-    const nextMode: FxMode = mode === "auto" ? "lock" : mode === "lock" ? "hold" : "auto";
-    setMode(nextMode);
+  const setModeTo = (m: FxMode) => {
+    setMode(m);
     try {
-      localStorage.setItem("djsynth.fxMode", nextMode);
+      localStorage.setItem("djsynth.fxMode", m);
     } catch {}
   };
 
@@ -84,132 +93,169 @@ export function DjFxPanel({ rack, color }: { rack: FXRack; color: string }) {
     handleFxRelease(id);
   };
 
+  const bpm = rack.getBpm();
+  const lcdLines = [
+    `Tempo ${bpm.toFixed(1)}  ${activeCount} actif${activeCount > 1 ? "s" : ""}`,
+    `${meta.label} ${isActive ? "ON " + Math.round(wet * 100) + "%" : "PRET"}`.slice(0, 22),
+  ];
+
+  const selectedFamily = familyOf(selected);
+
   return (
     <div className="flex flex-col gap-2">
+      {/* Header */}
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="font-black tracking-widest text-xs" style={{ color }}>
+        <h2 className="hw-title2">
           DJ FX
         </h2>
-        <span className="font-mono text-[11px]">♩ {rack.getBpm().toFixed(1)}</span>
-        <button
-          type="button"
-          className="hw-btn min-w-[64px] text-[10px]"
-          onClick={handleModeChange}
-          title={
-            mode === "auto"
-              ? "AUTO : effets trigger à maintenir, autres basculent au clic"
-              : mode === "lock"
-              ? "VERROU : tout bascule au clic"
-              : "MAINT. : tout est à maintenir"
-          }
-        >
-          {mode === "auto" ? "AUTO" : mode === "lock" ? "VERROU" : "MAINT."}
-        </button>
-        <button
-          type="button"
-          className="hw-btn min-w-[64px] text-[10px]"
+        <HwLcd lines={lcdLines} cols={22} label="État des effets" />
+        <div className="flex items-center gap-1.5">
+          <span className="hw-cap">Jeu</span>
+          <HwButton label="Auto" on={mode === "auto"} onClick={() => setModeTo("auto")} title={MODE_TITLES.auto} />
+          <HwButton label="Verrou" on={mode === "lock"} onClick={() => setModeTo("lock")} title={MODE_TITLES.lock} />
+          <HwButton label="Maintien" on={mode === "hold"} onClick={() => setModeTo("hold")} title={MODE_TITLES.hold} />
+        </div>
+        <HwButton
+          label="Tout off"
+          color="oklch(0.7 0.2 28)"
+          disabled={activeCount === 0}
           onClick={() => {
             rack.resetAll();
             forceUpdate((n) => n + 1);
           }}
-          disabled={activeCount === 0}
-        >
-          TOUT OFF
-        </button>
-        {activeCount > 0 && (
-          <span className="rounded bg-neutral-800 px-2 py-0.5 text-[10px] font-bold" style={{ color }}>
-            {activeCount} actif{activeCount > 1 ? "s" : ""}
-          </span>
-        )}
+        />
       </div>
 
-      <div className="hw-recess grid grid-cols-4 gap-1.5 p-1.5 sm:grid-cols-5">
-        {FX_LIST.map((fx) => (
-          <button
-            key={fx.id}
-            type="button"
-            className="flex h-[52px] flex-col items-center justify-center rounded text-[10px] font-black uppercase touch-none select-none"
-            style={{
-              background: rack.getWet(fx.id) > 0 ? `linear-gradient(180deg, ${fx.color}, color-mix(in srgb, ${fx.color} 62%, #000))` : "linear-gradient(180deg, #202024, #0f0f12)",
-              color: rack.getWet(fx.id) > 0 ? "#0a0a0a" : "#8a8a92",
-              boxShadow: rack.getWet(fx.id) > 0 ? `0 0 16px ${fx.color}99, 0 0 4px ${fx.color}, inset 0 1px 0 rgba(255,255,255,0.45), inset 0 -2px 6px rgba(0,0,0,0.35)` : "inset 0 1px 0 rgba(255,255,255,0.07), inset 0 -2px 5px rgba(0,0,0,0.6), 0 1px 0 #000",
-              outline: selected === fx.id ? `2px solid ${fx.color}` : undefined,
-            }}
-            onPointerDown={(e) => handleFxPress(fx.id, e)}
-            onPointerUp={() => handleFxRelease(fx.id)}
-            onPointerCancel={() => handleFxRelease(fx.id)}
-            onLostPointerCapture={() => handleFxRelease(fx.id)}
-            onKeyDown={(e) => handleKeyDown(e, fx.id)}
-            onKeyUp={(e) => handleKeyUp(e, fx.id)}
-            aria-pressed={rack.getWet(fx.id) > 0}
-          >
-            <span className="text-lg">{fx.glyph}</span>
-            <span>{fx.label}</span>
-            {fx.trigger && <span className="absolute right-1 top-1 text-[8px]">●</span>}
-          </button>
-        ))}
+      {/* Family blocks */}
+      <div className="grid gap-2 md:grid-cols-2">
+        {FX_FAMILIES.map((family) => {
+          const familyFxs = family.ids
+            .map((id) => FX_LIST.find((fx) => fx.id === id))
+            .filter((fx): fx is (typeof FX_LIST)[number] => fx !== undefined);
+          if (familyFxs.length === 0) return null;
+          return (
+            <div
+              key={family.id}
+              className="hw-group p-2"
+            >
+              <div className="mb-1.5 flex items-baseline gap-2">
+                <span className="hw-cap">
+                  {family.label}
+                </span>
+                <span className="text-[11px] text-soft">
+                  {family.hint}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {familyFxs.map((fx) => {
+                  const fxActive = rack.getWet(fx.id) > 0;
+                  const level = (fxActive ? wet : levels[fx.id]) * 100;
+                  return (
+                    <button
+                      key={fx.id}
+                      type="button"
+                      className={`hw-pad flex h-[58px] w-[74px] flex-col items-center justify-center gap-1 touch-none select-none ${selected === fx.id ? "outline-2 outline-offset-1 outline-ink" : ""}`}
+                      style={{ ["--rgb" as string]: fx.color }}
+                      onPointerDown={(e) => handleFxPress(fx.id, e)}
+                      onPointerUp={() => handleFxRelease(fx.id)}
+                      onPointerCancel={() => handleFxRelease(fx.id)}
+                      onLostPointerCapture={() => handleFxRelease(fx.id)}
+                      onKeyDown={(e) => handleKeyDown(e, fx.id)}
+                      onKeyUp={(e) => handleKeyUp(e, fx.id)}
+                      aria-pressed={fxActive}
+                      title={fx.title + (fx.trigger ? " (à maintenir)" : "")}
+                    >
+                      <FxIcon id={fx.id} size={18} />
+                      <span className="text-[11px] font-bold leading-none">{fx.label}</span>
+                      {fx.trigger && (
+                        <span className="text-[10px] leading-none">maintenir</span>
+                      )}
+                      {/* Level bar */}
+                      <span
+                        className="h-[2px] w-full rounded-full"
+                        style={{
+                          background: fx.color,
+                          width: `${level}%`,
+                          opacity: fxActive ? 1 : 0.35 }}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
       </div>
 
-      <div className="hw-recess relative flex flex-col gap-3 p-3" style={{ borderLeft: `3px solid ${meta.color}` }}>
+      {/* Selected effect panel */}
+      <div
+        className="relative flex flex-col gap-3 p-3"
+        style={{
+          background: "var(--sk-well)",
+          border: "1px solid var(--sk-rim)",
+          borderLeft: `3px solid ${meta.color}`,
+          boxShadow: "inset 0 1px 3px rgba(0,0,0,0.5)" }}
+      >
         <div className="flex items-center gap-2">
-          <span className="text-lg" style={{ color: meta.color }}>
-            {meta.glyph}
-          </span>
-          <h3 className="font-black uppercase" style={{ color: meta.color }}>
+          <span style={{ color: meta.color }}><FxIcon id={selected} size={22} /></span>
+          <h3 className="hw-cap">
             {meta.label}
           </h3>
-          <span className="text-[11px] text-neutral-400">{meta.title}</span>
+          <span
+            className="text-[11px] text-soft"
+          >
+            {selectedFamily.label}
+          </span>
+          <span className="text-[11px]" style={{ color: "var(--sk-soft)" }}>
+            {meta.title}
+          </span>
         </div>
 
         {meta.beat !== null && (
-          <div className="flex flex-wrap gap-1">
+          <div className="flex items-center gap-1.5">
+            <span className="hw-cap">Division</span>
             {BEAT_LABELS.map((label, i) => (
-              <button
+              <HwButton
                 key={i}
-                type="button"
-                className="min-w-[34px] h-8 rounded text-[11px] font-bold"
-                style={{
-                  background: rack.getBeat(selected) === i ? meta.color : "#2a2a2a",
-                  color: rack.getBeat(selected) === i ? "#000" : "#ccc",
-                }}
+                label={label}
+                on={rack.getBeat(selected) === i}
+                color={meta.color}
                 onClick={() => {
                   rack.setBeat(selected, i);
                   forceUpdate((n) => n + 1);
                 }}
-              >
-                {label}
-              </button>
+              />
             ))}
           </div>
         )}
 
         <div className="flex flex-wrap items-end justify-around gap-3">
-          <Knob
+          <HwKnob
             label="Niveau"
             value={isActive ? wet : levels[selected]}
             min={0}
             max={1}
             defaultValue={levels[selected]}
+            size={60}
+            skin="black"
             color={meta.color}
-            size={52}
-            led
             format={(v) => `${Math.round(v * 100)}%`}
             onChange={(v) => {
-              setLevels(prev => ({ ...prev, [selected]: v }));
+              setLevels((prev) => ({ ...prev, [selected]: v }));
               if (isActive) rack.setWet(selected, v);
               forceUpdate((n) => n + 1);
             }}
           />
           {meta.p1 && (
-            <Knob
+            <HwKnob
               label={meta.p1.label}
               value={rack.getParam(selected, "p1")}
               min={0}
               max={1}
               defaultValue={meta.p1.def}
+              size={60}
+              skin="black"
               color={meta.color}
-              size={52}
-              led
               format={meta.p1.fmt}
               onChange={(v) => {
                 rack.setParam(selected, "p1", v);
@@ -218,15 +264,15 @@ export function DjFxPanel({ rack, color }: { rack: FXRack; color: string }) {
             />
           )}
           {meta.p2 && (
-            <Knob
+            <HwKnob
               label={meta.p2.label}
               value={rack.getParam(selected, "p2")}
               min={0}
               max={1}
               defaultValue={meta.p2.def}
+              size={60}
+              skin="black"
               color={meta.color}
-              size={52}
-              led
               format={meta.p2.fmt}
               onChange={(v) => {
                 rack.setParam(selected, "p2", v);
@@ -256,7 +302,7 @@ export function DjFxPanel({ rack, color }: { rack: FXRack; color: string }) {
         )}
 
         {!meta.p1 && !meta.p2 && (
-          <p className="text-[11px] text-neutral-400">
+          <p className="text-[11px]" style={{ color: "var(--sk-soft)" }}>
             Tiens le pad pour inverser les derniers {meta.title.toLowerCase()}
           </p>
         )}

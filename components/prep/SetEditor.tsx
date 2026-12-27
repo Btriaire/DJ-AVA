@@ -107,7 +107,7 @@ export function SetEditor({ name, cover, look, tracks, accent, taken, onSave, on
         <button
           type="button"
           aria-label="Changer l'image du set"
-          className="rounded-[10px] focus-visible:outline focus-visible:outline-2"
+          className="rounded"
           onClick={() => fileInputRef.current?.click()}
           onDragOver={(e) => e.preventDefault()}
           onDrop={handleDrop}
@@ -117,7 +117,7 @@ export function SetEditor({ name, cover, look, tracks, accent, taken, onSave, on
         <div className="flex flex-col gap-1">
           <button
             type="button"
-            className="prep-btn-accent prep-tap px-3 py-1.5 text-[12px]"
+            className="hw-go prep-tap px-3"
             onClick={() => fileInputRef.current?.click()}
             disabled={busy}
           >
@@ -126,7 +126,7 @@ export function SetEditor({ name, cover, look, tracks, accent, taken, onSave, on
           {draftCover && (
             <button
               type="button"
-              className="prep-btn-ghost prep-tap px-3 py-1.5 text-[12px]"
+              className="hw-btn prep-tap px-3"
               onClick={() => {
                 setDraftCover(undefined);
                 if (draftLook.art === "image") {
@@ -140,7 +140,7 @@ export function SetEditor({ name, cover, look, tracks, accent, taken, onSave, on
           )}
         </div>
         <div className="flex-1 min-w-[160px]">
-          <label className="text-[11px] font-bold uppercase tracking-[0.15em] text-neutral-400">
+          <label className="hw-cap">
             Titre du set
             <input
               type="text"
@@ -162,7 +162,7 @@ export function SetEditor({ name, cover, look, tracks, accent, taken, onSave, on
         className="hidden"
       />
       <div role="group" aria-label="Pochette">
-        <p className="text-[11px] font-bold uppercase tracking-[0.15em] text-neutral-400">Pochette</p>
+        <p className="hw-cap">Pochette</p>
         <div className="flex flex-wrap gap-2">
           {SET_ARTS.filter(a => a.id !== "image" || draftCover).map((a) => (
             <button
@@ -181,12 +181,12 @@ export function SetEditor({ name, cover, look, tracks, accent, taken, onSave, on
         </div>
       </div>
       <div role="group" aria-label="Couleur du set">
-        <p className="text-[11px] font-bold uppercase tracking-[0.15em] text-neutral-400">Couleur</p>
+        <p className="hw-cap">Couleur</p>
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             aria-pressed={!draftLook.color}
-            className="prep-btn-ghost prep-tap px-2 py-1 text-[11px]"
+            className="hw-btn prep-tap px-2"
             onClick={() => patch({ color: undefined })}
           >
             Auto
@@ -206,7 +206,7 @@ export function SetEditor({ name, cover, look, tracks, accent, taken, onSave, on
           {draftCover && (
             <button
               type="button"
-              className="prep-btn-ghost prep-tap px-2 py-1 text-[11px]"
+              className="hw-btn prep-tap px-2"
               onClick={colorFromImage}
             >
               {"Depuis l'image"}
@@ -237,7 +237,7 @@ export function SetEditor({ name, cover, look, tracks, accent, taken, onSave, on
       <div className="flex justify-end gap-2">
         <button
           type="button"
-          className="prep-btn-ghost prep-tap px-3 py-1.5 text-[12px]"
+          className="hw-btn prep-tap px-3"
           onClick={onCancel}
           disabled={busy}
         >
@@ -245,7 +245,7 @@ export function SetEditor({ name, cover, look, tracks, accent, taken, onSave, on
         </button>
         <button
           type="button"
-          className="prep-btn-accent prep-tap px-3 py-1.5 text-[12px]"
+          className="hw-go prep-tap px-3"
           onClick={handleSave}
           disabled={busy}
         >

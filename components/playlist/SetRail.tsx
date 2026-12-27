@@ -31,8 +31,8 @@ export interface SetRailProps {
 function Badge({ color, title, children }: { color: string; title?: string; children: ReactNode }) {
   return (
     <span
-      className="rounded-full px-1.5 py-px text-[10px] font-black"
-      style={{ background: `color-mix(in srgb, ${color} 18%, transparent)`, color }}
+      className="hw-tag"
+      style={{ borderColor: color }}
       title={title}
     >
       {children}
@@ -71,7 +71,7 @@ export function SetRail(props: SetRailProps) {
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
         <button
           type="button"
-          className="prep-btn-accent flex min-h-10 items-center justify-center gap-1.5 px-3 text-xs"
+          className="hw-go flex items-center justify-center gap-1.5 px-3"
           onClick={props.onWizard}
           title="Assistant en 4 étapes : titres, forme, ordre, envoi"
         >
@@ -90,7 +90,7 @@ export function SetRail(props: SetRailProps) {
           />
           <button
             type="button"
-            className="prep-btn-ghost flex min-h-10 items-center gap-1 px-3 text-xs"
+            className="hw-btn flex items-center gap-1 px-3"
             onClick={handleCreate}
             title="Crée un set vide, à remplir depuis la bibliothèque"
           >
@@ -114,7 +114,7 @@ export function SetRail(props: SetRailProps) {
       )}
 
       {props.playlists.length === 0 ? (
-        <div className="flex flex-col items-center gap-1 rounded-xl border border-dashed border-[var(--prep-line)] px-3 py-6 text-center">
+        <div className="flex flex-col items-center gap-1 rounded-xl border border-dashed border-line px-3 py-6 text-center">
           <Icon name="crate" size={28} className="text-neutral-600" />
           <div className="text-[12px] font-bold text-neutral-200">Aucun set pour l&apos;instant</div>
           <div className="text-[11px] text-neutral-500">Crée-en un avec l&apos;assistant, ou envoie-en un depuis Préparation.</div>
@@ -137,7 +137,7 @@ export function SetRail(props: SetRailProps) {
     return (
       <li
         key={p.id}
-        className="pl-set prep-drop prep-card relative flex items-center gap-1 p-1.5"
+        className="pl-set prep-drop hw-panel relative flex items-center gap-1 p-1.5"
         data-active={active}
         data-over={overId === p.id}
         onDragOver={(e) => {
@@ -180,21 +180,21 @@ export function SetRail(props: SetRailProps) {
               </span>
             )}
             <span className="mt-1 flex flex-wrap gap-1">
-              {active && <Badge color="var(--prep-accent)">Ouvert</Badge>}
+              {active && <Badge color="var(--sk-led)">Ouvert</Badge>}
               <Badge color={STATUS_COLOR[health.status]} title={health.next.detail}>
                 {STATUS_LABEL[health.status]}
               </Badge>
-              <span className="rounded-full bg-white/5 px-1.5 py-px text-[10px] text-neutral-400">{transitionLabel(p)}</span>
+              <span className="rounded bg-white/5 px-1.5 py-px text-[10px] text-neutral-400">{transitionLabel(p)}</span>
               {driving.A && <Badge color={DECK_COLOR.A} title="Ce set joue sur le deck A">A</Badge>}
               {driving.B && <Badge color={DECK_COLOR.B} title="Ce set joue sur le deck B">B</Badge>}
-              {driving.relay && <Badge color="var(--prep-accent)" title="Ce set joue en relais A→B→A">Relais</Badge>}
+              {driving.relay && <Badge color="var(--sk-led)" title="Ce set joue en relais A→B→A">Relais</Badge>}
             </span>
           </span>
         </button>
 
         <button
           type="button"
-          className="pl-icon-btn"
+          className="hw-flat"
           data-lg
           aria-label={`Lancer « ${p.name} » en relais A→B→A`}
           title={tracks.length < 2 ? "Il faut au moins 2 titres pour lancer le relais" : "Lancer en relais A→B→A"}
@@ -213,7 +213,7 @@ export function SetRail(props: SetRailProps) {
         <div className="flex flex-col gap-1">
           <button
             type="button"
-            className="min-h-9 self-start text-[11px] text-neutral-400 underline decoration-dotted hover:text-white"
+            className="hw-btn self-start px-3"
             onClick={() => setShowTrash(!showTrash)}
             aria-expanded={showTrash}
           >
@@ -222,14 +222,14 @@ export function SetRail(props: SetRailProps) {
           {showTrash && (
             <ul className="flex flex-col gap-1">
               {props.trash.map((t, i) => (
-                <li key={t.at} className="prep-card flex items-center gap-2 px-2.5 py-1.5">
+                <li key={t.at} className="hw-panel flex items-center gap-2 px-2.5 py-1.5">
                   <div className="min-w-0 flex-1">
                     <div className="text-[11px] font-semibold text-neutral-200">{`${new Date(t.at).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} · ${t.count} set(s)`}</div>
                     <div className="truncate text-[10px] text-neutral-500" title={t.names}>{t.names}</div>
                   </div>
                   <button
                     type="button"
-                    className="prep-btn-ghost min-h-9 px-3 text-[11px]"
+                    className="hw-btn px-3"
                     onClick={() => props.onRestore(i)}
                     title="Remet ces sets dans ta bibliothèque (ceux qui existent déjà ne sont pas dupliqués)"
                   >

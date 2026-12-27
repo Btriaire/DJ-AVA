@@ -165,6 +165,11 @@ def analyze_audio(path):
 
 def main():
     """Point d'entrée principal."""
+    if sys.argv[1:] == ["--serve"]:
+        # one path (JSON) per line in, one result per line out: loading librosa takes far longer than reading a song
+        for line in sys.stdin:
+            print(json.dumps(analyze_audio(json.loads(line))), flush=True)
+        return
     if len(sys.argv) != 2:
         print(json.dumps({"error": "Usage: python3 analyze_audio.py CHEMIN"}), file=sys.stderr)
         sys.exit(1)

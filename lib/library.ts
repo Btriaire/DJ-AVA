@@ -32,9 +32,13 @@ export interface LibTrack {
   meta?: VideoMeta; // parsed video description / yt-dlp metadata (label, format, tracklist…), shown in the details block
   height?: number; // video height in pixels (720, 1080, 2160…) from yt-dlp, for the video quality filter
   addedAt: number;
+  stars?: number; // 1..5, the DJ's own mark
+  tags?: string[]; // free words, several per song (lib/smartCollections.ts)
+  plays?: number; // times really played on a deck (lib/playCount.ts)
+  lastPlayed?: number;
 }
 
-export type TransitionType = "fade" | "cut" | "smooth" | "filter" | "highpass" | "loop" | "echo" | "wash" | "brake" | "reverse" | "dub" | "flanger" | "gate" | "noise" | "roll" | "eq" | "drop";
+export type TransitionType = "fade" | "cut" | "smooth" | "filter" | "highpass" | "loop" | "echo" | "wash" | "brake" | "reverse" | "dub" | "flanger" | "gate" | "noise" | "roll" | "eq" | "drop" | "perso1" | "perso2" | "perso3" | "perso4";
 
 export interface Playlist {
   id: string;
@@ -232,6 +236,18 @@ export async function idbGetBlob(id: string): Promise<Blob | null> {
 // Pull the embedded picture from an MP3's ID3v2 tag (APIC frame) and downscale
 // it to a tiny JPEG data-URL so it can live in localStorage without blowing the
 // quota. Returns null when there's no tag / no picture / not in the browser.
+// the sound of a song of the library, wherever it comes from
+export async function trackBytes(t: LibTrack): Promise<ArrayBuffer> {
+  if (t.source === "local") {
+    const blob = await idbGetBlob(t.id);
+    if (!blob) throw new Error("Morceau local introuvable");
+    return blob.arrayBuffer();
+  }
+  const r = await fetch(`/api/${t.source}/stream?id=${encodeURIComponent(t.url ?? "")}`);
+  if (!r.ok) throw new Error("Téléchargement impossible");
+  return r.arrayBuffer();
+}
+
 export async function extractCover(file: File): Promise<string | null> {
   if (typeof window === "undefined") return null;
   try {
@@ -353,7 +369,7 @@ export async function auditLibrary(tracks: LibTrack[]): Promise<LibraryAudit> {
 
   const trackIdsSet = new Set(localTracks.map((t) => t.id));
   for (const id of storedIds) {
-    if (!trackIdsSet.has(id)) {
+    if (!id.includes("__") && !trackIdsSet.has(id)) { // "x__y": kept by a module (synth and scratch sounds, saved session), not a song
       orphans.push(id);
     }
   }

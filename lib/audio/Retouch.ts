@@ -18,9 +18,9 @@ export interface RetouchParam {
 }
 
 export const RETOUCH_GROUPS: { id: RetouchGroup; label: string }[] = [
-  { id: "tone", label: "TONALITÉ" },
-  { id: "clean", label: "NETTOYAGE" },
-  { id: "dynamics", label: "DYNAMIQUE" }
+  { id: "tone", label: "Tonalité" },
+  { id: "clean", label: "Nettoyage" },
+  { id: "dynamics", label: "Dynamique" }
 ];
 
 export const RETOUCH_PARAMS: RetouchParam[] = [
@@ -139,7 +139,7 @@ export const RETOUCH_PARAMS: RetouchParam[] = [
     min: 0,
     max: 1,
     def: 0,
-    fmt: (v) => v > 0 ? "ON" : "OFF",
+    fmt: (v) => v > 0 ? "On" : "Off",
     toggle: true
   }
 ];

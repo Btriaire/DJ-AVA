@@ -1,19 +1,4 @@
-/* Préparation view: details that only exist inside .prep (see also app/prep.css) */
-
-/* visible keyboard focus on every control of the view */
-.prep :is(button, input, select, summary, [tabindex]):focus-visible {
-  outline: 2px solid var(--prep-accent);
-  outline-offset: 2px;
-}
-.prep .prep-input:focus-visible {
-  outline: none; /* the field already lights its border */
-}
-
-/* press feedback */
-.prep .prep-btn-accent:active:not(:disabled),
-.prep .prep-btn-ghost:active:not(:disabled) {
-  transform: scale(0.97);
-}
+/* Préparation: what the shared sheet (app/technic.css) does not have */
 
 /* segmented controls never push the page wider: they scroll inside themselves */
 .prep .prep-seg {
@@ -41,8 +26,8 @@
 
 /* sticky selection bar */
 .prep-selbar {
-  background: color-mix(in srgb, var(--prep-surface) 94%, transparent);
-  border: 1px solid color-mix(in srgb, var(--prep-accent) 45%, transparent);
+  background: var(--sk-front);
+  border: 1px solid color-mix(in srgb, var(--sk-led) 45%, transparent);
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
   padding-bottom: max(0.625rem, env(safe-area-inset-bottom));
 }
@@ -59,13 +44,6 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .prep .prep-btn-accent:active:not(:disabled),
-  .prep .prep-btn-ghost:active:not(:disabled) {
-    transform: none;
-  }
-}
-
 /* card actions: only on hover or keyboard focus, always while a job runs on the card */
 .prep .prep-card-actions { opacity: 0; pointer-events: none; transition: opacity 120ms; }
 .prep .prep-row:hover .prep-card-actions,
@@ -79,7 +57,7 @@
 .prep .prep-menu-panel {
   position: absolute; top: calc(100% + 4px); right: 0; z-index: 30;
   display: flex; flex-direction: column; gap: 4px; min-width: 220px; padding: 6px;
-  background: #121216; border: 1px solid var(--prep-line); border-radius: 10px;
+  background: var(--sk-front); border: 1px solid var(--sk-line); border-radius: var(--sk-r);
   box-shadow: 0 10px 28px rgba(0, 0, 0, .6);
 }
 

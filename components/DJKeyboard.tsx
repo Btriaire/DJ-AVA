@@ -3,13 +3,16 @@ import { ModulePresetBar } from "./ModulePresetBar";
 import type { DJEngine } from "@/lib/audio/engine";
 import { DRUM_KITS } from "@/lib/drumKits";
 import { PAD_SLICES, PAD_SOURCES, ECHO_DIVS, SLICE_DIVS, DRUM_NAMES, type PadBank, type PadSettings } from "@/lib/audio/SamplePad";
-import { Knob } from "./Knob";
+import { HwKnob as Knob } from "./hw/HwKnob";
+import { useHeldKeys } from "./heldKeys";
+import { keyLabel } from "./jam/jamKeys";
 
 type Props = {
   engine: DJEngine;
 };
 
 const KEY_IS_BLACK = [false, true, false, true, false, false, true, false, true, false, true, false, false, true, false, true];
+const PAD_CODES = ["KeyA", "KeyS", "KeyD", "KeyF", "KeyG", "KeyH", "KeyJ", "KeyK", "KeyZ", "KeyX", "KeyC", "KeyV", "KeyB", "KeyN", "KeyM", "Comma"];
 const ECHO_LABELS = ["1/4", "1/2", "1", "2"];
 
 export const DJKeyboard = ({ engine }: Props) => {
@@ -24,14 +27,6 @@ export const DJKeyboard = ({ engine }: Props) => {
 
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
   const measureIntervalRef = useRef<NodeJS.Timeout | null>(null);
-  const shiftPressed = useRef(false);
-  const [, setV] = useState(0);
-
-  const padKeys = [
-    "A", "S", "D", "F", "G", "H", "J", "K",
-    "Z", "X", "C", "V", "B", "N", "M", ","
-  ];
-
 
   const toggleBank = () => {
     const next: PadBank = bank === "slices" ? "drums" : "slices";
@@ -50,33 +45,18 @@ export const DJKeyboard = ({ engine }: Props) => {
     setSettings({ ...settings, [key]: value });
   };
 
-  const handleKeyDown = (e: KeyboardEvent) => {
-    if (e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement ||
-        e.target instanceof HTMLSelectElement ||
-        (e.target as HTMLElement).isContentEditable) return;
+  // Shift: the slice is played backwards
+  const handlePadDown = (slice: number, backwards: boolean) => {
+    if (backwards) engine.keyPad.set("reverse", true);
+    engine.keyPad.trigger(slice);
+    if (bank === "drums") setLastEffect(DRUM_NAMES[slice]);
+    if (backwards) engine.keyPad.set("reverse", settings.reverse);
+  };
 
-    if (e.repeat && (padKeys.includes(e.code) || /Digit[0-9]/.test(e.code))) return;
-
-    const isOurs = padKeys.includes(e.code) || /^Digit[0-9]$/.test(e.code) || e.code.startsWith("Arrow") || e.code === "ShiftLeft" || e.code === "ShiftRight";
-    if (!isOurs) return;
-    e.preventDefault();
-
-    if (e.code === "ShiftLeft" || e.code === "ShiftRight") {
-      shiftPressed.current = true;
-      return;
-    }
-
-    const sliceIndex = padKeys.indexOf(e.code);
-    if (sliceIndex !== -1) {
-      const wasReversed = settings.reverse;
-      if (shiftPressed.current) setSetting("reverse", true);
-      engine.keyPad.trigger(sliceIndex);
-      if (bank === "drums") setLastEffect(DRUM_NAMES[sliceIndex]);
-      if (shiftPressed.current) setSetting("reverse", wasReversed);
-      return;
-    }
-
+  useHeldKeys(true, (e) => {
+    const slice = PAD_CODES.indexOf(e.code);
+    if (e.repeat && !e.code.startsWith("Arrow")) return slice !== -1 || e.code.startsWith("Digit");
+    if (slice !== -1) { handlePadDown(slice, e.shiftKey); return () => engine.keyPad.release(slice); }
     switch (e.code) {
       case "Digit1": setSetting("reverse", !settings.reverse); break;
       case "Digit2": setSetting("hold", !settings.hold); break;
@@ -102,29 +82,10 @@ export const DJKeyboard = ({ engine }: Props) => {
       case "ArrowDown": setSetting("pitch", Math.max(settings.pitch - 1, -12)); break;
       case "ArrowLeft": setSetting("echoDiv", Math.max(settings.echoDiv - 1, 0)); break;
       case "ArrowRight": setSetting("echoDiv", Math.min(settings.echoDiv + 1, ECHO_DIVS.length - 1)); break;
+      default: return false;
     }
-  };
-
-  const handleKeyUp = (e: KeyboardEvent) => {
-    if (e.code === "ShiftLeft" || e.code === "ShiftRight") {
-      shiftPressed.current = false;
-      return;
-    }
-
-    const sliceIndex = padKeys.indexOf(e.code);
-    if (sliceIndex !== -1) {
-      engine.keyPad.release(sliceIndex);
-    }
-  };
-
-  useEffect(() => {
-    window.addEventListener("keydown", handleKeyDown);
-    window.addEventListener("keyup", handleKeyUp);
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-      window.removeEventListener("keyup", handleKeyUp);
-    };
-  }, [settings, bank]);
+    return true;
+  });
 
   useEffect(() => {
     intervalRef.current = setInterval(() => {
@@ -161,15 +122,8 @@ export const DJKeyboard = ({ engine }: Props) => {
       if (intervalRef.current) clearInterval(intervalRef.current);
       if (measureIntervalRef.current) clearInterval(measureIntervalRef.current);
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- engine decks and keyPad are stable; keep the interval lifecycle unchanged
   }, [keySource, settings.hold]);
-
-  const handlePadDown = (slice: number) => {
-    const wasReversed = settings.reverse;
-    if (shiftPressed.current) setSetting("reverse", true);
-    engine.keyPad.trigger(slice);
-    if (bank === "drums") setLastEffect(DRUM_NAMES[slice]);
-    if (shiftPressed.current) setSetting("reverse", wasReversed);
-  };
 
   const handlePadUp = (slice: number) => {
     engine.keyPad.release(slice);
@@ -178,8 +132,6 @@ export const DJKeyboard = ({ engine }: Props) => {
   const renderKey = (slice: number) => {
     const isActive = (activeMask & (1 << slice)) !== 0;
     const isBlack = KEY_IS_BLACK[slice];
-    const isFirstRow = slice < 8;
-    const accentColor = isFirstRow ? "#38bdf8" : "#fbbf24";
 
     const whiteKeysBefore = KEY_IS_BLACK.slice(0, slice).filter(b => !b).length;
     const whiteWidth = 100 / 9.3; // 9 touches blanches + marge pour la 16e touche noire
@@ -198,28 +150,24 @@ export const DJKeyboard = ({ engine }: Props) => {
             : "linear-gradient(to bottom, #f8f7f2, #d9d6cc)",
           borderRadius: "0 0 4px 4px",
           transform: "none",
-          border: isActive ? `2px solid ${accentColor}` : "none",
-          boxShadow: isActive
-            ? `0 0 10px ${accentColor}`
-            : isBlack
-              ? "0 2px 4px rgba(0,0,0,0.3)"
-              : "0 2px 4px rgba(0,0,0,0.2)"
+          border: isActive ? `2px solid var(--sk-led)` : "none",
+          boxShadow: "0 2px 4px rgba(0,0,0,0.3)"
         }}
-        onPointerDown={() => handlePadDown(slice)}
+        onPointerDown={(e) => handlePadDown(slice, e.shiftKey)}
         onPointerUp={() => handlePadUp(slice)}
         onPointerLeave={() => handlePadUp(slice)}
       >
         <div className="absolute top-1 left-1 right-1 h-px bg-white/20 rounded-full"></div>
         <div className="absolute bottom-1 left-1 right-1 h-px bg-black/20 rounded-full"></div>
         {!isBlack && (
-          <div className="absolute bottom-1 left-1 right-1 text-[8px] text-center text-neutral-600">
-            <div>{padKeys[slice]}</div>
+          <div className="absolute bottom-1 left-1 right-1 text-[11px] font-bold text-center text-[oklch(0.25_0_0)]">
+            <div>{keyLabel(PAD_CODES[slice])}</div>
             <div>{bank === "drums" ? DRUM_NAMES[slice] : slice + 1}</div>
           </div>
         )}
         {isBlack && (
-          <div className="absolute bottom-1 left-1 right-1 text-[8px] text-center text-white">
-            {padKeys[slice]}
+          <div className="absolute bottom-1 left-1 right-1 text-[11px] font-bold text-center text-white">
+            {keyLabel(PAD_CODES[slice])}
           </div>
         )}
       </div>
@@ -243,20 +191,19 @@ export const DJKeyboard = ({ engine }: Props) => {
     const bankText = bank === "drums" ? "BATTERIE" : "TRANCHES";
 
     return (
-      <div className="hw-screen font-mono text-sm p-1 mb-2 text-cyan-300">
+      <div className="hw-screen font-mono text-sm p-1 mb-2 text-led">
         <div className="truncate">{lastEffect || "PRÊT"}</div>
-        <div className="truncate text-[10px] opacity-80">
+        <div className="truncate text-[10px]">
           {bankText} · {pitchText} {modeText && `· ${modeText}`}
         </div>
         <div className="flex gap-0.5 mt-1">
           {Array.from({ length: 16 }, (_, i) => {
             const isActive = (activeMask & (1 << i)) !== 0;
-            const accentColor = i < 8 ? "#38bdf8" : "#fbbf24";
             return (
               <div
                 key={i}
                 className="h-1 w-1 rounded-sm"
-                style={{ backgroundColor: isActive ? accentColor : "#1e293b" }}
+                style={{ backgroundColor: isActive ? "var(--sk-led)" : "#1e293b" }}
               ></div>
             );
           })}
@@ -267,34 +214,28 @@ export const DJKeyboard = ({ engine }: Props) => {
 
   return (
     <div className="w-full @[640px]:grid @[640px]:grid-cols-[minmax(0,1fr)_230px] gap-3">
-      <div className="hw-carbon hw-screwed p-4 space-y-4 rounded-lg">
+      <div className="p-4 space-y-4 rounded-lg">
         <ModulePresetBar engine={engine} id="djkeys" label="DJ Keys" onApplied={() => setSettings({ ...engine.keyPad.settings })} />
-        <div className="hw-brushed p-2 rounded-t-lg flex justify-between items-center">
-          <div className="text-xs font-bold">DJ KEYS</div>
-          <div className="flex items-center gap-2">
-            <div className={`hw-led ${showStop ? "animate-pulse" : ""}`} style={{ color: "#22c55e" }}></div>
-            <div className="text-xs">PLATINE {keySource}</div>
-          </div>
-        </div>
-
         <div className="hw-recess p-2 rounded-lg text-[11px] leading-snug text-neutral-300">
-          <b className="text-neutral-100">Comment jouer :</b> lance un morceau sur la platine, puis <b className="text-neutral-100">maintiens une touche</b>. Chaque touche = un temps, à partir de la mesure en cours : les 16 touches couvrent 4 mesures (réglable avec TRANCHE). Tant que tu tiens la touche, ce temps se répète en rythme et, avec REMPLACE, la platine se tait ; lâche et le morceau reprend. Enchaîne plusieurs touches pour refaire le groove. Source : prends les tranches dans un seul stem (batterie, voix…).
+          <b className="text-neutral-100">Comment jouer :</b> lance un morceau sur la platine, puis <b className="text-neutral-100">maintiens une touche</b>. Chaque touche = un temps, à partir de la mesure en cours : les 16 touches couvrent 4 mesures (réglable avec Tranche). Tant que tu tiens la touche, ce temps se répète en rythme et, avec Remplace, la platine se tait ; lâche et le morceau reprend. Enchaîne plusieurs touches pour refaire le groove. Source : prends les tranches dans un seul stem (batterie, voix…).
         </div>
-        <div className="hw-recess p-2 rounded-lg space-y-2">
+        <div className="hw-recess grid gap-3 p-2 @[860px]:grid-cols-[minmax(0,430px)_minmax(0,1fr)]">
+          <div className="min-w-0">
           {renderLCD()}
           {renderMeasureBar()}
 
           <div className="relative h-44 w-full overflow-hidden rounded-b-md" style={{ maxWidth: 430 }}>
             {Array.from({ length: PAD_SLICES }, (_, i) => renderKey(i))}
           </div>
+          </div>
 
-          <div className="flex flex-col gap-1">
+          <div className="flex min-w-0 flex-col gap-3">
             <div className="flex flex-wrap items-center gap-1">
-              <span className="text-[9px] font-black uppercase tracking-[0.2em] text-[var(--jam-text-2)]">Source</span>
+              <span className="hw-cap w-[58px]">Source</span>
               {PAD_SOURCES.map((source, i) => (
                 <button
                   key={source.id}
-                  className={`hw-btn px-2 py-0.5 text-[10px] ${settings.source === i ? "hw-btn-on" : ""}`}
+                  className={`hw-btn px-2 ${settings.source === i ? "hw-btn-on" : ""}`}
                   aria-pressed={settings.source === i}
                   onClick={() => setSetting("source", i)}
                   title={i === 0 ? "Tranches prises dans le morceau entier" : `Tranches prises dans le stem ${source.label.toLowerCase()} seul`}
@@ -303,27 +244,62 @@ export const DJKeyboard = ({ engine }: Props) => {
                 </button>
               ))}
             </div>
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="hw-cap w-[58px]">Jeu</span>
             <button
-              className={`hw-btn ${settings.onHits ? "hw-btn-on" : ""}`}
+              className={`hw-btn px-2 ${settings.onHits ? "hw-btn-on" : ""}`}
               aria-pressed={settings.onHits}
               onClick={() => setSetting("onHits", !settings.onHits)}
               title="Chaque touche part sur un des prochains vrais coups du morceau (batterie, notes, voix) et dure jusqu'au suivant, au lieu d'une grille fixe"
             >
-              SUR LES COUPS
+              Sur les coups
             </button>
             <button
-              className={`hw-btn ${settings.quant ? "hw-btn-on" : ""}`}
+              className={`hw-btn px-2 ${settings.quant ? "hw-btn-on" : ""}`}
               aria-pressed={settings.quant}
               onClick={() => setSetting("quant", !settings.quant)}
               title="Une touche attend la prochaine double croche (le prochain temps pour une phrase) : on peut jouer large et rester en rythme"
             >
-              AU TEMPS
+              Au temps
             </button>
+            <button
+              className={`hw-btn px-2 ${settings.replace ? "hw-btn-on" : ""}`}
+              onClick={() => setSetting("replace", !settings.replace)}
+              aria-pressed={settings.replace}
+              title="La platine (ou le stem choisi en Source) se tait pendant que tu joues : la touche remplace la musique, puis la musique revient quand tu lâches"
+            >
+              Remplace
+            </button>
+            <button
+              className={`hw-btn px-2 ${settings.reverse ? "hw-btn-on" : ""}`}
+              onClick={() => setSetting("reverse", !settings.reverse)}
+              aria-pressed={settings.reverse}
+              title="Joue chaque tranche à l'envers"
+            >
+              À l&apos;envers
+            </button>
+            <button
+              className={`hw-btn px-2 ${settings.hold ? "hw-btn-on" : ""} ${showStop && settings.hold ? "animate-pulse" : ""}`}
+              onClick={() => setSetting("hold", !settings.hold)}
+              aria-pressed={settings.hold}
+              title="Une touche continue après l'avoir lâchée ; appuie encore pour l'arrêter"
+            >
+              Maintien
+            </button>
+            <button
+              className={`hw-btn px-2 ${bank === "drums" ? "hw-btn-on" : ""}`}
+              onClick={toggleBank}
+              aria-pressed={bank === "drums"}
+              title="Remplace les tranches du morceau par 16 sons de batterie"
+            >
+              Batterie
+            </button>
+            </div>
             {bank === "drums" && (
               <div className="flex flex-col gap-1">
                 <select
                   aria-label="Sons de la batterie"
-                  className="hw-input text-[11px]"
+                  className="hw-btn px-2"
                   value={settings.kit}
                   onChange={(e) => setSetting("kit", Number(e.target.value))}
                 >
@@ -333,131 +309,99 @@ export const DJKeyboard = ({ engine }: Props) => {
                   ))}
                 </select>
                 {engine.keyPad.kitStatus() && (
-                  <div className="text-[10px] text-[var(--jam-text-3)]" aria-live="polite">{engine.keyPad.kitStatus()}</div>
+                  <div className="text-[10px] text-soft" aria-live="polite">{engine.keyPad.kitStatus()}</div>
                 )}
               </div>
             )}
             {(() => {
               const deck = keySource === "A" ? engine.deckA : engine.deckB;
               if (settings.source > 0 && !(deck.stemsActive && deck.stemReady)) {
-                return <div className="text-[10px] text-[var(--jam-text-3)]" aria-live="polite">Stems non joués sur cette platine : les tranches viennent du morceau entier.</div>;
+                return <div className="text-[10px] text-soft" aria-live="polite">Stems non joués sur cette platine : les tranches viennent du morceau entier.</div>;
               } else if (PAD_SOURCES[settings.source]?.id === "phrases") {
-                return <div className="text-[10px] text-[var(--jam-text-3)]" aria-live="polite">{deck.stemMap?.voice?.length ? "Chaque touche = une phrase chantée, à partir de la mesure en cours." : "Voix pas encore analysée : les touches restent sur la grille."}</div>;
+                return <div className="text-[10px] text-soft" aria-live="polite">{deck.stemMap?.voice?.length ? "Chaque touche = une phrase chantée, à partir de la mesure en cours." : "Voix pas encore analysée : les touches restent sur la grille."}</div>;
               } else if (settings.onHits && !deck.stemNotes) {
-                return <div className="text-[10px] text-[var(--jam-text-3)]" aria-live="polite">Coups du morceau pas encore analysés : les touches restent sur la grille.</div>;
+                return <div className="text-[10px] text-soft" aria-live="polite">Coups du morceau pas encore analysés : les touches restent sur la grille.</div>;
               } else if (settings.onHits) {
-                return <div className="text-[10px] text-[var(--jam-text-3)]" aria-live="polite">Chaque touche = un vrai coup, à partir du début de la mesure.</div>;
+                return <div className="text-[10px] text-soft" aria-live="polite">Chaque touche = un vrai coup, à partir du début de la mesure.</div>;
               }
               return null;
             })()}
-          </div>
 
-          <div className="grid grid-cols-2 gap-1">
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="hw-cap w-[58px]">Platine</span>
             <button
-              className={`hw-btn ${settings.replace ? "hw-btn-on" : ""}`}
-              onClick={() => setSetting("replace", !settings.replace)}
-              aria-pressed={settings.replace}
-              title="La platine (ou le stem choisi en Source) se tait pendant que tu joues : la touche remplace la musique, puis la musique revient quand tu lâches"
-            >
-              REMPLACE
-            </button>
-            <button
-              className={`hw-btn ${settings.reverse ? "hw-btn-on" : ""}`}
-              onClick={() => setSetting("reverse", !settings.reverse)}
-              aria-pressed={settings.reverse}
-              title="Joue chaque tranche à l'envers"
-            >
-              À L&apos;ENVERS
-            </button>
-            <button
-              className={`hw-btn ${settings.hold ? "hw-btn-on" : ""} ${showStop && settings.hold ? "animate-pulse" : ""}`}
-              onClick={() => setSetting("hold", !settings.hold)}
-              aria-pressed={settings.hold}
-              title="Une touche continue après l'avoir lâchée ; appuie encore pour l'arrêter"
-            >
-              MAINTIEN
-            </button>
-            <button
-              className={`hw-btn ${bank === "drums" ? "hw-btn-on" : ""}`}
-              onClick={toggleBank}
-              aria-pressed={bank === "drums"}
-              title="Remplace les tranches du morceau par 16 sons de batterie"
-            >
-              BATTERIE
-            </button>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              className={`hw-btn ${keySource === "A" ? "hw-btn-on" : ""}`}
+              className={`hw-btn px-2 ${keySource === "A" ? "hw-btn-on" : ""}`}
               onClick={() => { engine.setKeySource("A"); setKeySource("A"); }}
             >
-              PLATINE A
+              Platine A
             </button>
             <button
-              className={`hw-btn ${keySource === "B" ? "hw-btn-on" : ""}`}
+              className={`hw-btn px-2 ${keySource === "B" ? "hw-btn-on" : ""}`}
               onClick={() => { engine.setKeySource("B"); setKeySource("B"); }}
             >
-              PLATINE B
+              Platine B
             </button>
           </div>
 
-          <div className="grid grid-cols-5 gap-1 text-[10px]">
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="hw-cap w-[58px]">Effets</span>
             <button
-              className={`hw-btn bg-[#f43f5e] text-white ${dropUntil ? "animate-pulse" : ""}`}
+              className={`hw-btn px-2 ${dropUntil ? "animate-pulse" : ""}`}
               onClick={() => {
                 engine.keyPad.dropHQ();
-                setLastEffect("DROP HQ");
+                setLastEffect("Drop HQ");
                 setDropUntil(Date.now() + 2500);
                 setTimeout(() => setDropUntil(null), 2500);
               }}
               title="Remontée inversée de 4 mesures jusqu'au drop"
             >
-              {dropUntil ? "DROP EN COURS" : "DROP HQ"}
+              {dropUntil ? "Drop en cours" : "Drop HQ"}
             </button>
             <button
-              className="hw-btn"
-              onClick={() => { engine.keyPad.impact(); setLastEffect("IMPACT"); }}
+              className="hw-btn px-2"
+              onClick={() => { engine.keyPad.impact(); setLastEffect("Impact"); }}
               title="Coup de basse et bruit"
             >
-              IMPACT
+              Impact
             </button>
             <button
-              className="hw-btn"
-              onClick={() => { engine.keyPad.brake(1); setLastEffect("FREIN 1 TEMPS"); }}
+              className="hw-btn px-2"
+              onClick={() => { engine.keyPad.brake(1); setLastEffect("Frein 1 temps"); }}
               title="Ralentit le son jusqu'à l'arrêt, sur 1 temps"
             >
-              FREIN 1 TEMPS
+              Frein 1 temps
             </button>
             <button
-              className="hw-btn"
-              onClick={() => { engine.keyPad.scratch(); setLastEffect("SCRATCH"); }}
+              className="hw-btn px-2"
+              onClick={() => { engine.keyPad.scratch(); setLastEffect("Scratch"); }}
               title="Effet scratch sur la dernière tranche jouée"
             >
-              SCRATCH
+              Scratch
             </button>
             <button
-              className={`hw-btn text-white font-black ${activeMask !== 0 || showStop ? "animate-pulse" : ""}`}
-              style={{ background: "linear-gradient(180deg, #f87171 0%, #dc2626 55%, #991b1b 100%)", boxShadow: "0 0 12px rgba(239,68,68,0.6)" }}
+              className={`hw-btn px-2 ${activeMask !== 0 || showStop ? "animate-pulse" : ""}`}
+              data-danger
               onClick={() => {
                 engine.keyPad.stopAll();
-                setLastEffect("TOUT ARRÊTER");
+                setLastEffect("Tout arrêter");
                 setShowStop(true);
                 setTimeout(() => setShowStop(false), 500);
               }}
               title="Coupe tous les sons, écho compris"
             >
-              STOP
+              Stop
             </button>
+          </div>
           </div>
         </div>
       </div>
 
       <div className="hw-recess p-3 flex flex-col space-y-3">
-        <div className="flex flex-col items-center space-y-1">
+        <div className="mx-auto grid grid-cols-[auto_auto] gap-x-1 text-[10px]">
+          <span className="col-span-2 text-center">Transpo</span>
           <input
             type="range"
-            className="hw-cfader h-32 rotate-180"
+            aria-label="Transposition" className="hw-cfader fd-rest h-32"
             min="-12"
             max="12"
             step="1"
@@ -466,81 +410,67 @@ export const DJKeyboard = ({ engine }: Props) => {
             onPointerUp={() => setSetting("pitch", 0)}
             title="Transpose les tranches de ±12 demi-tons ; revient à 0 au relâchement"
           />
-          <div className="text-[10px]">TRANSPO +12</div>
-          <div className="text-[10px]">0</div>
-          <div className="text-[10px]">-12</div>
+          <span className="flex flex-col justify-between py-[5px]" aria-hidden><i className="not-italic">+12</i><i className="not-italic">0</i><i className="not-italic">−12</i></span>
         </div>
 
-        <div className="flex flex-col space-y-3">
+        <div className="grid grid-cols-2 justify-items-center gap-3">
           <Knob
-            label="FILTRE"
+            label="Filtre"
             value={settings.filter}
             min={0}
             max={1}
             defaultValue={0.5}
             size={48}
-            color="#fbbf24"
-            led={false}
             format={(v) => `${Math.round(v * 100)}%`}
             onChange={(v) => setSetting("filter", v)}
           />
           <Knob
-            label="ÉCHO"
+            label="Écho"
             value={settings.echo}
             min={0}
             max={1}
             defaultValue={0.5}
             size={48}
-            color="#f43f5e"
-            led={false}
             format={(v) => `${Math.round(v * 100)}%`}
             onChange={(v) => setSetting("echo", v)}
           />
           <Knob
-            label="DIVISION"
+            label="Division"
             value={settings.echoDiv}
             min={0}
             max={3}
             defaultValue={1}
             size={48}
-            color="#38bdf8"
-            led={false}
             format={(v) => ECHO_LABELS[v]}
             onChange={(v) => setSetting("echoDiv", Math.round(v))}
           />
           <Knob
-            label="TRANCHE"
+            label="Tranche"
             value={settings.sliceDiv}
             min={0}
             max={SLICE_DIVS.length - 1}
             defaultValue={2}
             size={48}
-            color="#a3e635"
-            led={false}
             format={(v) => SLICE_DIVS[Math.round(v)].label}
             onChange={(v) => setSetting("sliceDiv", Math.round(v))}
           />
           <Knob
-            label="VOL"
+            label="Vol"
             value={settings.volume}
             min={0}
             max={1.5}
             defaultValue={0.8}
             size={48}
-            color="#22d3ee"
-            led={false}
             format={(v) => `${Math.round(v * 100)}%`}
             onChange={(v) => setSetting("volume", v)}
           />
           <Knob
-            label="REVERB"
+            label="Reverb"
             value={settings.reverb}
             min={0}
             max={1}
             defaultValue={0.35}
             size={48}
-            color="#a78bfa"
-            led={false}
             format={(v) => `${Math.round(v * 100)}%`}
             onChange={(v) => setSetting("reverb", v)}
           />

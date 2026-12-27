@@ -23,13 +23,13 @@ export function SettingsBackup() {
   };
   return (
     <div className="flex flex-col gap-1 border-t border-white/10 pt-2">
-      <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-neutral-400">Mes réglages</span>
+      <span className="hw-cap">Mes réglages</span>
       <div className="flex gap-1">
-        <button type="button" onClick={save} className="hw-btn flex-1 px-2 py-1 text-[10px] font-bold" title="Un fichier avec tous tes préréglages : modules, Rack, EQ, scènes Lab, disposition">
-          EXPORTER
+        <button type="button" onClick={save} className="hw-btn flex-1 px-2" title="Un fichier avec tous tes préréglages : modules, Rack, EQ, scènes Lab, disposition">
+          Exporter
         </button>
-        <button type="button" onClick={() => input.current?.click()} className="hw-btn flex-1 px-2 py-1 text-[10px] font-bold" title="Recharge un fichier exporté (remplace les réglages du même nom)">
-          IMPORTER
+        <button type="button" onClick={() => input.current?.click()} className="hw-btn flex-1 px-2" title="Recharge un fichier exporté (remplace les réglages du même nom)">
+          Importer
         </button>
       </div>
       <input ref={input} type="file" accept="application/json,.json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void load(f); e.target.value = ""; }} />

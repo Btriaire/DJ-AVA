@@ -9,7 +9,7 @@ export async function fileToCoverDataUrl(file: File, max = 320): Promise<string>
     try {
         try {
             img = await createImageBitmap(file);
-        } catch (e) {
+        } catch {
             const el = new Image();
             objectUrl = URL.createObjectURL(file);
             el.src = objectUrl;

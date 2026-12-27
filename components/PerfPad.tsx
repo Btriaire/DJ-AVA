@@ -44,7 +44,7 @@ export function PerfPad({
       type="button"
       className={`hw-pad ${lit && !active ? "hw-pad-loaded" : ""} ${
         active ? "hw-pad-hit" : ""
-      } w-full touch-none select-none disabled:opacity-40`}
+      } w-full touch-none select-none`}
       style={{ ["--rgb" as string]: color, height: `${height}px` }}
       aria-pressed={!!active}
       title={title}
@@ -68,7 +68,7 @@ export function PerfPad({
       }}
     >
       <div className="flex flex-col items-center justify-center h-full min-w-0">
-        <span className="text-[11px] font-bold uppercase truncate">
+        <span className="truncate text-[11px] font-bold">
           {label}
         </span>
         {sub && (

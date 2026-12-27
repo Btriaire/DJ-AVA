@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getFailure, getProgress, isCached, isModel, MODEL_STEMS, StemModel, StemOpts } from "@/lib/stems";
+import { findCached, getFailure, getProgress, isCached, isModel, MODEL_STEMS, StemModel, StemOpts } from "@/lib/stems";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -7,6 +7,8 @@ export const dynamic = "force-dynamic";
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = req.nextUrl;
+    const find = searchParams.get("find"); // several sounds at once, whatever the quality of their stems
+    if (find) return NextResponse.json({ found: findCached(find.split(",").filter((h) => /^[a-f0-9]{16}$/.test(h)).slice(0, 12)) });
     const hash = searchParams.get("hash");
     const model = (searchParams.get("model") ?? "htdemucs") as StemModel;
     const ultra = searchParams.get("ultra") === "1";

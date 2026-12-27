@@ -1,6 +1,7 @@
 import { spawn } from "child_process";
 import { qualityFromKbps } from "@/lib/quality";
 import { metaFromYtDlp } from "@/lib/videoMeta";
+import { bin } from "@/lib/youtube";
 
 const cache = new Map<string, { value: object; at: number }>();
 const CACHE_TTL = 24 * 60 * 60 * 1000; // 24 hours
@@ -19,7 +20,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    const ytDlpPath = process.env.YT_DLP_PATH ?? "yt-dlp";
+    const ytDlpPath = bin("yt-dlp", "YT_DLP_PATH");
     const args = ["-j", "--no-playlist", "--no-warnings", "-f", "bestaudio", `https://www.youtube.com/watch?v=${id}`];
 
     const ytDlp = spawn(ytDlpPath, args, { shell: false });

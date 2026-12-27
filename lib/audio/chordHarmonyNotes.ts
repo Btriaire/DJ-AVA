@@ -140,7 +140,6 @@ export function harmonyStep(style: HarmonyStyleId, step: number, chord: number[]
   const hv = (vel: number, i: number) => Math.min(1, vel * (0.94 + 0.12 * h(i)));
 
   if (style === "piano") {
-    const padDur = opts.dur ?? 4 * beat * (opts.bars ?? 1);
     if (phrase % 2 === 0) {
       if (step === 0) {
         notes.push({ midi: bass, delay: 0.012 * h(0), dur: 3.8 * beat, vel: hv(0.7, 0), kind: "pluck" });
@@ -196,7 +195,6 @@ export function harmonyStep(style: HarmonyStyleId, step: number, chord: number[]
       const a = steps.indexOf(step);
       const baseVel = [0.95, 0.8, 0.75, 0.45, 0.45][a];
       const baseDur = [1.5, 1.5, 0.35, 0.4, 0.4][a] * beat;
-      const baseDelay = [0, 0, 0, 0, 0][a] + off;
 
       if (step === 6) {
         for (let j = 0; j < 3; j++) {

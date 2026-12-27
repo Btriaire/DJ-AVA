@@ -10,18 +10,18 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from stem_samples import load_mono, envelope, gaps, snap_cut, cut_quality, loud_enough, pick_diverse  # noqa: E402
 
 
-def stft_mag(y, n_fft=2048, hop=512):
+def onset_flux(y, sr, hop=512, n_fft=2048, block=512):
+    # read in blocks: the spectrogram of a whole song held 1.7 GB, only its flux is kept
     window = np.hanning(n_fft)
-    y_padded = np.pad(y, (0, n_fft), mode='constant')
-    frames = sliding_window_view(y_padded, n_fft)[::hop]
-    stft = np.fft.rfft(frames * window, n=n_fft)
-    mag = np.abs(stft)
-    return mag
-
-def onset_flux(y, sr, hop=512):
-    mag = stft_mag(y, hop=hop)
-    log_mag = np.log1p(100 * mag)
-    flux = np.sum(np.maximum(log_mag[1:] - log_mag[:-1], 0), axis=1)
+    frames = sliding_window_view(np.pad(y, (0, n_fft), mode='constant'), n_fft)[::hop]
+    flux, last = [], None
+    for i in range(0, len(frames), block):
+        log_mag = np.log1p(100 * np.abs(np.fft.rfft(frames[i:i + block] * window, n=n_fft)))
+        if last is not None:
+            log_mag = np.concatenate((last, log_mag))
+        flux.append(np.sum(np.maximum(log_mag[1:] - log_mag[:-1], 0), axis=1))
+        last = log_mag[-1:].copy()
+    flux = np.concatenate(flux)
     flux = (flux - np.min(flux)) / (np.max(flux) - np.min(flux) + 1e-9)
     peaks = np.where((flux[1:-1] > flux[:-2]) & (flux[1:-1] > flux[2:]))[0] + 1
     mask = (flux[peaks] > np.median(flux) + 1.5 * np.std(flux)) & (np.diff(np.concatenate(([-np.inf], peaks))) > int(0.05 * sr / hop))

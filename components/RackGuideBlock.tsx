@@ -28,10 +28,10 @@ export function RackGuideBlock({ rack, deck, id, color, flashLcd, onChanged }: {
         </p>
       )}
       <div className="flex flex-wrap items-center gap-1">
-        <span className="text-[9px] font-bold uppercase tracking-wider text-neutral-400 w-16 shrink-0">SUR QUOI</span>
+        <span className="hw-cap w-20 shrink-0">Sur quoi</span>
         <button
-          className="rounded px-2 py-1 text-[10px] font-bold"
-          style={rack.getTarget(id) === -1 ? { background: color, color: "#0a0a0a" } : { background: "rgba(255,255,255,0.08)", color: "#d4d4d4" }}
+          className={`hw-btn px-2 ${rack.getTarget(id) === -1 ? "hw-btn-on" : ""}`}
+          style={{ ["--led" as string]: color }}
           aria-pressed={rack.getTarget(id) === -1}
           onClick={() => {
             rack.setTarget(id, -1);
@@ -46,8 +46,8 @@ export function RackGuideBlock({ rack, deck, id, color, flashLcd, onChanged }: {
             {deck.stemNames.map((stem, i) => (
               <button
                 key={stem}
-                className="rounded px-2 py-1 text-[10px] font-bold"
-                style={rack.getTarget(id) === i ? { background: color, color: "#0a0a0a" } : { background: "rgba(255,255,255,0.08)", color: "#d4d4d4" }}
+                className={`hw-btn px-2 ${rack.getTarget(id) === i ? "hw-btn-on" : ""}`}
+                style={{ ["--led" as string]: color }}
                 aria-pressed={rack.getTarget(id) === i}
                 onClick={() => {
                   rack.setTarget(id, i);
@@ -59,7 +59,7 @@ export function RackGuideBlock({ rack, deck, id, color, flashLcd, onChanged }: {
               </button>
             ))}
             {!deck.stemsActive && rack.getTarget(id) >= 0 && (
-              <span className="text-[10px] text-amber-300">Active les stems : en attendant, l’effet s’applique à tout le morceau.</span>
+              <span className="text-[10px] text-warn">Active les stems : en attendant, l’effet s’applique à tout le morceau.</span>
             )}
           </>
         ) : (
@@ -68,12 +68,12 @@ export function RackGuideBlock({ rack, deck, id, color, flashLcd, onChanged }: {
       </div>
       {RACK_DEF.get(id)?.sync && (
         <div className="flex flex-wrap items-center gap-1">
-          <span className="text-[9px] font-bold uppercase tracking-wider text-neutral-400 w-16 shrink-0">TEMPS</span>
+          <span className="hw-cap w-20 shrink-0">Temps</span>
           {RACK_DIVS.map((entry, index) => (
             <button
               key={entry.label}
-              className="rounded px-2 py-1 text-[10px] font-bold"
-              style={Math.round(rack.getParam(id, "div")) === index ? { background: color, color: "#0a0a0a" } : { background: "rgba(255,255,255,0.08)", color: "#d4d4d4" }}
+              className={`hw-btn px-2 ${Math.round(rack.getParam(id, "div")) === index ? "hw-btn-on" : ""}`}
+              style={{ ["--led" as string]: color }}
               aria-pressed={Math.round(rack.getParam(id, "div")) === index}
               onClick={() => {
                 rack.setParam(id, "div", index);
@@ -92,8 +92,7 @@ export function RackGuideBlock({ rack, deck, id, color, flashLcd, onChanged }: {
           {guide.variations.map((v, i) => (
             <button
               key={i}
-              className="rounded p-2 text-left ring-1 ring-neutral-700 hover:ring-neutral-400"
-              style={{ background: "rgba(255,255,255,0.04)" }}
+              className="hw-btn p-2 text-left"
               onClick={() => {
                 applyModule(rack, id, { on: true, mix: v.mix, params: v.params, flags: v.flags ?? {} }, 80);
                 if (v.stem && deck.stemsActive) {
@@ -107,14 +106,14 @@ export function RackGuideBlock({ rack, deck, id, color, flashLcd, onChanged }: {
             >
               <span className="block text-[11px] font-bold" style={{ color }}>{v.name}</span>
               <span className="block text-[10px] leading-tight text-neutral-300">{v.desc}</span>
-              {v.stem && <span className="mt-1 inline-block rounded px-1 text-[9px] font-bold text-neutral-900" style={{ background: color }}>{stemLabel(v.stem)}</span>}
+              {v.stem && <span className="hw-tag mt-1" style={{ borderColor: color }}>{stemLabel(v.stem)}</span>}
             </button>
           ))}
         </div>
       )}
       <button
-        className="self-start rounded px-3 py-1.5 text-[11px] font-black select-none touch-none"
-        style={held ? { background: color, color: "#0a0a0a" } : { background: "rgba(255,255,255,0.08)", color: "#d4d4d4" }}
+        className={`hw-btn self-start px-3 select-none touch-none ${held ? "hw-btn-on" : ""}`}
+        aria-pressed={held} style={{ ["--led" as string]: color }}
         onPointerDown={() => {
           if (rack.isOn(id)) return;
           setHeld(true);
@@ -126,7 +125,7 @@ export function RackGuideBlock({ rack, deck, id, color, flashLcd, onChanged }: {
         onPointerCancel={release}
         title="Tiens appuyé : l’effet joue tant que tu appuies"
       >
-        TIENS
+        Tiens
       </button>
     </div>
   );

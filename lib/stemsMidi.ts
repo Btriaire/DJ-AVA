@@ -87,7 +87,7 @@ async function transcribe(hash: string, model: StemModel): Promise<void> {
       await run(ff, ["-hide_banner", "-loglevel", "error", "-y", "-i", mp3, "-ac", "1", "-ar", "22050", wav]);
       stemArgs.push("--stem", `${stem}:${wav}`);
     }
-    if (!stemArgs.length) throw new Error("no stems to transcribe");
+    if (!stemArgs.length) throw new Error("Conversion impossible : fichier illisible ou séparation des stems échouée");
 
     const outTmp = join(work, "combined.mid");
     await run(PYTHON, [scriptPath(), "--out", outTmp, ...stemArgs]);
@@ -97,13 +97,23 @@ async function transcribe(hash: string, model: StemModel): Promise<void> {
   }
 }
 
+const failed = new Map<string, string>(); // why the last job of a track stopped
+
+export function midiError(hash: string, model: StemModel): string | null {
+  return failed.get(`${hash}:${model}`) ?? null;
+}
+
 // Non-blocking: kick off separation + transcription in the background if the
 // combined MIDI isn't cached yet. Returns the hash so the caller can poll.
 export function prefetchMidi(data: ArrayBuffer, model: StemModel): { hash: string; cached: boolean } {
   const hash = hashBytes(data);
   const cached = isMidiCached(hash, model);
   if (!cached) {
-    ensureMidi(data, model).catch((e) => console.error("[stems→midi]", (e as Error).message));
+    failed.delete(`${hash}:${model}`);
+    ensureMidi(data, model).catch((e) => {
+      console.error("[stems→midi]", (e as Error).message);
+      failed.set(`${hash}:${model}`, (e as Error).message);
+    });
   }
   return { hash, cached };
 }

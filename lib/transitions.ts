@@ -1,4 +1,5 @@
 import type { TransitionType } from "@/lib/library";
+import { clamp01 } from "@/lib/mathUtil";
 
 // Every way the relay can go from one song to the next. The first four are blends; the others use the deck
 // effects on the song that leaves (echo, reverb, reverse, brake) or a loop / high-pass sweep.
@@ -20,6 +21,7 @@ export const TRANSITIONS: { key: TransitionType; label: string; hint: string }[]
   { key: "roll", label: "Roulement", hint: "Le titre qui sort se met à rouler (répétitions rapides, roll) puis laisse la place au nouveau." },
   { key: "drop", label: "Coupure + claque", hint: "Le titre qui sort se coupe net dans une réverb, un instant de vide, puis le nouveau claque en plein volume." },
   { key: "cut", label: "Coupe", hint: "Bascule instantanée, sans fondu." },
+  ...([1, 2, 3, 4] as const).map((n) => ({ key: `perso${n}` as const, label: `Perso ${n}`, hint: "Dessinée par toi : volume, basses, médiums, aigus, filtre et écho de chaque titre (Sets, Régler le mix)." })),
 ];
 
 // the blends with an effect on the outgoing song (used by the DJ plan when it wants something other than a plain fade)
@@ -43,7 +45,6 @@ export const TRANSITION_FX: Partial<Record<TransitionType, { fx: "echo" | "rever
 };
 
 const smooth = (x: number) => x * x * (3 - 2 * x);
-const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 
 // position of the crossfader (0 = all on the outgoing song, 1 = all on the incoming one) at progress k
 export function crossfadeAt(type: TransitionType, k: number): number {

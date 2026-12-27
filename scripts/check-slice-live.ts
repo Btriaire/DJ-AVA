@@ -16,7 +16,7 @@ const deck = {
 };
 // a stand-in for the Web Audio graph: every node, param and method answers, nothing sounds
 const any = (): unknown => new Proxy(function () {}, { get: (_t, k) => (k === "value" || k === "currentTime" ? 0 : k === Symbol.toPrimitive ? () => 0 : any()), apply: () => any() });
-const engine = { deckA: deck, deckB: deck, ctx: any(), masterIn: any() } as never;
+const engine = { deckA: deck, deckB: deck, ctx: any(), masterIn: any(), lifeSignal: new AbortController().signal } as never;
 // the module's deck and its loaded stem, without the audio graph
 const proto = StemSlicer.prototype as unknown as Record<string, unknown>;
 proto.deck = () => deck;
@@ -26,7 +26,7 @@ const g = new StemSlicer(engine, "guitar");
 
 const live = () => g.pads().filter((p) => p.id.startsWith("live"));
 assert.equal(live().length, LIVE_PADS);
-assert.ok(live().every((p) => p.label === "● LIVE"));
+assert.ok(live().every((p) => p.label === "Live"));
 // the brake and half-tempo pads keep their places (their keys stay the same)
 assert.deepEqual(g.pads().slice(8, 10).map((p) => p.id), ["brake", "half"]);
 
@@ -35,7 +35,7 @@ g.liveBeats = 4;
 assert.equal(g.captureLive(0), null);
 const s0 = g.slice(100)!;
 assert.deepEqual([s0.t, s0.dur], [17.75, 2]);
-assert.equal(live()[0].label, "LIVE 1");
+assert.equal(live()[0].label, "Live 1");
 assert.ok(g.hasLive());
 
 // kept per song: another instance on the same song finds it

@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
+import { useHeldKeys } from "./heldKeys";
+import { keyLabel } from "./jam/jamKeys";
 
 export type SSKeysProps = {
   baseNote: number;
@@ -13,8 +15,6 @@ const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", 
 const KEYBOARD_CODES = ["KeyA", "KeyS", "KeyD", "KeyF", "KeyG", "KeyH", "KeyJ", "KeyK", "KeyZ", "KeyX", "KeyC", "KeyV", "KeyB", "KeyN", "KeyM", "Comma"];
 
 export function SSKeys({ baseNote, activeMask, onDown, onUp, onOctave }: SSKeysProps) {
-  const [, force] = useState(0);
-  const pressedKeys = useRef(new Set<string>());
   const containerRef = useRef<HTMLDivElement>(null);
 
   const getNoteName = (index: number): string => {
@@ -23,53 +23,18 @@ export function SSKeys({ baseNote, activeMask, onDown, onUp, onOctave }: SSKeysP
     return `${NOTE_NAMES[note % 12]}${octave}`;
   };
 
-  const handleKeyDown = (e: KeyboardEvent) => {
-    if (e.repeat || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement || (e.target as HTMLElement).isContentEditable) {
-      return;
-    }
-
-    if (e.code === "BracketLeft") {
-      onOctave(-1);
-      e.preventDefault();
-      return;
-    }
-
-    if (e.code === "BracketRight") {
-      onOctave(1);
-      e.preventDefault();
-      return;
-    }
-
-    const index = KEYBOARD_CODES.indexOf(e.code);
-    if (index === -1 || pressedKeys.current.has(e.code)) {
-      return;
-    }
-
-    pressedKeys.current.add(e.code);
-    onDown(baseNote + index);
-    e.preventDefault();
-    force((n) => n + 1);
-  };
-
-  const handleKeyUp = (e: KeyboardEvent) => {
-    const index = KEYBOARD_CODES.indexOf(e.code);
-    if (index === -1) {
-      return;
-    }
-
-    pressedKeys.current.delete(e.code);
-    onUp(baseNote + index);
-    force((n) => n + 1);
-  };
-
-  useEffect(() => {
-    window.addEventListener("keydown", handleKeyDown);
-    window.addEventListener("keyup", handleKeyUp);
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-      window.removeEventListener("keyup", handleKeyUp);
-    };
-  }, [baseNote, onDown, onUp, onOctave]);
+  // a key is let go on the note it started, even when the octave moved meanwhile
+  const up = useRef(onUp);
+  useEffect(() => { up.current = onUp; });
+  useHeldKeys(true, (e) => {
+    const index = KEYBOARD_CODES.indexOf(e.code), octave = e.code === "BracketLeft" ? -1 : e.code === "BracketRight" ? 1 : 0;
+    if (index === -1 && !octave) return;
+    if (e.repeat) return true;
+    if (octave) { onOctave(octave); return true; }
+    const note = baseNote + index;
+    onDown(note);
+    return () => up.current(note);
+  });
 
   const renderKey = (index: number) => {
     const isBlack = KEY_IS_BLACK[index];
@@ -97,24 +62,23 @@ export function SSKeys({ baseNote, activeMask, onDown, onUp, onOctave }: SSKeysP
           borderRadius: isBlack ? "0 0 4px 4px" : "0 0 6px 6px",
           boxShadow,
           cursor: "pointer",
-          ...(isActive ? { border: "1px solid #5ef2ff", boxShadow: "0 0 10px #5ef2ff" } : {}),
-        }}
+          ...(isActive ? { boxShadow: "inset 0 0 0 3px var(--sk-led)" } : {}) }}
         onPointerDown={() => onDown(note)}
         onPointerUp={() => onUp(note)}
         onPointerLeave={() => onUp(note)}
       >
         {!isBlack && (
-          <div style={{ position: "absolute", bottom: "4px", width: "100%", textAlign: "center", fontSize: "12px", color: "#333" }}>
+          <div style={{ position: "absolute", bottom: "4px", width: "100%", textAlign: "center", fontSize: "12px", fontWeight: 700, color: "#1a1a1a" }}>
             {getNoteName(index)}
           </div>
         )}
         {isBlack && (
-          <div style={{ position: "absolute", bottom: "4px", width: "100%", textAlign: "center", fontSize: "10px", color: "#fff" }}>
+          <div style={{ position: "absolute", bottom: "4px", width: "100%", textAlign: "center", fontSize: "10px", color: "var(--sk-ink)" }}>
             {getNoteName(index)}
           </div>
         )}
-        <div style={{ position: "absolute", top: "4px", width: "100%", textAlign: "center", fontSize: "10px", color: "#aaa" }}>
-          {KEYBOARD_CODES[index].replace("Key", "")}
+        <div style={{ position: "absolute", top: "4px", width: "100%", textAlign: "center", fontSize: "11px", fontWeight: 700, color: isBlack ? "#fff" : "#1a1a1a" }}>
+          {keyLabel(KEYBOARD_CODES[index])}
         </div>
       </div>
     );
@@ -128,42 +92,23 @@ export function SSKeys({ baseNote, activeMask, onDown, onUp, onOctave }: SSKeysP
         width: "100%",
         maxWidth: 450, // keys keep their real size on a wide module
         height: "220px",
-        background: "linear-gradient(to bottom, #101114, #0a0b0e)",
-        borderRadius: "8px",
+        background: "var(--sk-well)",
+        borderRadius: "var(--sk-r)",
         padding: "10px",
-        border: "1px solid #000",
-        boxShadow: "inset 0 2px 4px rgba(0, 0, 0, 0.3)",
-      }}
+        border: "1px solid var(--sk-rim)",
+        boxShadow: "inset 0 2px 4px rgba(0, 0, 0, 0.3)" }}
     >
-      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "10px", color: "#c9ccd1", fontSize: "12px" }}>
-        <span>CLAVIER</span>
+      <div className="flex items-center justify-between pb-2 text-[11px]">
+        <span className="hw-cap">Clavier</span>
         <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
-          <span>OCT {Math.floor(baseNote / 12) - 1}</span>
-          <button
+          <span>Oct {Math.floor(baseNote / 12) - 1}</span>
+          <button className="hw-btn w-8"
             onClick={() => onOctave(-1)}
-            style={{
-              width: "20px",
-              height: "20px",
-              background: "#1a1b1f",
-              border: "1px solid #000",
-              color: "#c9ccd1",
-              borderRadius: "4px",
-              cursor: "pointer",
-            }}
           >
             −
           </button>
-          <button
+          <button className="hw-btn w-8"
             onClick={() => onOctave(1)}
-            style={{
-              width: "20px",
-              height: "20px",
-              background: "#1a1b1f",
-              border: "1px solid #000",
-              color: "#c9ccd1",
-              borderRadius: "4px",
-              cursor: "pointer",
-            }}
           >
             +
           </button>

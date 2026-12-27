@@ -3,14 +3,12 @@ import { useEffect, useRef, useState } from "react";
 import { useFrameLoop } from "./frameLoop";
 import { createPortal } from "react-dom";
 import type { Deck } from "../lib/audio/Deck";
-import { Knob } from "./Knob";
+import { HwKnob as Knob } from "./hw/HwKnob";
+import { STEM_COLOR } from "@/lib/atelier/types";
 
-const HUES = ["#fdba74", "#fb923c", "#38bdf8", "#a3e635", "#a78bfa", "#facc15"];
 const LENGTHS = [1/8, 1/4, 1/2, 1, 2, 4, 8, 16];
 const LABELS = ["1/8","1/4","1/2","1","2","4","8","16"];
 const ROLL_OPTS = [null, 1, 2, 4, 8];
-
-
 
 export function StemLoopPanel({ deck, labels, initial, color, rerender, onExport, onClose }: { deck: Deck; labels: string[]; initial: number; color: string; rerender: () => void; onExport: (i: number) => void; onClose: () => void }) {
   const [quant, setQuant] = useState(true);
@@ -68,14 +66,14 @@ export function StemLoopPanel({ deck, labels, initial, color, rerender, onExport
 
   return createPortal(
     <div ref={panelRef} className="hw-panel fixed bottom-3 left-1/2 z-[100] flex max-h-[90vh] w-[min(640px,calc(100vw-1rem))] -translate-x-1/2 flex-col gap-2.5 overflow-y-auto p-3"
-      style={{ borderColor: `${color}66`, boxShadow: `0 14px 34px rgba(0,0,0,0.8), 0 0 22px ${color}33, inset 0 1px 0 rgba(255,255,255,0.07)` }}>
+      style={{ borderColor: `${color}66`, boxShadow: "0 14px 34px rgba(0,0,0,0.8)" }}>
       <div className="flex items-center justify-between">
-        <span className="text-sm font-black uppercase tracking-[0.2em]" style={{ color, textShadow: `0 0 8px ${color}88` }}>BOUCLES DE STEMS</span>
-        <button className="hw-btn px-2 py-1 text-[11px]" title="Fermer" onClick={onClose}>✕</button>
+        <span className="hw-cap">Boucles de stems</span>
+        <button className="hw-btn px-2" title="Fermer" onClick={onClose}>×</button>
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
-        <button className={`hw-btn px-2.5 py-1.5 text-[11px] font-bold ${quant ? "hw-btn-on" : ""}`} title="Cale le début de la boucle sur le temps le plus proche" onClick={handleQuantChange}>QUANT</button>
+        <button className={`hw-btn px-2.5 ${quant ? "hw-btn-on" : ""}`} title="Cale le début de la boucle sur le temps le plus proche" onClick={handleQuantChange}>Quant</button>
         <Knob
           label="Doux"
           value={deck.stemLoopSmoothMs[initial] ?? 10}
@@ -88,27 +86,26 @@ export function StemLoopPanel({ deck, labels, initial, color, rerender, onExport
           }}
           color={color}
           size={40}
-          led
           format={(v) => `${Math.round(v)} ms`}
         />
-        <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-neutral-500">FIN</span>
+        <span className="hw-cap">Fin</span>
         {ROLL_OPTS.map((opt, i) => (
-          <button key={i} className={`hw-btn px-2.5 py-1.5 text-[11px] font-bold min-w-[34px] ${deck.stemLoopRollAt[initial] === opt ? "hw-btn-on" : ""}`} onClick={() => {
+          <button key={i} className={`hw-btn px-2.5 min-w-[34px] ${deck.stemLoopRollAt[initial] === opt ? "hw-btn-on" : ""}`} onClick={() => {
             labels.forEach((_, i) => deck.setStemLoopRoll(i, opt));
             rerender();
           }}>
             {opt === null ? "∞" : opt.toString()}
           </button>
         ))}
-        <button className="hw-btn px-2.5 py-1.5 text-[11px] font-bold ml-auto" disabled={!deck.stemLoopActive.some(Boolean)} title="Coupe toutes les boucles de stems, chaque stem reprend en place" onClick={() => {
+        <button className="hw-btn px-2.5 ml-auto" disabled={!deck.stemLoopActive.some(Boolean)} title="Coupe toutes les boucles de stems, chaque stem reprend en place" onClick={() => {
           deck.clearAllStemLoops();
           rerender();
-        }}>TOUT OFF</button>
+        }}>Tout off</button>
       </div>
 
       <div className="flex flex-col gap-1.5">
         {labels.map((label, i) => {
-          const hue = HUES[i % HUES.length];
+          const hue = STEM_COLOR[deck.stemNames[i]] ?? color;
           const s = status[i];
           const loopBeats = deck.stemLoopBeatsVal[i];
           const rollAt = deck.stemLoopRollAt[i];
@@ -117,11 +114,11 @@ export function StemLoopPanel({ deck, labels, initial, color, rerender, onExport
           return (
             <div key={i} className={`flex flex-col gap-1 rounded-md p-1 ${i === initial ? "ring-1 ring-white/20" : ""}`}>
               <div className="flex flex-wrap items-center gap-1">
-                <span className="w-14 truncate text-[10px] font-black" style={{ color: hue, backgroundColor: isLooping ? `${hue}11` : undefined }}>{label}</span>
+                <span className="hw-tag w-20 truncate" style={{ borderColor: hue }}>{label}</span>
                 {LENGTHS.map((b, j) => (
                   <button
                     key={j}
-                    className={`hw-btn min-w-[30px] px-1.5 py-1 text-[10px] font-bold ${loopBeats === b ? "hw-btn-on" : ""}`}
+                    className={`hw-btn min-w-[30px] px-1.5 ${loopBeats === b ? "hw-btn-on" : ""}`}
                     style={{ ["--led" as string]: hue }}
                     disabled={!canLoop}
                     onClick={() => toggleLength(i, b)}
@@ -129,27 +126,27 @@ export function StemLoopPanel({ deck, labels, initial, color, rerender, onExport
                     {LABELS[j]}
                   </button>
                 ))}
-                <button className="hw-btn min-w-[24px] px-1.5 py-1 text-[10px] font-bold" disabled={!isLooping} onClick={() => {
+                <button className="hw-btn min-w-[24px] px-1.5" disabled={!isLooping} onClick={() => {
                   deck.shiftStemLoop(i, -1 * (loopBeats ?? 1));
                   rerender();
                 }}>◄</button>
-                <button className="hw-btn min-w-[24px] px-1.5 py-1 text-[10px] font-bold" disabled={!isLooping} onClick={() => {
+                <button className="hw-btn min-w-[24px] px-1.5" disabled={!isLooping} onClick={() => {
                   deck.shiftStemLoop(i, loopBeats ?? 1);
                   rerender();
                 }}>►</button>
-                <button className="hw-btn min-w-[24px] px-1.5 py-1 text-[10px] font-bold" disabled={!isLooping} onClick={() => {
+                <button className="hw-btn min-w-[24px] px-1.5" disabled={!isLooping} onClick={() => {
                   deck.resizeStemLoop(i, 0.5);
                   rerender();
                 }}>½</button>
-                <button className="hw-btn min-w-[24px] px-1.5 py-1 text-[10px] font-bold" disabled={!isLooping} onClick={() => {
+                <button className="hw-btn min-w-[24px] px-1.5" disabled={!isLooping} onClick={() => {
                   deck.resizeStemLoop(i, 2);
                   rerender();
                 }}>×2</button>
-                <button className="hw-btn px-1.5 py-1 text-[10px] font-bold" disabled={!isLooping} onClick={() => {
+                <button className="hw-btn px-1.5" disabled={!isLooping} onClick={() => {
                   deck.clearStemLoop(i);
                   rerender();
-                }}>OFF</button>
-                <button className="hw-btn px-1.5 py-1 text-[10px] font-bold" title="Télécharger la boucle de ce stem en WAV" disabled={!isLooping} onClick={() => onExport(i)}>⤓</button>
+                }}>Off</button>
+                <button className="hw-btn px-1.5" title="Télécharger la boucle de ce stem en WAV" disabled={!isLooping} onClick={() => onExport(i)}>WAV</button>
                 <span className="font-mono text-[10px] w-10 text-right">
                   {isLooping ? `${s?.wraps ?? 0}${rollAt ? "/" + rollAt : ""}` : ""}
                 </span>

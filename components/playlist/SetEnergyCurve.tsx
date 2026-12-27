@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import type { SetArc } from "@/lib/setBuilder";
 import { arcFit, arcLine, energyJumps, trackEnergy, type EnergyTrack } from "@/lib/setEnergy";
 
-const ARCS: [SetArc, string][] = [["flow","Égal"],["rise","Montée"],["peak","Pic"],["fall","Descente"],["wave","Vagues"]];
+const ARCS: [SetArc, string][] = [["flow","Égal"],["rise","Montée"],["peak","Pic"],["fall","Descente"],["wave","Vagues"],["journey","Voyage"]];
 
 export function SetEnergyCurve({ tracks, names }: { tracks: EnergyTrack[]; names: string[] }) {
   const [arc, setArc] = useState<SetArc>("rise");
@@ -25,19 +25,19 @@ export function SetEnergyCurve({ tracks, names }: { tracks: EnergyTrack[]; names
   return (
     <div className="flex flex-col gap-2 rounded-lg p-3 ring-1 ring-white/10">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-neutral-400">Énergie du set</span>
+        <span className="hw-cap">Énergie du set</span>
         {ARCS.map(([a, label]) => (
           <button
             key={a}
-            className="rounded px-2 py-0.5 text-[10px] font-bold"
-            style={a === arc ? { background: "oklch(0.82 0.12 230)", color: "#0a0a0a" } : { background: "rgba(255,255,255,0.08)", color: "#d4d4d4" }}
+            className={`hw-btn px-2 ${a === arc ? "hw-btn-on" : ""}`}
+           
             onClick={() => setArc(a)}
             aria-pressed={a === arc}
           >
             {label}
           </button>
         ))}
-        <span className="ml-auto text-[11px] font-bold" style={{ color: fit >= 75 ? "#34d399" : fit >= 50 ? "#fbbf24" : "#f87171" }}>
+        <span className="ml-auto text-[11px] font-bold" style={{ color: fit >= 75 ? "#34d399" : fit >= 50 ? "var(--sk-led)" : "#f87171" }}>
           {fit} % fidèle à l’arc
         </span>
       </div>

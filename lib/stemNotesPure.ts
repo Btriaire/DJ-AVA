@@ -1,6 +1,8 @@
 // client-safe helpers on the note map of a song
 import type { StemNotes } from "@/lib/stemNotes";
 
+export const NOTES_REV = 6; // 6: bass notes read an octave too high put back (songs at 5: only that is redone, two seconds); 5: every hat from an NMF (hats under kicks found); 4: MP3 stems read too, guitar and piano join "other" with 6 stems; 3: drums on the real attack, notes 10 ms earlier (timing measured on the stems)
+
 export function nextAttack(
   notes: StemNotes | null | undefined,
   t: number,

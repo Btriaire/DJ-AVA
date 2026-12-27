@@ -1,0 +1,130 @@
+"use client";
+// Compositeur: a new song in the spirit of a playlist, or the song of a deck remade in another style or carried on.
+// ACE-Step writes and restyles, AudioCraft carries on. Everything is computed on this Mac.
+import { useEffect, useMemo, useState } from "react";
+import type { DJEngine } from "@/lib/audio/engine";
+import { loadLibrary } from "@/lib/library";
+import { create, extract, stopCreation } from "@/lib/musicGenClient";
+import { CHIPS, ENGINES, promptOf, waitText, type GenEngine } from "@/lib/musicGenPlan";
+import { barStart, keyOf, presetsOf, type GenPreset } from "@/lib/musicGenPresets";
+import { HwFrame, HwTop } from "../hw/HwFrame";
+import { HwButton } from "../hw/HwButton";
+import { HwSeg } from "../hw/HwSeg";
+import { clock, FR, KEYS, keyFr, LANGS, MadeList, nextNumber, REMIX, useMade } from "./made";
+import "./maker.css";
+
+const CARRY = "carry";
+const NEAR = { free: 0.12, known: 0.35, close: 0.55 } as const; // at 0 nothing of the song is left (measured)
+
+export function MakerPanel({ engine, onLibraryChange }: { engine: DJEngine; onLibraryChange: () => void }) {
+  const [want, setWant] = useState<"new" | "remix">("new");
+  const [lib, setLib] = useState(loadLibrary), presets = useMemo(() => presetsOf(lib.playlists, lib.tracks), [lib]);
+  const [from, setFrom] = useState(""), [words, setWords] = useState<string[]>(["house"]), [bpm, setBpm] = useState(124), [camelot, setCamelot] = useState(""), [text, setText] = useState("");
+  const [seconds, setSeconds] = useState(60), [best, setBest] = useState(false), [sung, setSung] = useState(false), [lyrics, setLyrics] = useState(""), [language, setLanguage] = useState("fr"), [fine, setFine] = useState(false);
+  const [side, setSide] = useState<"A" | "B">("A"), [style, setStyle] = useState("techno"), [near, setNear] = useState<keyof typeof NEAR>("known"), [long, setLong] = useState(30);
+  const [, tick] = useState(0);
+  // the playlists are read again each time the pointer comes in: a set changed in another tab is there
+  const box = useMade("maker", engine, onLibraryChange), { gen, say, setSay } = box;
+  const deckA = engine.deckA, deckB = engine.deckB, deck = side === "A" ? deckA : deckB;
+  useEffect(() => { const id = setInterval(() => { if (!document.hidden) tick((x) => x + 1); }, 1000); return () => clearInterval(id); }, []); // the decks: what is loaded, what plays
+
+  const choose = (p: GenPreset) => { setFrom(p.id); setWords(p.words); if (p.bpm) setBpm(p.bpm); setCamelot(p.camelot); setSay(""); };
+
+  const carry = style === CARRY, tool: GenEngine = want === "remix" ? (carry ? "musicgen" : "ace") : best ? "flash" : "ace", ready = gen.installed?.[tool] ?? false, buf = deck.audioBuffer, spirit = presets.find((p) => p.id === from);
+  const length = want === "new" ? seconds : carry ? Math.min(20, long) : long, prompt = promptOf(words, text);
+  const go = () => {
+    box.hush();
+    if (want === "new") return void create("maker", `${spirit ? `Esprit ${spirit.name}` : words.map((w) => FR.get(w) ?? w).join(", ")} ${nextNumber()}`.trim(), { engine: tool, prompt, lyrics: sung ? lyrics : "", language, bpm, key: keyOf(camelot), seconds, strength: 0 }, null);
+    if (!buf) return;
+    const at = deck.position(), tempo = Math.round(deck.bpm || 0);
+    // carry on: the ten seconds before the needle. Restyle: from the bar under the needle; near the end, the last stretch of the song
+    const a = carry ? Math.max(0, at - 10) : Math.min(barStart(at, deck.bpm, deck.beatGridOffset), Math.max(0, buf.duration - length)), b = carry ? Math.max(at, Math.min(5, buf.duration)) : Math.min(buf.duration, a + length);
+    void create("maker", `${deck.name} · ${carry ? "suite" : FR.get(style) ?? style}`, { engine: tool, prompt: carry ? "same groove, same instruments, evolving" : style, lyrics: "", language: "unknown", bpm: tempo, key: "", seconds: length, strength: NEAR[near] }, extract(buf, a, b));
+  };
+  const can = ready && !gen.busy && (want === "new" ? !!prompt : !!buf);
+  const status = gen.mine ? (gen.pct ? `${gen.name} : ${gen.pct} %` : "Le moteur se prépare…") : gen.busy ? "Une création est déjà en cours." : gen.installed && !ready ? `${ENGINES[tool].name} n'est pas installé sur ce Mac.` : want === "remix" && !buf ? `Charge un morceau sur le deck ${side}.` : gen.msg || say || "Tu peux continuer à mixer pendant le calcul.";
+
+  return (
+    <HwFrame label="Compositeur">
+      <div className="mk" onPointerEnter={() => setLib(loadLibrary())}>
+        <HwTop title="Compositeur">
+          <div className="mk-want" role="group" aria-label="Que veux-tu faire">
+            <button type="button" className="hw-btn" aria-pressed={want === "new"} onClick={() => setWant("new")}>Nouveau morceau</button>
+            <button type="button" className="hw-btn" aria-pressed={want === "remix"} onClick={() => setWant("remix")}>Remixer un deck</button>
+          </div>
+        </HwTop>
+
+        {want === "new" ? (
+          <>
+            <div className="mk-head"><h4>Dans l&apos;esprit de quelle playlist ?</h4></div>
+            {presets.length ? (
+              <div className="mk-lists">
+                {presets.map((p) => (
+                  <button key={p.id} type="button" className="hw-pad" aria-pressed={from === p.id} onClick={() => choose(p)}>
+                    {p.art ? <img src={p.art} alt="" loading="lazy" /> : <i aria-hidden="true" />}
+                    <span><strong>{p.name}</strong><small>{p.words.map((w) => FR.get(w) ?? w).join(", ")}</small><small>{[p.bpm && `${p.bpm} BPM`, p.camelot, `${p.count} titre${p.count > 1 ? "s" : ""}`].filter(Boolean).join(" · ")}</small></span>
+                  </button>
+                ))}
+              </div>
+            ) : <p className="mk-note">Aucune playlist pour l&apos;instant. Crée un set dans « Sets », ou choisis un style ci-dessous.</p>}
+            {spirit?.guessed && <p className="mk-note">Le style de « {spirit.name} » est deviné d&apos;après son tempo : corrige-le dans « Affiner » si besoin.</p>}
+            <div className="mk-row">
+              <HwSeg label="Moteur" value={best ? "1" : "0"} onChange={(v) => { setBest(v === "1"); setSeconds((s) => (v === "1" ? Math.max(30, s) : Math.min(120, s))); }} options={[["0", "ACE-Step (rapide)"], ["1", "ACE Music (soigné)"]]} />
+              <HwSeg label="Durée" value={String(seconds)} onChange={(v) => setSeconds(+v)} options={ENGINES[best ? "flash" : "ace"].lengths.map((s) => [String(s), clock(s)] as const)} />
+              <HwSeg label="Voix" value={sung ? "1" : "0"} onChange={(v) => setSung(v === "1")} options={[["0", "Instrumental"], ["1", "Chanté"]]} />
+              <HwButton label="Affiner" on={fine || !presets.length} title="Style, humeur, tempo et tonalité" onClick={() => setFine(!fine)} />
+              <p className="mk-sum">{words.map((w) => FR.get(w) ?? w).join(", ") || "Aucun style"} · {bpm} BPM{camelot && ` · ${keyFr(camelot)}`}</p>
+            </div>
+            {best && <p className="mk-note">Créé avec <a href="https://acemusic.ai" target="_blank" rel="noreferrer">ACE Music</a> : plus abouti qu&apos;ACE-Step, et plus long à calculer.</p>}
+            {sung && (
+              <div className="mk-sung">
+                <textarea className="prep-input" rows={4} maxLength={2000} value={lyrics} onChange={(e) => setLyrics(e.target.value)} aria-label="Paroles" placeholder={"[Verse]\nLes paroles du couplet\n[Chorus]\nCelles du refrain"} />
+                <select className="prep-input" value={language} onChange={(e) => setLanguage(e.target.value)} aria-label="Langue des paroles">{LANGS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+              </div>
+            )}
+            {(fine || !presets.length) && (
+              <div className="mk-fine">
+                {CHIPS.map(([group, all]) => (
+                  <div key={group} role="group" aria-label={group}><b>{group}</b>{all.map(([fr, en]) => <button key={en} type="button" className="hw-btn" aria-pressed={words.includes(en)} onClick={() => setWords((w) => (w.includes(en) ? w.filter((x) => x !== en) : [...w, en]))}>{fr}</button>)}</div>
+                ))}
+                <div><b>Réglages</b>
+                  <label>Tempo <input className="prep-input" type="number" min={60} max={200} value={bpm} onChange={(e) => setBpm(Math.max(0, Math.min(300, +e.target.value || 0)))} /></label>
+                  <label>Tonalité <select className="prep-input" value={camelot} onChange={(e) => setCamelot(e.target.value)}><option value="">Libre</option>{KEYS.map((k) => <option key={k} value={k}>{keyFr(k)}</option>)}</select></label>
+                  <input className="prep-input mk-text" value={text} maxLength={300} onChange={(e) => setText(e.target.value)} aria-label="Précise en quelques mots" placeholder="Précise si tu veux, plutôt en anglais : rolling bass, vinyl crackle…" />
+                </div>
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <div className="mk-decks" role="group" aria-label="Deck à remixer">
+              {([["A", deckA], ["B", deckB]] as const).map(([l, d]) => <button key={l} type="button" className="hw-pad" aria-pressed={side === l} onClick={() => setSide(l)}><b>{l}</b><span>{d.audioBuffer ? d.name : "Vide"}<small>{d.audioBuffer ? `à partir de ${Math.floor(d.position() / 60)}:${String(Math.floor(d.position() % 60)).padStart(2, "0")}${d.bpm ? ` · ${d.bpm.toFixed(0)} BPM` : ""}` : "Charge un morceau"}</small></span></button>)}
+            </div>
+            <div className="mk-head"><h4>Qu&apos;est-ce qu&apos;il devient ?</h4></div>
+            <div className="mk-styles">
+              {REMIX.map(([en, fr, h]) => <button key={en} type="button" className="hw-pad" aria-pressed={style === en} style={{ ["--h" as string]: h }} onClick={() => setStyle(en)}>{fr}</button>)}
+              <button type="button" className="hw-pad mk-carry" aria-pressed={carry} onClick={() => setStyle(CARRY)}>Prolonger<small>AudioCraft invente la suite du passage</small></button>
+            </div>
+            <div className="mk-row">
+              {carry
+                ? <HwSeg label="Durée ajoutée" value={String(Math.min(20, long))} onChange={(v) => setLong(+v)} options={ENGINES.musicgen.lengths.map((s) => [String(s), clock(s)] as const)} />
+                : <><HwSeg label="Durée du passage" value={String(long)} onChange={(v) => setLong(+v)} options={ENGINES.ace.lengths.slice(0, 3).map((s) => [String(s), clock(s)] as const)} />
+                  <HwSeg label="Ressemblance" value={near} onChange={setNear} options={[["free", "Libre"], ["known", "Reconnaissable"], ["close", "Proche"]]} /></>}
+              <p className="mk-sum">{carry ? "Repart des dix secondes avant la tête de lecture, en mono." : "Refait le passage qui commence à la tête de lecture. Les paroles d'origine ne sont pas gardées."}</p>
+            </div>
+          </>
+        )}
+
+        <div className="mk-go">
+          {gen.mine ? <button type="button" className="hw-btn mk-make" onClick={stopCreation}>Arrêter</button> : <button type="button" className="hw-go mk-make" disabled={!can} onClick={go}>{want === "new" ? "Créer" : carry ? "Prolonger" : "Remixer"}<small>environ {waitText(tool, length)}</small></button>}
+          <div className="mk-say">
+            <p role="status">{status}</p>
+            {gen.mine && <div className="mk-bar" role="progressbar" aria-label="Création" aria-valuemin={0} aria-valuemax={100} aria-valuenow={gen.pct}><i style={{ width: `${gen.pct}%` }} /></div>}
+          </div>
+        </div>
+
+        <MadeList box={box} />
+      </div>
+    </HwFrame>
+  );
+}

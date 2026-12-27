@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Knob } from "../Knob";
+import { HwKnob as Knob } from "../hw/HwKnob";
 import type { SampleKeys } from "@/lib/atelier/players";
 import { midiName } from "@/lib/audio/theory";
+import { useHeldKeys } from "../heldKeys";
 
 const KEYMAP = "awsedftgyhujkolp;'";
 const WHITE_KEYS = [0, 2, 4, 5, 7, 9, 11];
@@ -32,17 +33,11 @@ export function MiniKeys({
   const [, setTick] = useState(0);
 
   const pointers = useRef(new Map<number, { shown: number; played: number; vel: number }>());
-  const kbHeld = useRef(new Map<string, { shown: number; played: number }>());
-  const cfg = useRef({ base, kbOct, transpose, vel, octs });
 
   const kbBase = base + 12 * kbOct;
 
   useEffect(() => {
-    cfg.current = { base, kbOct, transpose, vel, octs };
-  });
-
-  useEffect(() => {
-    const unsubscribe = keys.onLoad((name) => {
+    const unsubscribe = keys.onLoad(() => {
       setFolded(false);
     });
     return () => unsubscribe();
@@ -91,70 +86,23 @@ export function MiniKeys({
     setDown((d) => { const n = new Set(d); n.delete(shown); return n; });
   };
 
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (!active || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.target instanceof HTMLElement &&
-          (e.target.isContentEditable ||
-           e.target.tagName === "INPUT" ||
-           e.target.tagName === "SELECT" ||
-           e.target.tagName === "TEXTAREA")) return;
-
-      const key = e.key.toLowerCase();
-      if (key === "z") {
-        setKbOct((o) => Math.max(0, o - 1));
-        return;
-      }
-      if (key === "x") {
-        setKbOct((o) => Math.min(cfg.current.octs - 1, o + 1));
-        return;
-      }
-      if (key === "c") {
-        setVel((v) => Math.max(0.1, v - 0.1));
-        return;
-      }
-      if (key === "v") {
-        setVel((v) => Math.min(1, v + 0.1));
-        return;
-      }
-
-      const index = KEYMAP.indexOf(key);
-      if (index === -1) return;
-
-      const shown = cfg.current.base + 12 * cfg.current.kbOct + index;
-      if (shown < cfg.current.base || shown > cfg.current.base + cfg.current.octs * 12) return;
-
-      const played = shown + cfg.current.transpose;
-      keys.noteOn(played, cfg.current.vel);
-      kbHeld.current.set(key, { shown, played });
-      setDown((d) => { const n = new Set(d); n.add(shown); return n; });
-      setLast({ midi: played, vel: cfg.current.vel });
-    };
-
-    const handleKeyUp = (e: KeyboardEvent) => {
-      const key = e.key.toLowerCase();
-      if (kbHeld.current.has(key)) {
-        const { shown, played } = kbHeld.current.get(key)!;
-        keys.noteOff(played);
-        kbHeld.current.delete(key);
-        setDown((d) => { const n = new Set(d); n.delete(shown); return n; });
-      }
-    };
-
-    const cleanup = () => {
-      keys.allOff();
-      pointers.current.clear();
-      kbHeld.current.clear();
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    window.addEventListener("keyup", handleKeyUp);
+  useHeldKeys(active, (e) => {
+    const key = e.key.toLowerCase();
+    if (key === "z") { setKbOct((o) => Math.max(0, o - 1)); return true; }
+    if (key === "x") { setKbOct((o) => Math.min(octs - 1, o + 1)); return true; }
+    if (key === "c") { setVel((v) => Math.max(0.1, v - 0.1)); return true; }
+    if (key === "v") { setVel((v) => Math.min(1, v + 0.1)); return true; }
+    const index = KEYMAP.indexOf(key), shown = kbBase + index, played = shown + transpose;
+    if (index === -1 || e.repeat || shown < base || shown > base + octs * 12) return;
+    keys.noteOn(played, vel);
+    setDown((d) => new Set(d).add(shown));
+    setLast({ midi: played, vel });
     return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-      window.removeEventListener("keyup", handleKeyUp);
-      cleanup();
+      keys.noteOff(played);
+      setDown((d) => { const n = new Set(d); n.delete(shown); return n; });
     };
-  }, [active, keys]);
+  });
+  useEffect(() => { const held = pointers.current; return () => { keys.allOff(); held.clear(); }; }, [active, keys]);
 
   const renderKeys = () => {
     const whiteKeys: React.ReactElement[] = [];
@@ -178,8 +126,7 @@ export function MiniKeys({
             style={{
               ["--led" as string]: color,
               left: `${whiteCount * keyWidth}%`,
-              width: `${keyWidth}%`,
-            }}
+              width: `${keyWidth}%` }}
           >
             {isRoot && (
               <div
@@ -188,12 +135,12 @@ export function MiniKeys({
               />
             )}
             {semi === 0 && (
-              <div className="absolute bottom-1 left-1/2 -translate-x-1/2 text-[9px] font-bold text-neutral-500">
+              <div className="absolute bottom-1 left-1/2 -translate-x-1/2 text-[11px] font-bold text-[oklch(0.2_0_0)]">
                 {midiName(shown + transpose)}
               </div>
             )}
             {shown >= kbBase && shown < kbBase + 18 && (
-              <div className="absolute top-1 left-1/2 -translate-x-1/2 text-[9px] text-neutral-600">
+              <div className="absolute top-1 left-1/2 -translate-x-1/2 text-[11px] font-bold text-[oklch(0.2_0_0)]">
                 {KEYMAP[shown - kbBase].toUpperCase()}
               </div>
             )}
@@ -209,11 +156,10 @@ export function MiniKeys({
             style={{
               ["--led" as string]: color,
               left: `${whiteCount * keyWidth - (keyWidth * 0.62) / 2}%`,
-              width: `${keyWidth * 0.62}%`,
-            }}
+              width: `${keyWidth * 0.62}%` }}
           >
             {shown >= kbBase && shown < kbBase + 18 && (
-              <div className="absolute top-1 left-1/2 -translate-x-1/2 text-[9px] text-neutral-400">
+              <div className="absolute top-1 left-1/2 -translate-x-1/2 text-[11px] font-bold text-white">
                 {KEYMAP[shown - kbBase].toUpperCase()}
               </div>
             )}
@@ -251,25 +197,25 @@ export function MiniKeys({
       {keys.zoneList().length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 px-1">
           {keys.zoneList().map((z, idx) => (
-            <span key={z.name} className="hw-well flex items-center gap-1 px-2 py-0.5 text-[10px]" style={{ borderLeft: `2px solid ${["#22d3ee", "#34d399", "#ffcc00", "#a78bfa", "#ef4444", "#f97316"][idx % 6]}` }}>
+            <span key={z.name} className="hw-well flex items-center gap-1 px-2 py-0.5 text-[10px]" style={{ borderLeft: `2px solid ${["#22d3ee", "#34d399", "var(--sk-led)", "#a78bfa", "#ef4444", "#f97316"][idx % 6]}` }}>
               <span className="font-bold text-neutral-200">{z.name}</span>
               <span className="text-neutral-400">{midiName(z.lo)}–{midiName(z.hi)}</span>
               <span className="text-neutral-500" title="Touche qui joue ce stem à sa hauteur d'origine">· origine {midiName(z.root)}</span>
-              <button className="px-1 text-neutral-400 hover:text-red-400" title="Retirer cette zone" onClick={() => { keys.removeZone(z.name); setTick((n) => n + 1); }}>×</button>
+              <button data-danger className="hw-flat" title="Retirer cette zone" onClick={() => { keys.removeZone(z.name); setTick((n) => n + 1); }}>×</button>
             </span>
           ))}
-          <button className="hw-btn px-2 py-0.5 text-[10px]" onClick={() => { keys.clearZones(); setTick((n) => n + 1); }}>Effacer les zones</button>
+          <button className="hw-btn px-2" onClick={() => { keys.clearZones(); setTick((n) => n + 1); }}>Effacer les zones</button>
         </div>
       )}
-      <div className="hw-brushed rounded-lg flex flex-wrap items-center gap-1.5 p-1.5">
-        <div className="text-[10px] font-bold uppercase tracking-[0.25em] text-neutral-500">CLAVIER</div>
+      <div className="rounded-lg flex flex-wrap items-center gap-1.5 p-1.5">
+        <div className="hw-cap">Clavier</div>
         <div className="hw-screen px-2 py-1 font-mono text-[10px] min-w-[180px]">
           <div>{keys.zoneList().length > 0 ? keys.zoneList().map(z => `${z.name} ${midiName(z.lo)}–${midiName(z.hi)}`).join(" · ") : (keys.name || <span className="text-neutral-500">aucun son</span>)}</div>
-          <div>NOTE {last?.midi ? midiName(last.midi) : "—"} · VÉL {Math.round(vel * 100)} % · TRANSP {transpose >= 0 ? "+" : ""}{transpose}</div>
+          <div>Note {last?.midi ? midiName(last.midi) : "—"} · Vél {Math.round(vel * 100)} % · Transp {transpose >= 0 ? "+" : ""}{transpose}</div>
         </div>
         {current && (
           <button
-            className="hw-btn px-2 py-1 text-[11px] font-bold"
+            className="hw-btn px-2"
             title="Charger le son en cours dans le clavier"
             onClick={current.load}
           >
@@ -277,34 +223,34 @@ export function MiniKeys({
           </button>
         )}
         <button
-          className="hw-btn px-2 py-1 text-[11px] font-bold"
+          className="hw-btn px-2"
           onClick={() => setBase((b) => Math.max(24, b - 12))}
         >
-          OCT −
+          Oct −
         </button>
         <button
-          className="hw-btn px-2 py-1 text-[11px] font-bold"
+          className="hw-btn px-2"
           onClick={() => setBase((b) => Math.min(72, b + 12))}
         >
-          OCT +
+          Oct +
         </button>
         <button
-          className="hw-btn px-2 py-1 text-[11px] font-bold"
+          className="hw-btn px-2"
           onClick={() => setTranspose((t) => Math.max(-12, t - 1))}
         >
-          TRANSP −
+          Transp −
         </button>
         <button
-          className="hw-btn px-2 py-1 text-[11px] font-bold"
+          className="hw-btn px-2"
           onClick={() => setTranspose((t) => Math.min(12, t + 1))}
         >
-          TRANSP +
+          Transp +
         </button>
         <div className="text-[10px] text-neutral-400" title={keys.zoneList().length > 0 ? "Avec des zones, chaque zone joue son stem à la hauteur d'origine sur sa touche « origine » ; ce réglage les décale toutes ensemble" : undefined}>
-          {keys.zoneList().length > 0 ? "DÉCALAGE ZONES" : "NOTE DE BASE"}
+          {keys.zoneList().length > 0 ? "Décalage zones" : "Note de base"}
         </div>
         <button
-          className="hw-btn px-2 py-1 text-[11px] font-bold"
+          className="hw-btn px-2"
           onClick={() => handleConfigure({ root: Math.max(24, keys.root - 1) })}
         >
           ◄
@@ -313,50 +259,50 @@ export function MiniKeys({
           {keys.zoneList().length > 0 ? `${keys.root - 60 > 0 ? "+" : ""}${keys.root - 60} dt` : midiName(keys.root)}
         </div>
         <button
-          className="hw-btn px-2 py-1 text-[11px] font-bold"
+          className="hw-btn px-2"
           onClick={() => handleConfigure({ root: Math.min(96, keys.root + 1) })}
         >
           ►
         </button>
         <button
-          className={`hw-btn px-2 py-1 text-[11px] font-bold ${keys.mono ? "hw-btn-on" : ""}`}
+          className={`hw-btn px-2 ${keys.mono ? "hw-btn-on" : ""}`}
           style={{ ["--led" as string]: color }}
           onClick={() => handleConfigure({ mono: !keys.mono })}
         >
-          MONO
+          Mono
         </button>
         <button
-          className={`hw-btn px-2 py-1 text-[11px] font-bold ${keys.hold ? "hw-btn-on" : ""}`}
+          className={`hw-btn px-2 ${keys.hold ? "hw-btn-on" : ""}`}
           style={{ ["--led" as string]: color }}
           onClick={() => { keys.setHold(!keys.hold); setTick((n) => n + 1); }}
         >
-          HOLD
+          Hold
         </button>
         <button
-          className={`hw-btn px-2 py-1 text-[11px] font-bold ${keys.loop ? "hw-btn-on" : ""}`}
+          className={`hw-btn px-2 ${keys.loop ? "hw-btn-on" : ""}`}
           style={{ ["--led" as string]: color }}
           onClick={() => handleConfigure({ loop: !keys.loop })}
         >
-          BOUCLE
+          Boucle
         </button>
         <button
-          className={`hw-btn px-2 py-1 text-[11px] font-bold ${keys.reverse ? "hw-btn-on" : ""}`}
+          className={`hw-btn px-2 ${keys.reverse ? "hw-btn-on" : ""}`}
           style={{ ["--led" as string]: color }}
           onClick={() => handleConfigure({ reverse: !keys.reverse })}
         >
-          INVERSÉ
+          Inversé
         </button>
         <span className="mx-1 h-5 w-px bg-white/10" />
-        <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-neutral-500">Live</span>
+        <span className="hw-cap">Live</span>
         {([
-          ["repeat", "RÉPÈTE", "Tant que la touche est tenue, la note se relance au tempo (note repeat)"],
-          ["arp", "ARP", "Les touches tenues sont jouées l'une après l'autre vers le haut, au tempo (arpégiateur) ; avec HOLD, l'arpège continue tout seul"],
-          ["octave", "+OCT", "Chaque note est doublée à l'octave au-dessus"],
-          ["echo", "ÉCHO", "Écho pointé au tempo sur tout le clavier"],
+          ["repeat", "Répète", "Tant que la touche est tenue, la note se relance au tempo (note repeat)"],
+          ["arp", "Arp", "Les touches tenues sont jouées l'une après l'autre vers le haut, au tempo (arpégiateur) ; avec Hold, l'arpège continue tout seul"],
+          ["octave", "+Oct", "Chaque note est doublée à l'octave au-dessus"],
+          ["echo", "Écho", "Écho pointé au tempo sur tout le clavier"],
         ] as const).map(([k, label, title]) => (
           <button
             key={k}
-            className={`hw-btn px-2 py-1 text-[11px] font-bold ${keys[k] ? "hw-btn-on" : ""}`}
+            className={`hw-btn px-2 ${keys[k] ? "hw-btn-on" : ""}`}
             style={{ ["--led" as string]: color }}
             title={title}
             onClick={() => { keys.setLive({ [k]: !keys[k] }); setTick((n) => n + 1); }}
@@ -365,7 +311,7 @@ export function MiniKeys({
           </button>
         ))}
         <button
-          className={`hw-btn px-2 py-1 text-[11px] font-bold ${keys.chord ? "hw-btn-on" : ""}`}
+          className={`hw-btn px-2 ${keys.chord ? "hw-btn-on" : ""}`}
           style={{ ["--led" as string]: color }}
           title="Une touche joue un accord : clique pour passer de majeur à mineur, quinte, sus4, puis arrêt"
           onClick={() => {
@@ -374,12 +320,12 @@ export function MiniKeys({
             setTick((n) => n + 1);
           }}
         >
-          {keys.chord === "" ? "ACCORD" : keys.chord === "maj" ? "ACC MAJ" : keys.chord === "min" ? "ACC MIN" : keys.chord === "5" ? "ACC 5TE" : "ACC SUS4"}
+          {keys.chord === "" ? "Accord" : keys.chord === "maj" ? "Acc maj" : keys.chord === "min" ? "Acc min" : keys.chord === "5" ? "Acc 5te" : "Acc sus4"}
         </button>
         <button
-          className="hw-btn px-2 py-1 text-[11px] font-bold"
+          className="hw-btn px-2"
           style={{ ["--led" as string]: color }}
-          title="Vitesse de RÉPÈTE et ARP (valeur de note au tempo du son ouvert)"
+          title="Vitesse de Répète et Arp (valeur de note au tempo du son ouvert)"
           onClick={() => {
             const steps = [1 / 8, 1 / 16, 1 / 32];
             keys.setLive({ step: steps[(steps.indexOf(keys.step) + 1) % steps.length] });
@@ -389,14 +335,15 @@ export function MiniKeys({
           {keys.step === 1 / 8 ? "1/8" : keys.step === 1 / 16 ? "1/16" : "1/32"}
         </button>
         <button
-          className="hw-btn px-2 py-1 text-[11px] font-bold ml-auto"
+          aria-expanded={open}
+          className={`hw-btn ml-auto px-2 ${open ? "hw-btn-on" : ""}`}
           title="Afficher / masquer les réglages"
           onClick={() => setOpen(!open)}
         >
-          OPTIONS {open ? "▾" : "▴"}
+          Options
         </button>
         <button
-          className="hw-btn px-2 py-1 text-[11px] font-bold"
+          className="hw-btn px-2"
           title={folded ? "Déplier le clavier" : "Replier le clavier"}
           onClick={() => setFolded(!folded)}
         >
@@ -406,7 +353,7 @@ export function MiniKeys({
 
       {!keys.loaded && (
         <div className="text-[11px] text-neutral-500 p-1.5">
-          Aucun son : touche CLAVIER sur un son, un stem ou un son de la banque.
+          Aucun son : touche Clavier sur un son, un stem ou un son de la banque.
         </div>
       )}
 
@@ -423,7 +370,6 @@ export function MiniKeys({
                 onChange={(v) => setVel(v)}
                 color={color}
                 size={34}
-                led
                 format={(v) => `${Math.round(v * 100)} %`}
               />
               <Knob
@@ -435,7 +381,6 @@ export function MiniKeys({
                 onChange={(v) => handleConfigure({ attack: v })}
                 color={color}
                 size={34}
-                led
                 format={(v) => v < 1 ? `${Math.round(v * 1000)} ms` : `${v.toFixed(1)} s`}
               />
               <Knob
@@ -447,7 +392,6 @@ export function MiniKeys({
                 onChange={(v) => handleConfigure({ decay: v })}
                 color={color}
                 size={34}
-                led
                 format={(v) => `${v.toFixed(2)} s`}
               />
               <Knob
@@ -459,7 +403,6 @@ export function MiniKeys({
                 onChange={(v) => handleConfigure({ sustain: v })}
                 color={color}
                 size={34}
-                led
                 format={(v) => `${Math.round(v * 100)} %`}
               />
               <Knob
@@ -471,7 +414,6 @@ export function MiniKeys({
                 onChange={(v) => handleConfigure({ release: v })}
                 color={color}
                 size={34}
-                led
                 format={(v) => v < 1 ? `${Math.round(v * 1000)} ms` : `${v.toFixed(1)} s`}
               />
               <Knob
@@ -483,7 +425,6 @@ export function MiniKeys({
                 onChange={(v) => handleConfigure({ cutoff: v })}
                 color={color}
                 size={34}
-                led
                 format={() => filterDisplay}
               />
               <Knob
@@ -495,7 +436,6 @@ export function MiniKeys({
                 onChange={(v) => handleConfigure({ reso: v })}
                 color={color}
                 size={34}
-                led
                 format={(v) => `${Math.round(v * 100)} %`}
               />
               <Knob
@@ -507,7 +447,6 @@ export function MiniKeys({
                 onChange={(v) => handleConfigure({ glide: v })}
                 color={color}
                 size={34}
-                led
                 format={(v) => `${Math.round(v * 1000)} ms`}
               />
               <Knob
@@ -519,7 +458,6 @@ export function MiniKeys({
                 onChange={(v) => handleConfigure({ start: v })}
                 color={color}
                 size={34}
-                led
                 format={(v) => `${Math.round(v * 100)} %`}
               />
               <Knob
@@ -531,10 +469,9 @@ export function MiniKeys({
                 onChange={(v) => { setVolume(v); keys.setVolume(v); }}
                 color={color}
                 size={34}
-                led
                 format={(v) => `${Math.round(v * 100)} %`}
               />
-              <div className="text-[9px] text-neutral-500">
+              <div className="text-[10px] text-neutral-500">
                 Clavier d&apos;ordinateur : A W S E D F T G Y H U J K O L P ; &apos; · Z / X octave · C / V vélocité · plus bas sur la touche = plus fort
               </div>
             </div>

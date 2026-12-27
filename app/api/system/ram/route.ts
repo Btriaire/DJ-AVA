@@ -25,6 +25,11 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export async function GET(req: NextRequest) {
   if (!allowed(req)) return NextResponse.json({ error: "Réservé à l'application DJSynth sur ce Mac." }, { status: 403 });
+  // what macOS itself says of the memory of the machine: 1 fine, 2 short, 4 critical (read every few seconds by the governor)
+  if (req.nextUrl.searchParams.get("pressure") === "1") {
+    const { stdout } = await run("/usr/sbin/sysctl", ["-n", "kern.memorystatus_vm_pressure_level"]).catch(() => ({ stdout: "1" }));
+    return NextResponse.json({ pressure: Number(stdout) || 1 });
+  }
   return NextResponse.json({ groups: await snapshot() });
 }
 

@@ -6,11 +6,12 @@ import numpy as np, soundfile as sf
 NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 MAJ, MIN = [0, 2, 4, 5, 7, 9, 11], [0, 2, 3, 5, 7, 8, 10]
 HANN = {}
+BLOCK = 1 << 19  # samples worked on at once: whole-song temporaries took 3.2 GB for a five-minute voice
 
 
 def load(path):
-    y, sr = sf.read(path, dtype="float64", always_2d=True)
-    return y.mean(axis=1), sr
+    y, sr = sf.read(path, dtype="float32", always_2d=True)  # whole: an MP3 read in blocks does not decode the same
+    return y.mean(axis=1, dtype="float64"), sr
 
 
 def f0_track(contour, step, n, sr):
@@ -18,7 +19,10 @@ def f0_track(contour, step, n, sr):
     c = np.array(contour, dtype=float)
     c[c < 0] = np.nan
     t = (np.arange(len(c)) + 0.5) * step
-    ts = np.arange(n) / sr
+    return np.concatenate([_f0_block(c, t, step, np.arange(k, min(n, k + BLOCK)) / sr) for k in range(0, n, BLOCK)])
+
+
+def _f0_block(c, t, step, ts):
     i = np.clip(np.searchsorted(t, ts) - 1, 0, len(c) - 1)
     j = np.clip(i + 1, 0, len(c) - 1)
     w = np.clip((ts - t[i]) / step, 0, 1)
@@ -82,7 +86,7 @@ def psola(y, sr, midi, shift_fn, formant=1.0, unvoiced_gain=1.0):
             wsum[o0:o1] += win[o0 - c:o1 - c]
         ts += (T / ratio) if v else T  # synthesis marks advance at the new period
     ok = wsum > 0.1
-    out[ok] /= wsum[ok]
+    np.divide(out, wsum, out=out, where=ok)
     return out
 
 
@@ -117,6 +121,18 @@ def scale_shift(scale, steps):
     return fn
 
 
+def chorus(y, sr, delay_ms, depth_ms, rate_hz, phase=0.0):
+    """A voice a few ms late whose delay breathes slowly: a double or a crowd member without any pitch shifting (no grains, so no buzz).
+    Depth 1 ms at 0.4 Hz moves the pitch by about 0.3 %, a few cents: the natural drift of a second take."""
+    out, back = np.empty(len(y)), int((delay_ms + depth_ms) * sr / 1000) + 2
+    for k in range(0, len(y), BLOCK):
+        t = np.arange(k, min(len(y), k + BLOCK), dtype=np.float64)
+        d = (delay_ms + depth_ms * np.sin(2 * np.pi * rate_hz * t / sr + phase)) * sr / 1000.0
+        lo = max(0, k - back)
+        out[k:k + len(t)] = np.interp(t - d, np.arange(lo, k + len(t), dtype=np.float64), y[lo:k + len(t)], left=0.0, right=0.0)
+    return out
+
+
 def match_level(out, ref):
     m = np.abs(ref) > 0.01
     a, b = np.sqrt(np.mean(out[m] ** 2)) if m.any() else 0, np.sqrt(np.mean(ref[m] ** 2)) if m.any() else 0
@@ -132,16 +148,16 @@ def whisper(y, sr):
     n_fft, hop = 1024, 256
     w = np.hanning(n_fft)
     pad = np.concatenate([np.zeros(n_fft), y, np.zeros(n_fft)])
-    frames = np.lib.stride_tricks.sliding_window_view(pad, n_fft)[::hop] * w
-    mag = np.abs(np.fft.rfft(frames, axis=1))
-    mag[:, : int(round(300 * n_fft / sr))] = 0  # high-pass 300 Hz: a whisper has no body
+    frames = np.lib.stride_tricks.sliding_window_view(pad, n_fft)[::hop]
     rng = np.random.default_rng(7)
-    spec = mag * np.exp(1j * rng.uniform(0, 2 * np.pi, mag.shape))
-    fr = np.fft.irfft(spec, n_fft, axis=1) * w
     out, ws = np.zeros(len(pad)), np.zeros(len(pad))
-    for k, f in enumerate(fr):
-        out[k * hop:k * hop + n_fft] += f
-        ws[k * hop:k * hop + n_fft] += w * w
+    for i in range(0, len(frames), 1024):
+        mag = np.abs(np.fft.rfft(frames[i:i + 1024] * w, axis=1))
+        mag[:, : int(round(300 * n_fft / sr))] = 0  # high-pass 300 Hz: a whisper has no body
+        fr = np.fft.irfft(mag * np.exp(1j * rng.uniform(0, 2 * np.pi, mag.shape)), n_fft, axis=1) * w
+        for k, f in enumerate(fr, i):
+            out[k * hop:k * hop + n_fft] += f
+            ws[k * hop:k * hop + n_fft] += w * w
     out = out / np.maximum(ws, 1e-3)
     return out[n_fft:n_fft + len(y)]
 
@@ -158,17 +174,21 @@ def main():
     done = []
 
     def write(name, x):
-        x = np.clip(x, -1, 1).astype(np.float32)
         # libsndfile's Vorbis encoder crashes on one huge write: feed it in blocks
         with sf.SoundFile(os.path.join(outdir, name + ".ogg"), "w", sr, 1 if x.ndim == 1 else x.shape[1], format="OGG", subtype="VORBIS") as f:
-            for i in range(0, len(x), 32768): f.write(x[i:i + 32768])
+            for i in range(0, len(x), 32768): f.write(np.clip(x[i:i + 32768], -1, 1).astype(np.float32))
         done.append(name)
 
     def layer(shift_fn, formant=1.0, ug=1.0):
         return match_level(psola(y, sr, midi, shift_fn, formant, ug), y)
 
-    l, r = layer(constant(0.10)), layer(constant(-0.12))
-    write("double", np.stack([delayed(l, sr, 17), delayed(r, sr, 29)], axis=1) * 0.8)
+    # a double and a crowd are the same voice slightly late with a slowly breathing delay: PSOLA on a shift of a tenth of a semitone
+    # repeats or drops a grain every few hundred periods, which is heard as a constant crackle
+    l, r = chorus(y, sr, 17, 1.2, 0.41, 0.0), chorus(y, sr, 29, 1.6, 0.53, 1.3)
+    l, r = match_level(l, y), match_level(r, y)
+    l = np.stack([l, r], axis=1); del r
+    l *= 0.8
+    write("double", l); del l
     write("third_up", layer(scale_shift(scale, 2), ug=0.3))
     write("third_down", layer(scale_shift(scale, -2), ug=0.3))
     write("fifth_up", layer(scale_shift(scale, 4), ug=0.3))
@@ -177,16 +197,16 @@ def main():
     write("man", layer(constant(-5), formant=0.88))
     write("child", layer(constant(7), formant=1.22))
     write("whisper", match_level(whisper(y, sr), y))
-    shifts, delays, pans = [-0.18, 0.15, -0.07, 0.22, 0.05, -0.25], [11, 23, 37, 48, 61, 74], [-0.9, 0.7, -0.4, 0.9, 0.2, -0.7]
-    L, R = np.zeros(len(y)), np.zeros(len(y))
-    for s, d, pn in zip(shifts, delays, pans):
-        v = delayed(psola(y, sr, midi, constant(s)), sr, d)
+    depths, rates, delays, pans = [1.1, 1.6, 0.8, 2.0, 1.3, 1.8], [0.23, 0.37, 0.51, 0.29, 0.43, 0.61], [11, 23, 37, 48, 61, 74], [-0.9, 0.7, -0.4, 0.9, 0.2, -0.7]
+    st = np.zeros((len(y), 2))
+    for k, (dp, rt, d, pn) in enumerate(zip(depths, rates, delays, pans)):
+        v = chorus(y, sr, d, dp, rt, 1.7 * k)
         a = (pn + 1) * np.pi / 4
-        L += v * np.cos(a); R += v * np.sin(a)
-    st = np.stack([L, R], axis=1)
+        st[:, 0] += v * np.cos(a); st[:, 1] += v * np.sin(a)
     g = np.sqrt(np.mean(y[np.abs(y) > 0.01] ** 2)) / max(1e-9, np.sqrt(np.mean(st[np.abs(st).max(axis=1) > 0.01] ** 2)))
-    write("crowd", st * g)
-    print(json.dumps({"version": 1, "layers": done, "seconds": round(time.time() - t0, 1)}))
+    st *= g
+    write("crowd", st)
+    print(json.dumps({"version": 2, "layers": done, "seconds": round(time.time() - t0, 1)}))
 
 
 if __name__ == "__main__":

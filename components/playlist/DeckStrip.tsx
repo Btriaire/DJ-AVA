@@ -44,14 +44,14 @@ function DeckCard({
 
   return (
     <div
-      className="prep-card flex min-w-0 flex-col gap-2 p-2.5"
+      className="hw-panel flex min-w-0 flex-col gap-2 p-2.5"
       style={{ boxShadow: `inset 3px 0 0 ${color}`, borderColor: onAir ? color : undefined }}
     >
       <div className="flex items-center gap-3">
         <Cover art={info.art} name={info.title ?? "Deck"} camelot={info.camelot} size={52} rounded={8} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <span className="text-[10px] font-black uppercase tracking-[0.2em]" style={{ color }}>
+            <span className="hw-cap">
               Deck {side}
             </span>
             <span className="text-[10px] text-neutral-400">{state}</span>
@@ -77,20 +77,20 @@ function DeckCard({
           )}
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <button type="button" className="pl-icon-btn" onClick={onPrev} disabled={!loaded} aria-label={`Titre précédent du deck ${side}`}>
+          <button type="button" className="hw-flat" onClick={onPrev} disabled={!loaded} aria-label={`Titre précédent du deck ${side}`}>
             <Icon name="prev" size={16} />
           </button>
           <button
             type="button"
-            className="flex h-10 w-10 items-center justify-center rounded-full disabled:opacity-40"
-            style={{ background: color, color: "#05070a" }}
+            className="hw-transport hw-transport-play h-10 w-10"
+            style={{ ["--led" as string]: color }}
             onClick={onToggle}
             disabled={!loaded}
             aria-label={live.playing ? `Pause du deck ${side}` : `Lecture du deck ${side}`}
           >
             <Icon name={live.playing ? "pause" : "play"} size={16} />
           </button>
-          <button type="button" className="pl-icon-btn" onClick={onNext} disabled={!loaded} aria-label={`Titre suivant du deck ${side}`}>
+          <button type="button" className="hw-flat" onClick={onNext} disabled={!loaded} aria-label={`Titre suivant du deck ${side}`}>
             <Icon name="next" size={16} />
           </button>
         </div>
@@ -105,20 +105,20 @@ function DeckCard({
         <span className="w-10 shrink-0 text-right font-mono text-[10px] tabular-nums text-neutral-500">{loaded ? `-${fmtDur(Math.max(0, dur - pos))}` : "—"}</span>
         <button
           type="button"
-          className="prep-btn-ghost flex min-h-9 shrink-0 items-center gap-1 px-2.5 text-[10px] font-black tracking-wider"
+          className="hw-btn flex shrink-0 items-center gap-1 px-2.5"
           onClick={onToggleLive}
           aria-pressed={info.live}
           style={info.live ? { borderColor: color, color } : undefined}
-          title="LIVE : enchaîne en boucle les titres de la file du deck"
+          title="Live : enchaîne en boucle les titres de la file du deck"
         >
           {info.live && <span className="inline-block h-1.5 w-1.5 rounded-full bg-current" />}
-          LIVE
+          Live
         </button>
       </div>
 
       {info.next && (
         <div className="flex items-center gap-2 rounded-lg bg-black/25 px-2 py-1">
-          <span className="text-[10px] font-black uppercase tracking-wider" style={{ color }}>
+          <span className="hw-cap">
             À suivre
           </span>
           <Cover art={info.next.art} name={info.next.title} size={22} rounded={4} />
@@ -145,23 +145,23 @@ export function DeckStrip(props: DeckStripProps) {
   return (
     <section className="flex flex-col gap-2" aria-label="Platines">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-[11px] font-black uppercase tracking-[0.2em] text-neutral-200">Platines</h2>
+        <h2 className="hw-cap">Platines</h2>
         <button
           type="button"
           aria-pressed={props.relay}
           onClick={props.onToggleRelay}
-          className="prep-btn-ghost flex min-h-9 items-center gap-2 px-3 text-xs"
+          className="hw-btn flex items-center gap-2 px-3"
           title="Automix A→B→A : le deck A joue, fondu vers le B en fin de titre, puis retour sur le A, en boucle"
           style={
             props.relay
-              ? { borderColor: "var(--prep-accent)", background: "color-mix(in srgb, var(--prep-accent) 14%, transparent)" }
+              ? { borderColor: "var(--sk-led)", background: "color-mix(in srgb, var(--sk-led) 14%, transparent)" }
               : undefined
           }
         >
           <span style={{ color: DECK_COLOR.A }}>A</span>
           <Icon name="swap" size={14} />
           <span style={{ color: DECK_COLOR.B }}>B</span>
-          <span className="text-[10px] font-black uppercase tracking-wider">Relais</span>
+          <span className="hw-cap">Relais</span>
           {props.relay && (
             <span className="text-[10px]" style={{ color: DECK_COLOR[props.relayFg] }}>
               en antenne : <span className="underline underline-offset-4">{props.relayFg}</span>
@@ -175,7 +175,7 @@ export function DeckStrip(props: DeckStripProps) {
         )}
         <button
           type="button"
-          className="pl-icon-btn ml-auto"
+          className="hw-flat ml-auto"
           aria-expanded={open}
           aria-label={open ? "Replier les platines" : "Déplier les platines"}
           onClick={() => setOpen(!open)}

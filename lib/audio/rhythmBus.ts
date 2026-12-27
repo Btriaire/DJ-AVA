@@ -49,7 +49,7 @@ interface Ev { t: number; source: RhythmSource; vel: number; dur: number; midi?:
 
 const LOOKAHEAD = 0.3;
 const TICK_MS = 50;
-const PULSE_SEC = 0.14;
+
 // level of the one-shot effects (sfx, DJ Keys): a base so a weak hit still speaks, then Force x Vol x velocity; capped, the master has no limiter
 const fxLevel = (amt: number, vel: number) => Math.min(3, 0.6 + amt * vel * 2.2);
 

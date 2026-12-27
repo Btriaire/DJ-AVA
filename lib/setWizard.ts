@@ -1,17 +1,19 @@
 import type { LibTrack, Playlist } from "@/lib/library";
 import { buildSet, type SetArc } from "@/lib/setBuilder";
+import { trackEnergy } from "@/lib/setEnergy";
 
 // Pure helpers of the set-creation assistant (shared by the Préparation and Playlist views).
 
 export type WizardSource = "checked" | "list" | "all";
 
-export const ARC_ORDER: SetArc[] = ["flow", "rise", "fall", "peak", "wave"];
-export const ARC_LABEL: Record<SetArc, string> = { flow: "Fluide", rise: "Montée", fall: "Descente", peak: "Pic", wave: "Vague" };
+export const ARC_ORDER: SetArc[] = ["flow", "rise", "fall", "peak", "wave", "journey"];
+export const ARC_LABEL: Record<SetArc, string> = { flow: "Fluide", rise: "Montée", fall: "Descente", peak: "Pic", wave: "Vague", journey: "Voyage" };
 export const ARC_HINT: Record<SetArc, string> = {
   flow: "Enchaîne au plus compatible, sans courbe imposée : idéal pour un set d'ambiance.",
   rise: "Le tempo monte du début à la fin : un échauffement qui prend de l'énergie.",
   fall: "Le tempo descend : pour finir en douceur ou clôturer la soirée.",
   peak: "Monte jusqu'à un pic aux deux tiers, puis redescend : un set complet.",
+  journey: "Départ calme, une vague, un creux, une vague plus haute, retour au calme. Jamais deux versions du même morceau à la suite.",
   wave: "Deux vagues : bas, haut, bas, haut, bas : de quoi faire respirer la piste.",
 };
 
@@ -43,7 +45,7 @@ export interface OrderTuning {
 
 export function computeOrder(tracks: LibTrack[], arc: SetArc, durationMin: number, startId: string, seed: number | null, tuning: OrderTuning = {}): string[] {
   return buildSet(
-    tracks.map((t) => ({ id: t.id, bpm: t.bpm ?? 0, camelot: t.camelot ?? "", durationSec: t.durationSec ?? 0, group: t.group })),
+    tracks.map((t) => ({ id: t.id, bpm: t.bpm ?? 0, camelot: t.camelot ?? "", durationSec: t.durationSec ?? 0, group: t.group, name: t.name, energy: trackEnergy(t) })),
     { arc, targetMin: durationMin || undefined, startId: startId || undefined, seed: seed ?? undefined, ...tuning }
   );
 }

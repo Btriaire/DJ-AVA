@@ -2,9 +2,10 @@ import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { homedir } from "node:os";
+import { heavy } from "@/lib/heavyLane";
 import { stemPath, type StemModel, type StemOpts } from "@/lib/stems";
 
-export interface PadSample { start: number; end: number; kind: "loop" | "shot"; bars: number; score: number; label: string }
+export interface PadSample { start: number; end: number; kind: "loop" | "shot"; bars: number; score: number; label: string; sound?: string }
 export interface StemSamples { version: 1; bpm: number; offset: number; stems: Record<string, PadSample[]> }
 
 function cacheFile(hash: string, model: StemModel, opts: StemOpts | undefined, bpm: number, offset: number): string {
@@ -25,8 +26,6 @@ export function readStemSamples(hash: string, model: StemModel, opts: StemOpts |
   }
 }
 
-let queue: Promise<unknown> = Promise.resolve();
-
 export function makeStemSamples(hash: string, model: StemModel, opts: StemOpts | undefined, bpm: number, offset: number): Promise<StemSamples | null> {
   const cachePath = cacheFile(hash, model, opts, bpm, offset);
   if (existsSync(cachePath)) return Promise.resolve(readStemSamples(hash, model, opts, bpm, offset));
@@ -37,7 +36,7 @@ export function makeStemSamples(hash: string, model: StemModel, opts: StemOpts |
   const stemsDir = dirname(stemPath(hash, model, "drums", opts));
   if (!existsSync(stemsDir)) return Promise.resolve(null);
 
-  const run = queue.then(() => new Promise<StemSamples | null>((resolve) => {
+  return heavy(`samples ${cachePath}`, () => new Promise<StemSamples | null>((resolve) => {
     const child = spawn("nice", ["-n", "19", python, join(process.cwd(), "scripts", "stem_samples.py"), stemsDir, String(bpm), String(offset), cachePath], {
       timeout: 5 * 60 * 1000,
       stdio: "ignore", // the script writes the cache file; its stdout copy is not read
@@ -52,8 +51,6 @@ export function makeStemSamples(hash: string, model: StemModel, opts: StemOpts |
       resolve(null);
     });
   }));
-  queue = run.catch(() => null);
-  return run;
 }
 
 // PART 1
@@ -83,7 +80,7 @@ export function makeDeepSamples(hash: string, model: StemModel, opts: StemOpts |
   const python = process.env.PITCH_PYTHON || join(homedir(), ".djsynth-pitch/bin/python");
   if (!existsSync(python) || !existsSync(stemPath(hash, model, "drums", opts))) return Promise.resolve(null);
 
-  const job = (urgent ? Promise.resolve() : queue).then(() => new Promise<DeepSamples | null>((resolve) => { // a batch job waits for the jobs before it
+  const job = () => new Promise<DeepSamples | null>((resolve) => {
     const stemsDir = dirname(stemPath(hash, model, "drums", opts));
     const args = [stemsDir, deepFile(hash, model, opts)];
     if (bpm && bpm > 40) args.push(String(bpm));
@@ -96,10 +93,8 @@ export function makeDeepSamples(hash: string, model: StemModel, opts: StemOpts |
 
     child.on("close", () => resolve(readDeepSamples(hash, model, opts)));
     child.on("error", () => resolve(null));
-  }));
-
-  if (!urgent) queue = job.catch(() => null);
-  return job;
+  });
+  return urgent ? job() : heavy(`deep ${deepFile(hash, model, opts)}`, job); // a batch job waits for the jobs before it
 }
 
 // the in-depth analysis made by itself once a song's stems are on disk (the map route calls this for every prepared song)

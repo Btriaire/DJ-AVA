@@ -41,8 +41,8 @@ export function NoteLane({ data, color, accent, label, legend = ["notes du morce
 
     const laneData = data();
     if (!laneData) {
-      ctx.fillStyle = "rgba(255,255,255,.45)";
-      ctx.font = "11px sans-serif";
+      ctx.fillStyle = "rgba(255,255,255,.8)";
+      ctx.font = "11px Helvetica Neue, Arial, sans-serif";
       ctx.textAlign = "center";
       ctx.fillText("Pas de notes", canvas.clientWidth / 2, canvas.clientHeight / 2);
       return;

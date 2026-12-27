@@ -215,6 +215,14 @@ export function planMix(tracks: LibTrack[], arc: SetArc, opts: DjOptions = DEFAU
   });
 }
 
+// The plan of a set whose songs moved: planned again for the pairs that meet now; a change set by hand stays with its pair.
+export function replanMix(before: string[], plan: MixStep[], tracks: LibTrack[], opts: DjOptions = DEFAULT_DJ): MixStep[] {
+  const byHand = new Map(plan.flatMap((s, i) => (s.manual ? [[`${before[i]}|${before[i + 1]}`, s] as const] : [])));
+  const kept: MixStep[] = [];
+  tracks.slice(1).forEach((b, i) => { const s = byHand.get(`${tracks[i].id}|${b.id}`); if (s) kept[i] = s; });
+  return planMix(tracks, "flow", opts, kept);
+}
+
 // "Justice - Genesis (Official Audio)" -> "Genesis"
 export function cleanTitle(name: string, artist?: string): string {
   let s = name.replace(/\(.*?\)|\[.*?\]/g, " ");

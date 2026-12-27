@@ -6,6 +6,7 @@ import { SampledInstrument } from "./sampledInstrument";
 import { chordHarmony } from "./chordHarmony";
 import { choirVoice, voicing, warmPad, type ChoirVowel } from "./lyricChoirNotes";
 import { alignOffset, alignQuality, buildPhrases, cleanTerm, parseLrc, phraseAt, nextPhrase, refineOnVoice, vowelTimes, type Phrase } from "../lyricsPlan";
+import { perEngine, tickEvery } from "./perEngine";
 
 export type ChoirMode = "suit" | "reponse";
 type Song = { name: string; status: "recherche" | "synchro" | "texte" | "aucune" | "erreur"; raw: Phrase[]; phrases: Phrase[]; voice: number[] | null; auto: number; quality: number };
@@ -35,7 +36,7 @@ export class LyricChoir extends JamModule {
     this.sampled.out.connect(this.stringGain);
     this.gateModule("session");
     onJamTick(engine, (d, from, to) => { if (this.active) this.tick(d, from, to); });
-    setInterval(() => this.applyGains(), 250);
+    tickEvery(engine, 250, () => this.applyGains());
   }
 
   setOn(v: boolean) {
@@ -203,6 +204,27 @@ export class LyricChoir extends JamModule {
     }
   }
 
+  // the refrains of the song in deck time (the offset applied), touching refrains merged
+  refrains(): { start: number; end: number }[] {
+    const s = this.song;
+    if (!s) return [];
+    const off = this.offset();
+    const out: { start: number; end: number }[] = [];
+    for (const p of s.phrases) {
+      if (p.refrain) {
+        const start = p.start + off;
+        const end = p.end + off;
+        const last = out[out.length - 1];
+        if (last && start - last.end < 1.5) {
+          last.end = Math.max(last.end, end);
+        } else {
+          out.push({ start, end });
+        }
+      }
+    }
+    return out;
+  }
+
   lines(): { now: string; next: string } {
     if (this.on) {
       const d0 = this.deck();
@@ -243,20 +265,4 @@ export class LyricChoir extends JamModule {
   }
 }
 
-const cache = new WeakMap<DJEngine, LyricChoir>();
-export function lyricChoir(engine: DJEngine): LyricChoir {
-  if (!cache.has(engine)) {
-    const m = new LyricChoir(engine);
-    try {
-      m.restore(JSON.parse(localStorage.getItem("djsynth.lyricchoir.v1") || "{}"));
-    } catch {}
-    cache.set(engine, m);
-    setInterval(() => {
-      try {
-        const s = JSON.stringify(m.snapshot());
-        if (s !== localStorage.getItem("djsynth.lyricchoir.v1")) localStorage.setItem("djsynth.lyricchoir.v1", s);
-      } catch {}
-    }, 2000);
-  }
-  return cache.get(engine)!;
-}
+export const lyricChoir = perEngine((engine) => new LyricChoir(engine), "djsynth.lyricchoir.v1");

@@ -75,6 +75,10 @@ export class MidiManager {
   // Filled lazily as new encoders are turned for the first time.
   private ccMap = new Map<number, number>();
 
+  intercept: ((data: Uint8Array) => boolean) | null = null; // the DJ controller (djMidi.ts) takes its controls first
+
+  keys: { on(note: number, vel: number): void; off(note: number): void; pedal(on: boolean): void } | null = null; // a module that asked for the keyboard (Kontra) plays instead of the Synth
+
   private listeners = new Set<() => void>();
 
   constructor(synth: Synth, sampler: Sampler) {
@@ -156,12 +160,17 @@ export class MidiManager {
   private onMessage(e: MidiMessage): void {
     const data = e.data;
     if (!data || data.length < 2) return;
+    if (this.intercept?.(data)) return;
     const status = data[0] & 0xf0;
     const channel = data[0] & 0x0f;
     const d1 = data[1];
     const d2 = data.length > 2 ? data[2] : 0;
     const isPad = channel === 9; // MIDI channel 10 (0-indexed) = Arturia pads
 
+    if (this.keys && (status === 0x90 || status === 0x80 || (status === 0xb0 && d1 === 64))) {
+      if (status === 0xb0) this.keys.pedal(d2 >= 64); else if (status === 0x90 && d2 > 0) { this.keys.on(d1, d2 / 127); this.flash(d1, false); } else this.keys.off(d1);
+      return;
+    }
     if (status === 0x90 && d2 > 0) {
       // note on
       const vel = d2 / 127;

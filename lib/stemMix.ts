@@ -1,5 +1,6 @@
 import type { TransitionType } from "@/lib/library";
 import { techAllowed, type DjRules } from "@/lib/djRules";
+import { clamp01 } from "@/lib/mathUtil";
 
 // Transitions that play with the STEMS of the two songs (drums, bass, other, vocals) instead of only the
 // crossfader: one stem at a time leaves or enters, so the blend is built like a DJ with a stem mixer would.
@@ -34,7 +35,6 @@ export interface StemFrame {
   cross: number; // progress of the crossfader, 0..1: it leaves the edge, stays near the middle, then finishes
 }
 
-const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 const smooth = (x: number) => x * x * (3 - 2 * x);
 const ramp = (k: number, a: number, b: number) => smooth(clamp01((k - a) / Math.max(b - a, 1e-6)));
 

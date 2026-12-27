@@ -3,6 +3,12 @@ import { ReactNode, useEffect, useRef, useState } from "react";
 import { ActivityLed } from "./ActivityLed";
 import { onJamChange, type PadDef } from "@/lib/audio/jamModules";
 import { keyLabel } from "./jamKeys";
+import { HwKnob } from "../hw/HwKnob";
+
+// the head of a module: its name (already on the plate when it is in the rack), what it does in a few words, then its own keys
+export function JamHead({ title, tag, children }: { title: string; tag: ReactNode; children?: ReactNode }) {
+  return <header className="flex flex-wrap items-center gap-2"><h3 className="hw-title2">{title}</h3><span className="text-[11px] text-soft first-letter:uppercase">{tag}</span>{children}</header>;
+}
 
 export function JamShell({
   title,
@@ -27,7 +33,7 @@ export function JamShell({
   onEnableStems?: () => void;
   title: string;
   tag: string;
-  color: string;
+  color?: string;
   status: "ok" | "nostems" | "stopped";
   deckName: "A" | "B";
   pref: "auto" | "A" | "B";
@@ -44,34 +50,18 @@ export function JamShell({
 
   return (
     <section
-      className="hw-panel hw-screwed relative flex flex-col gap-3 overflow-hidden p-3"
+      className="hw-panel relative flex flex-col gap-3 overflow-hidden p-3"
       aria-label={title}
     >
-      <div
-        className="absolute inset-x-0 top-0 h-0.5"
-        style={{ backgroundColor: color }}
-      />
-      <div className="flex items-center gap-2">
-        <div
-          className="h-2.5 w-2.5 rounded-full"
-          style={{
-            backgroundColor: color,
-            boxShadow: status === "ok" ? `0 0 8px ${color}` : "none",
-          }}
-        />
-        <h3 className="text-[13px] font-black uppercase tracking-[0.22em] text-neutral-100">
-          {title}
-        </h3>
-        <span className="text-[10px] text-[var(--jam-text-3)]">{tag}</span>
-        {lit && <ActivityLed lit={lit} color={color} />}
+      <JamHead title={title} tag={tag}>
+        {lit && <ActivityLed lit={lit} color={color ?? "var(--sk-led)"} />}
         {onReset && (
-          <button type="button" onClick={onReset} className="ml-auto rounded px-1.5 py-0.5 text-[9px] font-black tracking-[0.15em] text-[var(--jam-text-3)] hover:bg-white/5 hover:text-[var(--jam-text)]" title="Remet le module à zéro : effets coupés, réglages par défaut">
-            RÀZ
+          <button type="button" onClick={onReset} className="hw-btn ml-auto px-2" title="Remet le module à zéro : effets coupés, réglages par défaut">
+            RAZ
           </button>
         )}
-        <div className={`${onReset ? "" : "ml-auto "}flex items-center gap-1.5 rounded-full bg-neutral-800/50 px-2 py-0.5 text-[10px] font-bold`}>
-          {/* a status dot instead of glyphs (no emoji-like characters in the UI) */}
-          <span className="my-auto h-1.5 w-1.5 rounded-full" style={{ background: status === "ok" ? "#34d399" : status === "nostems" ? "#fbbf24" : "#737373" }} />
+        <div className={`${onReset ? "" : "ml-auto "}flex items-center gap-1.5 px-1 text-[11px] font-bold`}>
+          <i aria-hidden="true" className="hw-lamp" data-on={status === "stopped" ? undefined : true} style={{ ["--led" as string]: status === "ok" ? "var(--sk-ok)" : "var(--sk-warn)" }} />
           {statusText}
         </div>
         <div role="group" aria-label="Sur quel deck jouer" className="flex items-center gap-1">
@@ -81,29 +71,28 @@ export function JamShell({
               type="button"
               onClick={() => onPref(v)}
               aria-pressed={pref === v}
-              className={`text-[9px] font-black px-1.5 py-0.5 rounded ${pref === v ? "text-white" : "bg-white/5 text-[var(--jam-text-2)]"}`}
-              style={pref === v ? { backgroundColor: `color-mix(in srgb, ${color} 30%, transparent)`, boxShadow: `inset 0 0 0 1px ${color}` } : undefined}
+              className={`hw-btn px-2 ${pref === v ? "hw-btn-on" : ""}`}
             >
               {text}
             </button>
           ))}
         </div>
-      </div>
+      </JamHead>
       {status === "nostems" && (
-        <div className="flex flex-wrap items-center gap-2 rounded-md bg-[#fbbf24]/10 px-2 py-1.5 text-[11px] text-[#fbbf24]">
+        <div className="flex flex-wrap items-center gap-2 text-[12px] text-warn">
           {stemsLoading ? (
             <>Chargement des stems du morceau…</>
           ) : stemsOff && onEnableStems ? (
             <>
               Les stems de ce morceau sont prêts mais coupés.
-              <button type="button" onClick={onEnableStems} className="rounded bg-[#fbbf24] px-2 py-0.5 text-[10px] font-black tracking-wide text-[#1a1203]">ACTIVER LES STEMS</button>
+              <button type="button" onClick={onEnableStems} className="hw-go px-3">Activer les stems</button>
             </>
           ) : (
             <>Stems non préparés : prépare ce morceau dans Préparation.</>
           )}
         </div>
       )}
-      {warning && status !== "nostems" && <div className="rounded-md bg-white/5 px-2 py-1 text-[10px] text-[#fbbf24]">{warning}</div>}
+      {warning && status !== "nostems" && <div className="text-[12px] text-warn">{warning}</div>}
       {children}
     </section>
   );
@@ -121,7 +110,7 @@ export function JamPad({
   hint?: string; // the computer key that plays this pad
   label: string;
   sub?: string;
-  color: string;
+  color?: string;
   mode: "hold" | "toggle";
   active: boolean;
   onChange: (on: boolean) => void;
@@ -152,18 +141,8 @@ export function JamPad({
   return (
     <button
       ref={ref}
-      className={`relative h-14 w-full rounded-lg font-black text-[12px] tracking-wide transition-[transform,box-shadow] duration-80 motion-reduce:transition-none ${
-        active
-          ? "translate-y-0.5 shadow-[0_0_14px_color-mix(in_srgb,_var(--tw-shadow-color)_55%,_transparent)]"
-          : "translate-y-0"
-      }`}
-      style={{
-        backgroundColor: active
-          ? `color-mix(in srgb, ${color} 38%, #111)`
-          : "#17171b",
-        boxShadow: active ? `inset 0 0 0 1px ${color}, 0 0 14px color-mix(in srgb, ${color} 55%, transparent)` : "inset 0 1px 0 rgba(255,255,255,.06), 0 2px 0 #0a0a0c",
-        color: active ? "white" : "#d4d4d8",
-      }}
+      className={`hw-pad h-14 w-full px-1 text-[11px] font-bold leading-tight ${active ? "hw-pad-loaded" : ""}`}
+      style={color ? { ["--rgb" as string]: color } : undefined}
       aria-pressed={active}
       title={mode === "hold" ? "Maintenir" : "Activer / couper"}
       onPointerDown={handlePointerDown}
@@ -174,61 +153,18 @@ export function JamPad({
       onKeyDown={handleKeyDown}
       onKeyUp={handleKeyUp}
     >
-      {hint && <span className="absolute right-1 top-1 rounded bg-black/45 px-1 font-mono text-[8px] font-bold leading-[12px] text-[var(--jam-text-2)]">{hint}</span>}
-      <div className="flex flex-col items-center justify-center">
+      {hint && <span className="absolute left-1.5 top-[5px] text-[10px] font-normal leading-none text-soft">{hint}</span>}
+      <div className={`flex flex-col items-center justify-center ${hint ? "pt-2.5" : ""}`}>
         {label}
         {sub && (
-          <span className="text-[9px] font-semibold opacity-70">{sub}</span>
+          <span className="text-[10px] text-soft">{sub}</span>
         )}
       </div>
     </button>
   );
 }
 
-export function JamSeg<T extends string>({
-  label,
-  options,
-  value,
-  onChange,
-  color,
-}: {
-  label: string;
-  options: readonly (readonly [T, string])[];
-  value: T;
-  onChange: (v: T) => void;
-  color: string;
-}) {
-  return (
-    <div className="flex flex-col gap-1">
-      <span className="text-[9px] font-black uppercase tracking-[0.2em] text-[var(--jam-text-3)]">
-        {label}
-      </span>
-      <div className="flex gap-1">
-        {options.map(([v, text]) => (
-          <button
-            key={v}
-            className={`px-2 py-1 text-[10px] font-bold rounded ${
-              value === v
-                ? "text-white"
-                : "text-[var(--jam-text-2)] bg-white/5"
-            }`}
-            style={{
-              backgroundColor:
-                value === v
-                  ? `color-mix(in srgb, ${color} 30%, transparent)`
-                  : undefined,
-              boxShadow: value === v ? `inset 0 0 0 1px ${color}` : undefined,
-            }}
-            onClick={() => onChange(v)}
-            aria-pressed={value === v}
-          >
-            {text}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
+export { HwSeg as JamSeg } from "../hw/HwSeg";
 
 export function useJamRefresh(): number {
   const [n, setN] = useState(0);
@@ -241,7 +177,7 @@ export function useJamRefresh(): number {
 }
 
 // the pads of a module, from its own definitions (the same ones the computer keyboard plays)
-export function JamPads({ m, list, color, className, keys }: { m: { press: (id: string, on: boolean, list?: PadDef[]) => void; padActive: (p: PadDef) => boolean }; list: PadDef[]; color: string; className: string; keys?: string[] }) {
+export function JamPads({ m, list, color, className, keys }: { m: { press: (id: string, on: boolean, list?: PadDef[]) => void; padActive: (p: PadDef) => boolean }; list: PadDef[]; color?: string; className: string; keys?: string[] }) {
   return (
     <div className={className}>
       {list.map((p, i) => (
@@ -252,49 +188,21 @@ export function JamPads({ m, list, color, className, keys }: { m: { press: (id: 
 }
 
 // REMPLACER: the module takes its stem over (the original fades out over one bar), the same key in every module
-export function JamSwap({ m, color, what, onChange }: { m: { swapped: boolean; toggleSwap: () => void; soft: boolean; setSoft: (on: boolean) => void }; color: string; what: string; onChange: () => void }) {
+export function JamSwap({ m, what, onChange }: { m: { swapped: boolean; toggleSwap: () => void; softAmount: number; setSoftAmount: (v: number) => void }; what: string; onChange: () => void }) {
   return (
     <>
       <button
         type="button"
-        className="h-9 rounded-md px-3 text-[11px] font-black tracking-[0.15em]"
+        className={`hw-btn px-3 ${m.swapped ? "hw-btn-on" : ""}`}
         aria-pressed={m.swapped}
         onClick={() => { m.toggleSwap(); onChange(); }}
         title={`Le module rejoue ${what} du morceau et l'original s'efface en une mesure (appuie encore pour le rendre)`}
-        style={{
-          background: m.swapped ? `color-mix(in srgb, ${color} 45%, #111)` : 'rgba(255,255,255,.06)',
-          color: m.swapped ? '#fff' : 'var(--jam-text-2)',
-          boxShadow: m.swapped ? `inset 0 0 0 1px ${color}` : 'none'
-        }}
       >
-        <svg className="inline-block w-3.5 h-3.5 mr-1" aria-hidden="true" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M1 7H13M13 7L9 3M13 7L9 11" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-        </svg>
-        REMPLACER
-        <span className="ml-2 text-[10px] text-[var(--jam-text-3)]">
-          {m.swapped ? "remplacé" : `${what} d'origine`}
-        </span>
+        Remplacer
       </button>
-      <button
-        type="button"
-        className="h-9 rounded-md px-3 text-[11px] font-black tracking-[0.15em]"
-        aria-pressed={m.soft}
-        onClick={() => { m.setSoft(!m.soft); onChange(); }}
-        title="Son arrondi et attaques adoucies ; avec REMPLACER, l'original reste dessous à 35 % et le passage se fait sur deux mesures"
-        style={{
-          background: m.soft ? `color-mix(in srgb, ${color} 45%, #111)` : 'rgba(255,255,255,.06)',
-          color: m.soft ? '#fff' : 'var(--jam-text-2)',
-          boxShadow: m.soft ? `inset 0 0 0 1px ${color}` : 'none'
-        }}
-      >
-        <svg className="inline-block w-3.5 h-3.5 mr-1" aria-hidden="true" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M1 7C3 3 5 3 7 7S11 11 13 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
-        </svg>
-        DOUCE
-        <span className="ml-2 text-[10px] text-[var(--jam-text-3)]">
-          {m.soft ? "son arrondi, mélange" : "son brut"}
-        </span>
-      </button>
+      <div className="flex items-center gap-2" title="Niveau de douceur : 0 = son brut (rien dans le circuit), 50 % = l'ancienne Douce (filtre, compresseur lent, même salle, original gardé dessous avec Remplacer), au-delà le son se ferme davantage">
+        <HwKnob label="Douceur" skin="black" size={44} ticks={11} value={m.softAmount} min={0} max={1} defaultValue={0} format={(v) => (v < 0.02 ? "brut" : `${Math.round(v * 100)} %`)} onChange={(v) => { m.setSoftAmount(v); onChange(); }} />
+      </div>
     </>
   );
 }

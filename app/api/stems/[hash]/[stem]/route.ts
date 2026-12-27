@@ -1,5 +1,8 @@
+import { createReadStream } from "node:fs";
+import { stat } from "node:fs/promises";
+import { Readable } from "node:stream";
 import { NextRequest, NextResponse } from "next/server";
-import { isCached, isModel, MODEL_STEMS, readStem, StemModel, StemOpts } from "@/lib/stems";
+import { isCached, isModel, MODEL_STEMS, StemModel, stemPath, StemOpts } from "@/lib/stems";
 
 export const runtime = "nodejs";
 
@@ -24,11 +27,14 @@ export async function GET(
   }
   if (!isCached(hash, model, opts)) return new NextResponse("not separated", { status: 404 });
   try {
-    const buf = await readStem(hash, model, name, opts);
-    return new NextResponse(new Uint8Array(buf), {
+    // sent as it is read: whole files held in memory (40 MB each, copied twice) made the server keep 500 MB
+    const file = stemPath(hash, model, name, opts), { size } = await stat(file);
+    return new NextResponse(Readable.toWeb(createReadStream(file)) as unknown as ReadableStream<Uint8Array>, {
       headers: {
         "Content-Type": opts.lossless ? "audio/wav" : "audio/mpeg",
-        "Cache-Control": "public, max-age=31536000, immutable",
+        "Content-Length": String(size),
+        // on the Mac the file is already on this disk: no second copy in the window's cache
+        "Cache-Control": process.env.STEMS_CACHE_DIR ? "public, max-age=31536000, immutable" : "no-store",
       },
     });
   } catch (e) {

@@ -1,0 +1,4 @@
+/* Nuages, Billes, Croisement */
+.mu-field { display: block; width: 100%; background: var(--sk-well); border: 1px solid var(--sk-rim); border-radius: var(--sk-r); } .mu-field[data-touch] { cursor: crosshair; touch-action: none; }
+.mu-ends { display: flex; justify-content: space-between; gap: 8px; margin-top: -4px; font-size: 12px; }
+.mu-say { padding: 6px 10px; font-size: 13px; color: var(--sk-warn); background: var(--sk-well); border-radius: var(--sk-r); }

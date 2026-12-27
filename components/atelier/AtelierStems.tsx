@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { Knob } from "../Knob";
+import { HwKnob as Knob } from "../hw/HwKnob";
 import { WaveEditor } from "./WaveEditor";
 import { StemZoom } from "./StemZoom";
 import { addToBank } from "@/lib/atelier/bank";
@@ -30,6 +30,7 @@ export function AtelierStems({
   onToZone,
   onNewSound,
   onSaved,
+  onToCells,
   keys,
   onStemEdit,
   canUndoStem,
@@ -52,6 +53,7 @@ export function AtelierStems({
   onToZone?: (buf: AudioBuffer, name: string) => void;
   onNewSound: (buf: AudioBuffer, name: string, kind: SoundKind) => void;
   onSaved: () => void;
+  onToCells?: (buf: AudioBuffer, name: string, stem: string) => void; // the stem goes to the saved cells (Stem Sample Pad, Atelier)
   keys?: SampleKeys;
   onStemEdit?: (i: number, label: string, run: (buf: AudioBuffer) => Promise<AudioBuffer> | AudioBuffer) => void;
   canUndoStem?: (i: number) => boolean;
@@ -68,7 +70,7 @@ export function AtelierStems({
   const [err, setErr] = useState<string | null>(null);
   const [saved, setSaved] = useState<number | null>(null);
   const [trigger, setTrigger] = useState<{ stem: number; id: number; duration: number; from: number; to: number } | null>(null);
-  const [triggerCounter, setTriggerCounter] = useState(0);
+  const triggers = useRef(0);
   // the zone (seconds) that was sent to the keyboard for one stem: the trace must sweep only that zone
   const keysSpanRef = useRef<{ stem: number; a: number; b: number } | null>(null);
 
@@ -80,15 +82,15 @@ export function AtelierStems({
     const unsubscribe = keys.onNote((ev) => {
       const stemIndex = stems.findIndex((_, i) => `${sound.name} · ${nameOf(i)}` === ev.name);
       if (stemIndex !== -1) {
-        setTriggerCounter(prev => prev + 1);
         const span = keysSpanRef.current;
         const total = stems[stemIndex].buf.duration || 1;
         const from = span && span.stem === stemIndex ? (span.a / total) * 100 : 0;
         const to = span && span.stem === stemIndex ? (span.b / total) * 100 : 100;
-        setTrigger({ stem: stemIndex, id: triggerCounter + 1, duration: ev.duration, from, to });
+        setTrigger({ stem: stemIndex, id: ++triggers.current, duration: ev.duration, from, to });
       }
     });
     return () => unsubscribe();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- nameOf is rebuilt on every render
   }, [keys, stems, sound.name]);
 
   const change = (i: number, patch: Partial<StemCtl>) => {
@@ -106,7 +108,7 @@ export function AtelierStems({
     onCtls(next);
   };
 
-  const act = async (i: number, what: "keys" | "sound" | "save" | "wav" | "zone") => {
+  const act = async (i: number, what: "keys" | "sound" | "save" | "wav" | "zone" | "cells") => {
     try {
       setWorking(`${what}-${i}`);
       setErr(null);
@@ -140,6 +142,11 @@ export function AtelierStems({
             tags: "",
           });
           onSaved();
+          setSaved(i);
+          setTimeout(() => setSaved(null), 2000);
+          break;
+        case "cells":
+          onToCells?.(buf, name, stems[i].name);
           setSaved(i);
           setTimeout(() => setSaved(null), 2000);
           break;
@@ -218,49 +225,49 @@ export function AtelierStems({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-1.5">
-        <h2 className="text-[10px] font-bold uppercase tracking-[0.25em] text-neutral-500">
-          3 · STEMS
+        <h2 className="hw-cap">
+          3 · Stems
         </h2>
-        <span className="text-[10px] text-neutral-400">{stems.length} PISTES</span>
+        <span className="text-[10px] text-neutral-400">{stems.length} Pistes</span>
         <button
-          className="hw-btn px-2 py-1 text-[11px] font-bold"
+          className="hw-btn px-2"
           onClick={() => preset("acapella")}
         >
-          ACAPELLA
+          Acapella
         </button>
         <button
-          className="hw-btn px-2 py-1 text-[11px] font-bold"
+          className="hw-btn px-2"
           onClick={() => preset("instru")}
         >
-          INSTRU
+          Instru
         </button>
         <button
-          className="hw-btn px-2 py-1 text-[11px] font-bold"
+          className="hw-btn px-2"
           onClick={() => preset("drums")}
         >
-          BATTERIE SEULE
+          Batterie seule
         </button>
         <button
-          className="hw-btn px-2 py-1 text-[11px] font-bold"
+          className="hw-btn px-2"
           onClick={() => preset("no-drums")}
         >
-          SANS BATTERIE
+          Sans batterie
         </button>
         <button
-          className="hw-btn px-2 py-1 text-[11px] font-bold"
+          className="hw-btn px-2"
           onClick={() => preset("all")}
         >
-          TOUT
+          Tout
         </button>
         <button
-          className="hw-btn px-2 py-1 text-[11px] font-bold"
+          className="hw-btn px-2"
           onClick={resetAll}
           title="Remet à zéro filtres, drive, panoramique, envois, reverse, sub, hauteur et parties de tous les stems ; garde volumes, solos et muets"
         >
-          TOUT OFF
+          Tout off
         </button>
         <button
-          className="hw-btn px-2 py-1 text-[11px] font-bold"
+          className="hw-btn px-2"
           onClick={async () => {
             try {
               setWorking("mix");
@@ -274,9 +281,9 @@ export function AtelierStems({
           }}
           disabled={working !== null}
         >
-          {working === "mix" ? "…" : "MIX → NOUVEAU SON"}
+          {working === "mix" ? "…" : "Mix → nouveau son"}
         </button>
-        {err ? <span className="text-[10px] text-red-500">{err}</span> : null}
+        {err ? <span className="text-[10px] text-bad">{err}</span> : null}
       </div>
 
       <p className="text-[10px] text-neutral-500">
@@ -293,8 +300,8 @@ export function AtelierStems({
         return (
           <div key={i} className="hw-recess flex flex-col gap-1 p-1.5 relative">
             {isKeysStem && (
-              <div className="absolute top-1 right-1 px-1.5 py-0.5 text-[9px] font-bold text-neutral-100 bg-neutral-800 rounded">
-                CLAVIER
+              <div className="absolute top-1 right-1 px-1.5 py-0.5 text-[10px] font-bold text-neutral-100 bg-neutral-800 rounded">
+                Clavier
               </div>
             )}
             <div className="flex flex-wrap items-center gap-1.5">
@@ -305,7 +312,7 @@ export function AtelierStems({
                 {stemName}
               </span>
               <button
-                className={`hw-btn px-1.5 py-0.5 text-[10px] font-black ${c.solo ? "hw-btn-on" : ""}`}
+                className={`hw-btn px-1.5 ${c.solo ? "hw-btn-on" : ""}`}
                 style={c.solo ? { ["--led" as string]: stemColor } : {}}
                 onClick={() => {
                   const next = ctls.map((ctl, j) => ({
@@ -318,14 +325,14 @@ export function AtelierStems({
                 S
               </button>
               <button
-                className={`hw-btn px-1.5 py-0.5 text-[10px] font-black ${c.mute ? "hw-btn-on" : ""}`}
+                className={`hw-btn px-1.5 ${c.mute ? "hw-btn-on" : ""}`}
                 style={c.mute ? { ["--led" as string]: stemColor } : {}}
                 onClick={() => change(i, { mute: !c.mute })}
               >
                 M
               </button>
               <Knob
-                label="VOL"
+                label="Vol"
                 value={c.vol}
                 min={0}
                 max={1.5}
@@ -333,11 +340,10 @@ export function AtelierStems({
                 onChange={(v) => change(i, { vol: v })}
                 color={stemColor}
                 size={30}
-                led
                 format={(v) => `${Math.round(v * 100)}%`}
               />
               <Knob
-                label="FILTRE"
+                label="Filtre"
                 value={c.filter}
                 min={-1}
                 max={1}
@@ -345,11 +351,10 @@ export function AtelierStems({
                 onChange={(v) => change(i, { filter: v })}
                 color={stemColor}
                 size={30}
-                led
                 format={(v) => v < -0.02 ? `PB ${Math.round(Math.abs(v) * 100)}` : v > 0.02 ? `PH ${Math.round(Math.abs(v) * 100)}` : "—"}
               />
               <Knob
-                label="DRIVE"
+                label="Drive"
                 value={c.drive}
                 min={0}
                 max={1}
@@ -357,11 +362,10 @@ export function AtelierStems({
                 onChange={(v) => change(i, { drive: v })}
                 color={stemColor}
                 size={30}
-                led
                 format={(v) => `${Math.round(v * 100)}%`}
               />
               <Knob
-                label="PAN"
+                label="Pan"
                 value={c.pan}
                 min={-1}
                 max={1}
@@ -369,11 +373,10 @@ export function AtelierStems({
                 onChange={(v) => change(i, { pan: v })}
                 color={stemColor}
                 size={30}
-                led
                 format={(v) => v < -0.02 ? `G ${Math.round(-v * 100)}` : v > 0.02 ? `D ${Math.round(v * 100)}` : "C"}
               />
               <Knob
-                label="RÉV"
+                label="Rév"
                 value={c.rev}
                 min={0}
                 max={1}
@@ -381,11 +384,10 @@ export function AtelierStems({
                 onChange={(v) => change(i, { rev: v })}
                 color={stemColor}
                 size={30}
-                led
                 format={(v) => `${Math.round(v * 100)}%`}
               />
               <Knob
-                label="ÉCHO"
+                label="Écho"
                 value={c.dly}
                 min={0}
                 max={1}
@@ -393,11 +395,10 @@ export function AtelierStems({
                 onChange={(v) => change(i, { dly: v })}
                 color={stemColor}
                 size={30}
-                led
                 format={(v) => `${Math.round(v * 100)}%`}
               />
               <Knob
-                label="SUB"
+                label="Sub"
                 value={c.sub}
                 min={0}
                 max={1}
@@ -405,11 +406,10 @@ export function AtelierStems({
                 onChange={(v) => change(i, { sub: v })}
                 color={stemColor}
                 size={30}
-                led
                 format={(v) => `${Math.round(v * 100)}%`}
               />
               <Knob
-                label="HAUT."
+                label="Haut."
                 value={c.pitch}
                 min={-12}
                 max={12}
@@ -417,23 +417,22 @@ export function AtelierStems({
                 onChange={(v) => change(i, { pitch: Math.round(v) })}
                 color={stemColor}
                 size={30}
-                led
                 format={(v) => `${v >= 0 ? "+" : ""}${Math.round(v)}`}
               />
               <button
-                className={`hw-btn px-2 py-1 text-[11px] font-bold ${c.reverse ? "hw-btn-on" : ""}`}
+                className={`hw-btn px-2 ${c.reverse ? "hw-btn-on" : ""}`}
                 style={c.reverse ? { ["--led" as string]: stemColor } : {}}
                 onClick={() => change(i, { reverse: !c.reverse })}
               >
-                REVERSE
+                Reverse
               </button>
               {grid?.bpm ? (
                 <>
-                  <span className="text-[10px]">BOUCLE</span>
+                  <span className="text-[10px]">Boucle</span>
                   {[1/4, 1/2, 1, 2, 4, 8, 16].map((b) => (
                     <button
                       key={b}
-                      className={`hw-btn px-2 py-1 text-[11px] font-bold ${c.part?.loop && Math.abs((c.part.b - c.part.a) / spb - b) < 0.01 ? "hw-btn-on" : ""}`}
+                      className={`hw-btn px-2 ${c.part?.loop && Math.abs((c.part.b - c.part.a) / spb - b) < 0.01 ? "hw-btn-on" : ""}`}
                       style={c.part?.loop && Math.abs((c.part.b - c.part.a) / spb - b) < 0.01 ? { ["--led" as string]: stemColor } : {}}
                       onClick={() => setLoop(i, b)}
                     >
@@ -441,34 +440,34 @@ export function AtelierStems({
                     </button>
                   ))}
                   <button
-                    className="hw-btn px-2 py-1 text-[11px] font-bold"
+                    className="hw-btn px-2"
                     onClick={() => change(i, { part: null })}
                   >
-                    OFF
+                    Off
                   </button>
                 </>
               ) : null}
               <button
-                className="hw-btn px-2 py-1 text-[11px] font-bold"
+                className="hw-btn px-2"
                 onClick={() => onPlay(playhead() ?? cursor, sel, loop, i)}
                 title="Écouter ce stem seul"
               >
-                ▶ SEUL
+                Seul
               </button>
               {onReinforce && (
                 <button
-                  className="hw-btn px-2 py-1 text-[11px] font-bold"
+                  className="hw-btn px-2"
                   style={{ ["--led" as string]: color }}
                   onClick={() => onReinforce(i)}
                   disabled={working !== null}
                   title="Re-sépare ce stem pour retirer ce qui déborde des autres instruments ; les autres stems ne bougent pas. Une à deux minutes pour un morceau entier"
                 >
-                  RENFORCER
+                  Renforcer
                 </button>
               )}
               {canUndoStem?.(i) && (
                 <button
-                  className="hw-btn px-2 py-1 text-[11px] font-bold"
+                  className="hw-btn px-2"
                   onClick={() => onUndoStem?.(i)}
                   title="Revenir à la version d'avant de ce stem"
                 >
@@ -476,46 +475,56 @@ export function AtelierStems({
                 </button>
               )}
               <button
-                className="hw-btn px-2 py-1 text-[11px] font-bold"
+                className="hw-btn px-2"
                 onClick={() => act(i, "keys")}
                 disabled={working !== null}
               >
-                → CLAVIER
+                → Clavier
               </button>
               <button
-                className="hw-btn px-2 py-1 text-[11px] font-bold"
+                className="hw-btn px-2"
                 onClick={() => act(i, "zone")}
                 disabled={working !== null || !onToZone}
                 title="Ajouter ce stem comme zone du clavier : le clavier se répartit entre les zones"
               >
-                → ZONE
+                → Zone
               </button>
               <button
-                className="hw-btn px-2 py-1 text-[11px] font-bold"
+                className="hw-btn px-2"
                 onClick={() => act(i, "sound")}
                 disabled={working !== null}
               >
-                + SON
+                + Son
               </button>
               <button
-                className="hw-btn px-2 py-1 text-[11px] font-bold"
+                className="hw-btn px-2"
                 onClick={() => act(i, "save")}
                 disabled={working !== null}
               >
-                {saved === i ? "SAUVÉ" : working === `save-${i}` ? "…" : "SAUVER"}
+                {saved === i ? "Sauvé" : working === `save-${i}` ? "…" : "Sauver"}
               </button>
+              {onToCells && (
+                <button
+                  className="hw-btn px-2"
+                  onClick={() => act(i, "cells")}
+                  disabled={working !== null}
+                  title="Range ce stem dans les cellules sauvées : il se pose sur un pad du Stem Sample Pad et s'ouvre dans l'Atelier de cellules"
+                >
+                  → Cellule
+                </button>
+              )}
               <button
-                className="hw-btn px-2 py-1 text-[11px] font-bold"
+                className="hw-btn px-2"
                 onClick={() => act(i, "wav")}
                 disabled={working !== null}
               >
-                ⤓ WAV
+                WAV
               </button>
               <button
-                className="hw-btn px-2 py-1 text-[11px] font-bold"
+                className="hw-btn px-2"
                 onClick={() => setZoom(i)}
               >
-                ÉDITER
+                Éditer
               </button>
               <StemEnhanceMenu
                 stemName={stems[i].name}

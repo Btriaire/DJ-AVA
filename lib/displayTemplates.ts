@@ -7,6 +7,7 @@ export interface DisplayTemplate {
   modules: Record<string, boolean>;
   view: TemplateView;
   deckClosed: { A: boolean; B: boolean };
+  rack?: unknown; // the arrangement of the rack, read with cleanRack
 }
 
 export function loadTemplates(): DisplayTemplate[] {
@@ -25,7 +26,7 @@ export function loadTemplates(): DisplayTemplate[] {
           typeof item.modules === "object" &&
           item.modules !== null &&
           "view" in item &&
-          ["console", "studio", "platine", "playlist"].includes(item.view as string) &&
+          ["console", "studio", "platine", "playlist", "atelier"].includes(item.view as string) &&
           "deckClosed" in item &&
           typeof item.deckClosed === "object" &&
           item.deckClosed !== null
@@ -42,6 +43,7 @@ export function loadTemplates(): DisplayTemplate[] {
             modules,
             view: item.view as TemplateView,
             deckClosed,
+            ...("rack" in item ? { rack: item.rack } : {}),
           };
         }
         return null;
@@ -65,7 +67,8 @@ export function newTemplate(
   name: string,
   modules: Record<string, boolean>,
   view: TemplateView,
-  deckClosed: { A: boolean; B: boolean }
+  deckClosed: { A: boolean; B: boolean },
+  rack?: unknown
 ): DisplayTemplate {
   return {
     id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`,
@@ -74,5 +77,6 @@ export function newTemplate(
     modules,
     view,
     deckClosed,
+    rack,
   };
 }

@@ -1,5 +1,6 @@
 // What a club mixer adds around the decks: headphone pre-listen (CUE), crossfader curves, a microphone
 // with talkover, and the history of the set.
+import { tickEvery } from "./perEngine";
 import type { Deck } from "./Deck";
 import { emitDj } from "./djEvents";
 
@@ -18,6 +19,7 @@ export function xfGains(x: number, curve: XfCurve): [number, number] {
 
 export interface SetEntry { at: number; deck: "A" | "B"; name: string; bpm: number }
 interface ConsoleEngine {
+  lifeSignal: AbortSignal;
   ctx: AudioContext;
   deckA: Deck;
   deckB: Deck;
@@ -77,7 +79,7 @@ export class DjConsole {
     this.dest = c.createMediaStreamDestination();
     this.level.connect(this.dest);
     this.applyCue();
-    setInterval(() => this.tick(), 30);
+    tickEvery(e, 30, () => this.tick());
   }
 
   setCue(side: "A" | "B", on: boolean) { this.cue[side] = on; this.applyCue(); }

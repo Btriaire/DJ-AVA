@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef } from "react";
+import { LAMP } from "@/lib/lamp";
 import type { EqView } from "@/lib/audio/Rack";
 import { EQ_FREQS } from "@/lib/audio/Rack";
 import { PAD, makeGeom, clampDb, fmtFreq, nodeHue, nearestNode, smoothDeltas, traceValues, type Geom } from "@/lib/audio/eqGraphGeom";
@@ -61,7 +62,7 @@ export function EqGraph({ eq, color, sampleRate, active, onEdit }: { eq: EqView;
       ctx.fillRect(0, 0, g.W, g.H);
 
       const freqs = [20, 30, 40, 50, 60, 80, 100, 200, 300, 400, 500, 600, 800, 1000, 2000, 3000, 4000, 5000, 6000, 8000, 10000, 20000];
-      ctx.font = "bold 12px sans-serif";
+      ctx.font = "700 12px Helvetica Neue, Arial, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "bottom";
 
@@ -75,7 +76,7 @@ export function EqGraph({ eq, color, sampleRate, active, onEdit }: { eq: EqView;
         ctx.stroke();
 
         if (MAJOR[f]) {
-          ctx.fillStyle = "#6b7280";
+          ctx.fillStyle = "#b9bfc9";
           ctx.fillText(MAJOR[f], x, g.H - PAD.b + 10);
         }
       });
@@ -91,7 +92,7 @@ export function EqGraph({ eq, color, sampleRate, active, onEdit }: { eq: EqView;
         ctx.stroke();
 
         if (db !== 0) {
-          ctx.fillStyle = "#6b7280";
+          ctx.fillStyle = "#b9bfc9";
           ctx.fillText(db > 0 ? `+${db}` : `${db}`, PAD.l - 5, y);
         }
       }
@@ -226,7 +227,7 @@ export function EqGraph({ eq, color, sampleRate, active, onEdit }: { eq: EqView;
         ctx.fill();
 
         ctx.fillStyle = "#ffffff";
-        ctx.font = "11px sans-serif";
+        ctx.font = "11px Helvetica Neue, Arial, sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(text, x, y - 25);
@@ -240,11 +241,11 @@ export function EqGraph({ eq, color, sampleRate, active, onEdit }: { eq: EqView;
       ctx.fillStyle = "rgba(5,8,13,0.55)";
       ctx.fillRect(PAD.l, PAD.t, g.plotW, g.plotH);
 
-      ctx.fillStyle = "#fbbf24";
-      ctx.font = "bold 12px sans-serif";
+      ctx.fillStyle = LAMP;
+      ctx.font = "700 12px Helvetica Neue, Arial, sans-serif";
       ctx.textAlign = "right";
       ctx.textBaseline = "top";
-      ctx.fillText("BYPASS", g.W - PAD.r - 5, PAD.t + 5);
+      ctx.fillText("Bypass", g.W - PAD.r - 5, PAD.t + 5);
     };
 
     const draw = (ctx: CanvasRenderingContext2D, g: Geom) => {

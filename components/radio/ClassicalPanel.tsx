@@ -22,14 +22,14 @@ export function ClassicalPanel(props: ClassicalPanelProps) {
     : COMPOSERS.filter(c => eras.includes(c.era));
 
   return (
-    <section className="prep-card flex flex-col gap-4 p-4">
+    <section className="hw-panel flex flex-col gap-4 p-4">
       <div>
-        <h3 className="text-[11px] font-black uppercase tracking-[0.2em] text-neutral-200">Musique classique</h3>
-        <p className="text-[12px] text-neutral-400">Choisis des compositeurs : la radio cherche leurs pièces les plus connues, avec des enchaînements longs et doux. « Régénérer » en propose d&apos;autres.</p>
+        <h3 className="hw-cap">Musique classique</h3>
+        <p className="text-[12px] text-neutral-200">Choisis des compositeurs : la radio cherche leurs pièces les plus connues, avec des enchaînements longs et doux. « Régénérer » en propose d&apos;autres.</p>
       </div>
 
       <div>
-        <p className="text-[10px] uppercase tracking-[0.15em] text-neutral-500">Époque</p>
+        <p className="hw-cap">Époque</p>
         <div className="flex flex-wrap gap-2">
           {Object.keys(ERA_LABEL).map(era => (
             <button
@@ -37,11 +37,8 @@ export function ClassicalPanel(props: ClassicalPanelProps) {
               type="button"
               aria-pressed={eras.includes(era as Era)}
               onClick={() => onEras(eras.includes(era as Era) ? eras.filter(e => e !== era) : [...eras, era as Era])}
-              className="rounded-full border px-3 py-1 text-[11px] font-semibold"
-              style={{
-                borderColor: eras.includes(era as Era) ? "var(--prep-accent)" : "var(--prep-line)",
-                backgroundColor: eras.includes(era as Era) ? "color-mix(in srgb, var(--prep-accent) 14%, transparent)" : "transparent"
-              }}
+              className={`hw-btn px-3 ${eras.includes(era as Era) ? "hw-btn-on" : ""}`}
+             
             >
               {ERA_LABEL[era as Era]}
             </button>
@@ -50,11 +47,8 @@ export function ClassicalPanel(props: ClassicalPanelProps) {
             type="button"
             aria-pressed={eras.length === 0}
             onClick={() => onEras([])}
-            className="rounded-full border px-3 py-1 text-[11px] font-semibold"
-            style={{
-              borderColor: eras.length === 0 ? "var(--prep-accent)" : "var(--prep-line)",
-              backgroundColor: eras.length === 0 ? "color-mix(in srgb, var(--prep-accent) 14%, transparent)" : "transparent"
-            }}
+            className={`hw-btn px-3 ${eras.length === 0 ? "hw-btn-on" : ""}`}
+           
           >
             Toutes
           </button>
@@ -62,7 +56,7 @@ export function ClassicalPanel(props: ClassicalPanelProps) {
       </div>
 
       <div>
-        <p className="text-[10px] uppercase tracking-[0.15em] text-neutral-500">Compositeurs</p>
+        <p className="hw-cap">Compositeurs</p>
         <div className="flex flex-wrap gap-2">
           {filteredComposers.map(composer => {
             const isChosen = chosen.some(c => c.toLowerCase() === composer.name.toLowerCase());
@@ -73,16 +67,13 @@ export function ClassicalPanel(props: ClassicalPanelProps) {
                 aria-pressed={isChosen}
                 disabled={locked}
                 onClick={() => onToggleComposer(composer.name)}
-                className="flex items-center gap-1 rounded-full border px-3 py-1 text-[11px] font-semibold"
-                style={{
-                  borderColor: isChosen ? "var(--prep-accent)" : "var(--prep-line)",
-                  backgroundColor: isChosen ? "color-mix(in srgb, var(--prep-accent) 14%, transparent)" : "transparent"
-                }}
+                className={`hw-btn flex items-center gap-1 px-3 ${isChosen ? "hw-btn-on" : ""}`}
+               
                 title={`${composer.name} : ${composer.works.length} pièces${isChosen ? " (déjà dans ta radio)" : ""}`}
               >
                 {isChosen && <Icon name="check" size={12} />}
                 {composer.name}
-                <span className="text-[10px] font-mono">{composer.works.length}</span>
+                <span className="text-[12px] font-mono">{composer.works.length}</span>
               </button>
             );
           })}
@@ -90,7 +81,7 @@ export function ClassicalPanel(props: ClassicalPanelProps) {
       </div>
 
       <div>
-        <p className="text-[10px] uppercase tracking-[0.15em] text-neutral-500">Instrument</p>
+        <p className="hw-cap">Instrument</p>
         <div className="prep-seg" role="group" aria-label="Instrument">
           <button
             type="button"
@@ -113,7 +104,7 @@ export function ClassicalPanel(props: ClassicalPanelProps) {
       </div>
 
       <div>
-        <p className="text-[10px] uppercase tracking-[0.15em] text-neutral-500">Ambiance</p>
+        <p className="hw-cap">Ambiance</p>
         <div className="prep-seg" role="group" aria-label="Ambiance">
           <button
             type="button"
@@ -133,7 +124,7 @@ export function ClassicalPanel(props: ClassicalPanelProps) {
             </button>
           ))}
         </div>
-        <p className="text-[11px] text-neutral-500">L&apos;instrument et l&apos;ambiance passent en premier ; s&apos;il n&apos;y a pas assez de pièces, la radio complète avec d&apos;autres.</p>
+        <p className="text-[12px] text-neutral-200">L&apos;instrument et l&apos;ambiance passent en premier ; s&apos;il n&apos;y a pas assez de pièces, la radio complète avec d&apos;autres.</p>
       </div>
     </section>
   );

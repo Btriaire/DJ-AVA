@@ -15,12 +15,13 @@ export async function separateStems(
   onPhase?.("Préparation");
   const bytes = await encodeWav(buf, 24).arrayBuffer();
   const local = await sha1Hex16(bytes);
+  let over = false; // an answer that comes back after the end must not bring the progress back
   const timer = setInterval(async () => {
     try {
       const res = await fetch(`/api/stems/progress?hash=${local}&model=${model}&wav=1`);
       if (res.ok) {
         const data = await res.json() as { progress: number | null };
-        onProgress(data.progress ?? null);
+        if (!over) onProgress(data.progress ?? null);
       }
     } catch {}
   }, 1000);
@@ -43,16 +44,17 @@ export async function separateStems(
     const hash = data.hash || local;
     return { hash, stems: await loadStemsByHash(ctx, hash, model, data.stems, signal) };
   } finally {
+    over = true;
     clearInterval(timer);
   }
 }
 
 // Downloads and decodes stems already separated on the server (cache key = hash),
 // e.g. to bring back stems that were released from memory.
-export async function loadStemsByHash(ctx: BaseAudioContext, hash: string, model: StemModel, names: string[], signal?: AbortSignal): Promise<Stem[]> {
+export async function loadStemsByHash(ctx: BaseAudioContext, hash: string, model: StemModel, names: string[], signal?: AbortSignal, qs = "&wav=1"): Promise<Stem[]> {
   const stems: Stem[] = [];
   for (const name of names) {
-    const r = await fetch(`/api/stems/${hash}/${name}?model=${model}&wav=1`, { signal });
+    const r = await fetch(`/api/stems/${hash}/${name}?model=${model}${qs}`, { signal });
     if (!r.ok) {
       throw new Error(`Stem introuvable : ${name}`);
     }

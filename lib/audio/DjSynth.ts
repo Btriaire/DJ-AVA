@@ -6,35 +6,35 @@ import { degreeToMidi, chordDegrees, arpSequence, midiFreq, type ScaleId, type C
 export type DjPresetId = "sub" | "reese" | "acid" | "wobble" | "stab" | "pluck" | "pad" | "lead";
 export interface DjOsc { type: OscillatorType; detune: number; octave: number; gain: number; pan: number }
 export interface DjPreset {
-  id: DjPresetId; label: string; color: string; glyph: string; title: string; mono: boolean;
+  id: DjPresetId; label: string; color: string; title: string; mono: boolean;
   oscs: DjOsc[]; sub: number;
   cutoff: number; reso: number; env: number; envDecay: number;
   a: number; d: number; s: number; r: number; glide: number; drive: number;
   wobble: number; wobbleDiv: number; octave: number; level: number;
 }
 export const DJ_PRESETS: DjPreset[] = [
-  { id: "sub", label: "SUB", color: "#38bdf8", glyph: "●", title: "Basse sinus profonde pour les clubs", mono: true,
+  { id: "sub", label: "Sub", color: "#38bdf8", title: "Basse sinus profonde pour les clubs", mono: true,
     oscs: [{ type: "sine", detune: 0, octave: 0, gain: 0.9, pan: 0 }, { type: "triangle", detune: 0, octave: 0, gain: 0.18, pan: 0 }],
     sub: 0, cutoff: 0.38, reso: 0.05, env: 0.12, envDecay: 0.15, a: 0.004, d: 0.25, s: 0.9, r: 0.12, glide: 0.04, drive: 0.25, wobble: 0, wobbleDiv: 3, octave: -2, level: 0.36 },
-  { id: "reese", label: "REESE", color: "#a78bfa", glyph: "≋", title: "Basse saturée à trois dents de scie désaccordées", mono: true,
+  { id: "reese", label: "Reese", color: "#a78bfa", title: "Basse saturée à trois dents de scie désaccordées", mono: true,
     oscs: [{ type: "sawtooth", detune: -18, octave: 0, gain: 0.4, pan: -0.5 }, { type: "sawtooth", detune: 0, octave: 0, gain: 0.4, pan: 0 }, { type: "sawtooth", detune: 18, octave: 0, gain: 0.4, pan: 0.5 }],
     sub: 0.5, cutoff: 0.42, reso: 0.2, env: 0.25, envDecay: 0.4, a: 0.01, d: 0.4, s: 0.8, r: 0.25, glide: 0.05, drive: 0.35, wobble: 0, wobbleDiv: 3, octave: -1, level: 0.4 },
-  { id: "acid", label: "ACID", color: "#a3e635", glyph: "∿", title: "Basse acide résonante façon 303", mono: true,
+  { id: "acid", label: "Acid", color: "#a3e635", title: "Basse acide résonante façon 303", mono: true,
     oscs: [{ type: "sawtooth", detune: 0, octave: 0, gain: 0.8, pan: 0 }],
     sub: 0, cutoff: 0.22, reso: 0.75, env: 0.7, envDecay: 0.18, a: 0.002, d: 0.22, s: 0.25, r: 0.08, glide: 0.07, drive: 0.4, wobble: 0, wobbleDiv: 3, octave: -1, level: 0.9 },
-  { id: "wobble", label: "WOBBLE", color: "#fb923c", glyph: "≈", title: "Basse dubstep dont le filtre pulse au tempo", mono: true,
+  { id: "wobble", label: "Wobble", color: "#fb923c", title: "Basse dubstep dont le filtre pulse au tempo", mono: true,
     oscs: [{ type: "sawtooth", detune: -10, octave: 0, gain: 0.4, pan: -0.3 }, { type: "sawtooth", detune: 10, octave: 0, gain: 0.4, pan: 0.3 }, { type: "square", detune: 0, octave: 0, gain: 0.25, pan: 0 }],
     sub: 0.5, cutoff: 0.3, reso: 0.45, env: 0.1, envDecay: 0.2, a: 0.005, d: 0.3, s: 0.9, r: 0.12, glide: 0.03, drive: 0.5, wobble: 0.75, wobbleDiv: 3, octave: -1, level: 0.32 },
-  { id: "stab", label: "STAB", color: "#fbbf24", glyph: "◆", title: "Accord court de house / rave", mono: false,
+  { id: "stab", label: "Stab", color: "#fbbf24", title: "Accord court de house / rave", mono: false,
     oscs: [{ type: "sawtooth", detune: -22, octave: 0, gain: 0.3, pan: -0.6 }, { type: "sawtooth", detune: -8, octave: 0, gain: 0.3, pan: -0.2 }, { type: "sawtooth", detune: 8, octave: 0, gain: 0.3, pan: 0.2 }, { type: "sawtooth", detune: 22, octave: 0, gain: 0.3, pan: 0.6 }, { type: "square", detune: 0, octave: 0, gain: 0.15, pan: 0 }],
     sub: 0, cutoff: 0.55, reso: 0.25, env: 0.5, envDecay: 0.22, a: 0.002, d: 0.26, s: 0, r: 0.14, glide: 0, drive: 0.3, wobble: 0, wobbleDiv: 3, octave: 0, level: 0.75 },
-  { id: "pluck", label: "PLUCK", color: "#fdba74", glyph: "♪", title: "Note pincée courte et mélodique", mono: false,
+  { id: "pluck", label: "Pluck", color: "#fdba74", title: "Note pincée courte et mélodique", mono: false,
     oscs: [{ type: "triangle", detune: 0, octave: 0, gain: 0.6, pan: 0 }, { type: "sawtooth", detune: 7, octave: 0, gain: 0.35, pan: 0 }],
     sub: 0, cutoff: 0.5, reso: 0.2, env: 0.6, envDecay: 0.16, a: 0.001, d: 0.35, s: 0, r: 0.2, glide: 0, drive: 0.1, wobble: 0, wobbleDiv: 3, octave: 0, level: 1.0 },
-  { id: "pad", label: "PAD", color: "#60a5fa", glyph: "▬", title: "Nappe lente et large pour les ambiances", mono: false,
+  { id: "pad", label: "Pad", color: "#60a5fa", title: "Nappe lente et large pour les ambiances", mono: false,
     oscs: [{ type: "sawtooth", detune: -12, octave: 0, gain: 0.28, pan: -0.7 }, { type: "sawtooth", detune: 0, octave: 0, gain: 0.28, pan: 0 }, { type: "sawtooth", detune: 12, octave: 0, gain: 0.28, pan: 0.7 }, { type: "triangle", detune: 0, octave: 0, gain: 0.25, pan: 0 }],
     sub: 0, cutoff: 0.45, reso: 0.12, env: 0.15, envDecay: 1, a: 0.55, d: 1, s: 0.8, r: 1.3, glide: 0, drive: 0.05, wobble: 0, wobbleDiv: 3, octave: 0, level: 1.1 },
-  { id: "lead", label: "LEAD", color: "#ff6a3d", glyph: "▲", title: "Lead brillant pour les mélodies", mono: true,
+  { id: "lead", label: "Lead", color: "#ff6a3d", title: "Lead brillant pour les mélodies", mono: true,
     oscs: [{ type: "sawtooth", detune: -9, octave: 0, gain: 0.4, pan: -0.3 }, { type: "sawtooth", detune: 9, octave: 0, gain: 0.4, pan: 0.3 }, { type: "square", detune: 0, octave: 1, gain: 0.12, pan: 0 }],
     sub: 0, cutoff: 0.62, reso: 0.3, env: 0.35, envDecay: 0.3, a: 0.01, d: 0.22, s: 0.7, r: 0.3, glide: 0.05, drive: 0.25, wobble: 0, wobbleDiv: 3, octave: 1, level: 0.8 },
 ];

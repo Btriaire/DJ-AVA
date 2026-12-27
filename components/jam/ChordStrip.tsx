@@ -31,21 +31,20 @@ export function ChordStrip({ data, color }: { data: () => ChordView | null; colo
       const pc = Number(el.dataset.pc);
       const isActive = d.pcs.includes(pc);
       const isBlack = el.dataset.black === "1";
-      el.style.background = isActive ? (isBlack ? color : "white") : (isBlack ? "#1a1a1d" : "#e8e6e0");
-      el.style.boxShadow = isActive ? `0 0 8px ${color}` : "none";
+      el.style.background = isActive ? color : (isBlack ? "#1a1a1d" : "#e8e6e0");
     });
     const keyTextEl = root.querySelector<HTMLElement>('[data-role="key-text"]');
     if (keyTextEl) keyTextEl.textContent = d.key;
   });
 
   return (
-    <div ref={rootRef} className="flex items-center gap-4 rounded-lg bg-black/30 px-3 py-2">
+    <div ref={rootRef} className="hw-screen flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2">
       <div>
-        <div className="text-[9px] font-black uppercase tracking-[0.2em] text-neutral-400">ACCORD</div>
+        <div className="hw-cap">Accord</div>
         <div data-role="now" className="text-3xl font-black text-white min-w-[4.5rem]">—</div>
       </div>
       <div>
-        <div className="text-[9px] font-black uppercase tracking-[0.2em] text-neutral-400">ENSUITE</div>
+        <div className="hw-cap">Ensuite</div>
         <div className="flex gap-2">
           {[0, 1, 2].map(i => (
             <div key={i} data-role={`next${i}`} className={`text-sm font-bold ${i === 0 ? "text-neutral-100" : "text-neutral-300"}`} />

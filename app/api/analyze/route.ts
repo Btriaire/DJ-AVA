@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { analyzeAudio, convertToWav } from '@/lib/serverAnalyze';
 import { tmpdir } from 'node:os';
-import { mkdir, mkdtemp, writeFile, readFile, unlink, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, writeFile, readFile, rm } from 'node:fs/promises';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -20,8 +20,8 @@ export async function POST(req: NextRequest) {
   let tempDir: string | null = null;
   try {
     await mkdir(cacheDir, { recursive: true });
-    const cached = await readFile(cachePath, 'utf-8').catch(() => null);
-    if (cached) return NextResponse.json({ ...JSON.parse(cached), hash });
+    const cached = await readFile(cachePath, 'utf-8').then(JSON.parse).catch(() => null); // absent or half written: analysed again
+    if (cached) return NextResponse.json({ ...cached, hash });
 
     tempDir = await mkdtemp(join(tmpdir(), 'audio-'));
     const inputPath = join(tempDir, 'input');

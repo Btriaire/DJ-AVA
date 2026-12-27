@@ -15,7 +15,26 @@ export class SampledKit {
     this.out = new GainNode(ctx, { gain: 0.9 });
   }
 
+  // kits made in memory (the song's own hits): registered once, loaded at once; registering again replaces the sounds
+  private memory = new Map<string, Partial<Record<DrumPart, AudioBuffer>>>();
+  // `takes`: other recordings of the same part, played in turn after the first (a hit is never the same twice in a row)
+  private takes = new Map<string, Partial<Record<DrumPart, AudioBuffer[]>>>();
+  register(id: string, parts: Partial<Record<DrumPart, AudioBuffer>>, takes?: Partial<Record<DrumPart, AudioBuffer[]>>): void {
+    this.memory.set(id, parts);
+    if (takes) this.takes.set(id, takes); else this.takes.delete(id);
+    if (this.current === id) { this.buffers = { ...parts }; this.failed = !this.ready(); }
+  }
+  private pick(part: DrumPart): AudioBuffer | undefined {
+    const t = this.current ? this.takes.get(this.current)?.[part] : undefined;
+    return t && t.length > 1 ? t[this.rr++ % t.length] : this.buffers[part];
+  }
+
   async load(id: string): Promise<boolean> {
+    const mem = this.memory.get(id);
+    if (mem) {
+      this.current = id; this.failed = false; this.buffers = { ...mem }; this.sfzParts = {};
+      return this.ready();
+    }
     if (id === this.current) return this.ready();
 
     const kit = drumKit(id);
@@ -169,7 +188,7 @@ export class SampledKit {
       buffer = r ? s.buffers.get(r) : undefined;
       gain = (0.35 + 0.65 * vel) * 10 ** ((r?.volume ?? 0) / 20);
     } else {
-      buffer = this.buffers[part];
+      buffer = this.pick(part);
       gain = vel;
     }
     return buffer ? { buffer, gain } : null;
@@ -190,7 +209,7 @@ export class SampledKit {
       buffer = r ? s.buffers.get(r) : undefined;
       gain = (0.35 + 0.65 * vel) * 10 ** ((r?.volume ?? 0) / 20);
     } else {
-      buffer = this.buffers[part];
+      buffer = this.pick(part);
       gain = vel;
     }
     if (!buffer) return;

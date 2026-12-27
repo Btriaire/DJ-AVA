@@ -41,13 +41,6 @@ export function SourcePads({ sources, value, onChange }: SourcePadProps) {
               boxShadow: `0 0 4px ${glow}`,
             }
           : { backgroundColor: "#2d2d2d" };
-        const padStyle = active
-          ? {
-              backgroundColor: `color-mix(in oklch, ${glow} 22%, transparent)`,
-              borderColor: glow,
-              boxShadow: `0 0 6px ${glow}`,
-            }
-          : undefined;
 
         return (
           <button
@@ -58,10 +51,8 @@ export function SourcePads({ sources, value, onChange }: SourcePadProps) {
             tabIndex={active ? 0 : -1}
             ref={(el) => { btnRefs.current[i] = el; }}
             onClick={() => onChange(src.id)}
-            className={`min-h-11 rounded-md border px-2 text-left text-[11px] font-bold
-              ${active ? "" : "border-neutral-700 bg-neutral-900 text-neutral-300 hover:bg-neutral-800"}
-              focus-visible:ring-2 focus-visible:ring-white/60`}
-            style={padStyle}
+            className="hw-btn px-2 text-left"
+            style={{ ["--led" as string]: glow }}
           >
             <span
               className="inline-block mr-2 h-2 w-2 rounded-full"
@@ -94,28 +85,19 @@ export function TargetTiles({
     <div className="space-y-2">
       {groups.map((g) => (
         <div key={g.title} role="group" aria-label={g.title}>
-          <div className="text-[10px] font-black uppercase tracking-[0.18em] text-neutral-500">
+          <div className="hw-cap">
             {g.title}
           </div>
           {g.kinds.map((k) => {
             const active = k === value;
-            const tileStyle = active
-              ? {
-                  backgroundColor: `color-mix(in oklch, ${color} 22%, transparent)`,
-                  borderColor: color,
-                  boxShadow: `0 0 6px ${color}`,
-                }
-              : undefined;
             return (
               <button
                 key={k}
                 type="button"
                 aria-pressed={active}
                 onClick={() => onChange(k)}
-                className={`flex min-h-11 w-full items-center gap-2 rounded-md border px-2 text-left
-                  ${active ? "" : "border-neutral-700 bg-neutral-900 text-neutral-300 hover:bg-neutral-800"}
-                  focus-visible:ring-2 focus-visible:ring-white/60`}
-                style={tileStyle}
+                className="hw-btn flex w-full items-center gap-2 px-2 text-left"
+                style={{ ["--led" as string]: color }}
               >
                 <DeviceIcon kind={k} />
                 <span className="truncate text-[11px]">{label(k)}</span>

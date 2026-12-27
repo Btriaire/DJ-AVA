@@ -434,11 +434,7 @@ export class VoiceExtractorEngine {
 
   dispose() {
     this.teardown();
-    try {
-      this.ctx.close();
-    } catch {
-      /* already closed */
-    }
+    void this.ctx.close().catch(() => {}); // already closed
   }
 }
 

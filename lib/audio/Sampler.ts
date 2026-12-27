@@ -89,7 +89,7 @@ export class Sampler {
   private limiter: DynamicsCompressorNode; // tames peaks so we can push volume hot
   private reverb: ConvolverNode;
   private active: ({ src: AudioBufferSourceNode; gain: GainNode } | null)[];
-  private reversedCache = new Map<AudioBuffer, AudioBuffer>();
+  private reversedCache = new WeakMap<AudioBuffer, AudioBuffer>(); // a pad that goes away takes its reversed copy with it
 
   // --- per-pad step sequencer (16th notes) ---
   // patterns are always stored at MAX length; seqSteps is the active loop length

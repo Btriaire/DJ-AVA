@@ -1,9 +1,12 @@
 "use client";
+import { useHeldKeys } from "./heldKeys";
+import { LAMP } from "@/lib/lamp";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { askText } from "@/lib/ask";
 import { useIsClient } from "@/lib/useIsClient";
 import { DJEngine } from "@/lib/audio/engine";
 import { loadPadPresets, savePadPresets, type Sampler } from "@/lib/audio/Sampler";
-import { Knob } from "./Knob";
+import { HwKnob as Knob } from "./hw/HwKnob";
 import { useFrameLoop } from "./frameLoop";
 
 interface Props {
@@ -11,7 +14,6 @@ interface Props {
 }
 
 // single luminous-yellow used by every per-pad potentiometer
-const PAD_YELLOW = "#ffe000";
 
 // one-octave note names for the Key-Shift pad keyboard
 const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B", "C"];
@@ -54,10 +56,10 @@ function WaveformEditor({
 
     const peaks = pad.peaks;
     if (!peaks) {
-      ctx.fillStyle = "#3a3a3a";
-      ctx.font = "11px ui-monospace, monospace";
+      ctx.fillStyle = "#c8ccd2";
+      ctx.font = "11px ui-monospace, Menlo, monospace";
       ctx.textAlign = "center";
-      ctx.fillText("— pad vide —", w / 2, h / 2);
+      ctx.fillText("Pad vide", w / 2, h / 2);
       return;
     }
     const n = peaks.amp.length;
@@ -107,20 +109,20 @@ function WaveformEditor({
     ctx.fillRect(0, 0, sx, h);
     ctx.fillRect(ex, 0, w - ex, h);
     // trim handles
-    ctx.fillStyle = "#ffcc00";
+    ctx.fillStyle = LAMP;
     ctx.fillRect(sx - 1, 0, 2, h);
     ctx.fillRect(sx - 5, 0, 10, 7);
-    ctx.fillStyle = "#ffcc00";
+    ctx.fillStyle = LAMP;
     ctx.fillRect(ex - 1, 0, 2, h);
     ctx.fillRect(ex - 5, 0, 10, 7);
     // cue markers
     pad.cues.forEach((c, idx) => {
       const x = c * w;
-      ctx.fillStyle = "#facc15";
+      ctx.fillStyle = LAMP;
       ctx.fillRect(x - 1, 0, 2, h);
       ctx.fillRect(x, h - 11, 11, 11);
       ctx.fillStyle = "#000";
-      ctx.font = "bold 8px ui-monospace, monospace";
+      ctx.font = "700 10px ui-monospace, Menlo, monospace";
       ctx.textAlign = "left";
       ctx.fillText(String(idx + 1), x + 2.5, h - 2.5);
     });
@@ -159,35 +161,34 @@ function WaveformEditor({
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center gap-2">
-        <span className="text-[9px] font-bold uppercase tracking-wider text-neutral-500">
+        <span className="hw-cap">
           Forme d&apos;onde
         </span>
         {pad.bpm > 0 && (
-          <span className="rounded bg-black/50 px-1.5 py-0.5 font-mono text-[9px] text-amber-300">
+          <span className="rounded bg-black/50 px-1.5 py-0.5 font-mono text-[10px] text-led">
             {pad.bpm} BPM
           </span>
         )}
-        <span className="font-mono text-[9px] text-neutral-600">
+        <span className="font-mono text-[10px] text-neutral-600">
           trim {Math.round(pad.start * 100)}–{Math.round(pad.end * 100)}%
         </span>
         <div className="ml-auto flex items-center gap-1.5">
           <button
             onClick={() => setCueMode((c) => !c)}
-            className={`spd-btn px-1.5 text-[10px] ${cueMode ? "spd-btn-on" : ""}`}
-            style={{ ["--led" as string]: "#facc15" }}
+            className={`hw-btn px-1.5 ${cueMode ? "hw-btn-on" : ""}`}
             title="Active puis clique la forme d'onde pour poser un point de repère (cue)"
           >
-            ✚ SET CUE
+            Set CUE
           </button>
           <button
             onClick={() => {
               sampler.clearCues(sel);
               onChange();
             }}
-            className="spd-btn px-1.5 text-[10px]"
+            className="hw-btn px-1.5"
             title="Effacer les cues"
           >
-            CLR CUE
+            Effacer les repères
           </button>
           <button
             onClick={() => {
@@ -195,16 +196,16 @@ function WaveformEditor({
               sampler.setParam(sel, "end", 1);
               onChange();
             }}
-            className="spd-btn px-1.5 text-[10px]"
+            className="hw-btn px-1.5"
             title="Réinitialiser le trim sur tout le sample"
           >
-            ⤢ FULL
+            Entier
           </button>
         </div>
       </div>
       <canvas
         ref={canvasRef}
-        className="h-24 w-full touch-none rounded-md border border-[#3a1414] bg-black"
+        className="h-24 w-full touch-none rounded-md border border-line bg-black"
         style={{ cursor: cueMode ? "copy" : "ew-resize" }}
         onPointerDown={onDown}
         onPointerMove={onMove}
@@ -219,8 +220,7 @@ function WaveformEditor({
               <button
                 key={`s${k}`}
                 onMouseDown={() => sampler.playSlice(sel, k)}
-                className="spd-btn px-1.5 text-[10px]"
-                style={{ ["--led" as string]: "#5ac8ff" }}
+                className="hw-btn px-1.5"
                 title={`Jouer la tranche ${k + 1}`}
               >
                 ▷{k + 1}
@@ -230,8 +230,7 @@ function WaveformEditor({
             <button
               key={`c${k}`}
               onMouseDown={() => sampler.playCue(sel, k)}
-              className="spd-btn px-1.5 text-[10px]"
-              style={{ ["--led" as string]: "#facc15" }}
+              className="hw-btn px-1.5"
               title={`Jouer le cue ${k + 1}`}
             >
               ◆{k + 1}
@@ -276,8 +275,8 @@ export function SamplerPanel({ engine }: Props) {
   const storedPresets = useMemo(() => (isClient ? loadPadPresets() : {}), [isClient]);
   const presets = presetsOverride ?? storedPresets;
   const [seqMenu, setSeqMenu] = useState(false);
-  function saveSeqPreset() {
-    const name = prompt("Nom de la séquence :")?.trim();
+  async function saveSeqPreset() {
+    const name = await askText("Nom de la séquence");
     if (!name) return;
     const all = { ...loadPadPresets(), [name]: sampler.exportPattern() };
     savePadPresets(all);
@@ -340,25 +339,12 @@ export function SamplerPanel({ engine }: Props) {
   };
 
   // play pads from the computer keyboard (1-9), like the synth's note keys
-  useEffect(() => {
-    const isTyping = () => {
-      const el = document.activeElement as HTMLElement | null;
-      if (!el) return false;
-      const tag = el.tagName;
-      return tag === "INPUT" || tag === "TEXTAREA" || el.isContentEditable;
-    };
-    const kd = (e: KeyboardEvent) => {
-      if (e.repeat || isTyping()) return;
-      const i = PAD_KEYS[e.code];
-      if (i !== undefined) {
-        e.preventDefault();
-        trigger(i);
-      }
-    };
-    window.addEventListener("keydown", kd);
-    return () => window.removeEventListener("keydown", kd);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  useHeldKeys(true, (e) => {
+    const i = PAD_KEYS[e.code];
+    if (i === undefined) return;
+    if (!e.repeat) trigger(i);
+    return true;
+  });
 
   const grab = (deck: "A" | "B") => {
     const slot = engine.grabToSampler(deck, 4);
@@ -382,26 +368,26 @@ export function SamplerPanel({ engine }: Props) {
   };
 
   return (
-    <div ref={rootRef} className="zoom-zone hw-screwed spd-chassis flex flex-col gap-3 p-4">
+    <div ref={rootRef} className="zoom-zone flex flex-col gap-3 p-4">
       {/* ===== tools strip (moved up: LCD + per-pad FX knobs + REV/LOOP/GRAB) ===== */}
-      <div className="spd-strip order-1 flex items-stretch gap-3 p-2">
+      <div className="hw-recess order-1 flex flex-wrap items-stretch gap-3 p-2">
         {/* LCD */}
-        <div className="spd-lcd flex shrink-0 flex-col justify-center px-3 py-1.5">
-          <span className="font-mono text-2xl font-bold leading-none text-orange-400">
+        <div className="hw-screen flex shrink-0 flex-col justify-center px-3 py-1.5">
+          <span className="font-mono text-2xl font-bold leading-none text-led">
             {padNo}
           </span>
-          <span className="max-w-[110px] truncate text-[11px] font-semibold text-amber-300">
+          <span className="max-w-[110px] truncate text-[11px] font-bold text-led">
             {pad.name}
           </span>
-          <div className="mt-0.5 flex gap-1 text-[8px] font-bold uppercase">
-            <span className={pad.reverse ? "text-red-400" : "text-neutral-600"}>REV</span>
-            <span className={pad.loop ? "text-[#ffcc00]" : "text-neutral-600"}>LOOP</span>
-            <span className={pad.reverb > 0.01 ? "text-[#ffcc00]" : "text-neutral-600"}>VERB</span>
+          <div className="mt-0.5 flex gap-1 text-[10px] font-bold uppercase">
+            <span className={pad.reverse ? "text-bad" : "text-neutral-600"}>Rev</span>
+            <span className={pad.loop ? "text-led" : "text-neutral-600"}>Loop</span>
+            <span className={pad.reverb > 0.01 ? "text-led" : "text-neutral-600"}>Verb</span>
           </div>
         </div>
 
         {/* master pad volume (global) */}
-        <div className="flex shrink-0 flex-col items-center justify-center border-l border-r border-[#3a1414] px-3">
+        <div className="flex shrink-0 flex-col items-center justify-center border-l border-r border-line px-3">
           <Knob
             label="Volume"
             value={vol}
@@ -409,17 +395,16 @@ export function SamplerPanel({ engine }: Props) {
             max={2}
             defaultValue={1.3}
             size={68}
-            color="#ffcc00"
             format={(v) => `${Math.round(v * 100)}%`}
             onChange={setMasterVol}
           />
-          <span className="mt-0.5 text-[8px] font-bold uppercase tracking-wider text-neutral-500">
+          <span className="hw-cap mt-0.5">
             Pads
           </span>
         </div>
 
         {/* per-pad effect knobs — uniform luminous yellow, lit voyant when in use */}
-        <div className="flex flex-1 items-center justify-center gap-8">
+        <div className="flex flex-1 flex-wrap items-center gap-x-8 gap-y-2 pl-4">
           <Knob
             label="Pitch"
             value={pad.pitch}
@@ -427,8 +412,6 @@ export function SamplerPanel({ engine }: Props) {
             max={12}
             defaultValue={0}
             size={48}
-            color={PAD_YELLOW}
-            led
             format={(v) => `${v > 0 ? "+" : ""}${v.toFixed(0)}st`}
             onChange={(v) => setP("pitch", v)}
           />
@@ -439,8 +422,6 @@ export function SamplerPanel({ engine }: Props) {
             max={1}
             defaultValue={0}
             size={48}
-            color={PAD_YELLOW}
-            led
             format={(v) => `${Math.round(v * 100)}`}
             onChange={(v) => setP("filter", v)}
           />
@@ -451,8 +432,6 @@ export function SamplerPanel({ engine }: Props) {
             max={2}
             defaultValue={1}
             size={48}
-            color={PAD_YELLOW}
-            led
             format={(v) => `${Math.round(v * 100)}`}
             onChange={(v) => setP("gain", v)}
           />
@@ -463,70 +442,62 @@ export function SamplerPanel({ engine }: Props) {
             max={1}
             defaultValue={0}
             size={48}
-            color={PAD_YELLOW}
-            led
             format={(v) => `${Math.round(v * 100)}`}
             onChange={(v) => setP("reverb", v)}
           />
         </div>
 
-        {/* mode toggles + grab + Roland mark */}
+        {/* mode toggles + grab */}
         <div className="flex shrink-0 flex-col items-stretch justify-between gap-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="spd-logo">Roland</span>
-            <span className="text-[9px] font-black italic tracking-wide text-red-500">SPD·SX</span>
-          </div>
           <div className="flex gap-1.5">
             <button
               onClick={() => setP("reverse", !pad.reverse)}
-              className={`spd-btn ${pad.reverse ? "spd-btn-on" : ""}`}
+              className={`hw-btn px-2 ${pad.reverse ? "hw-btn-on" : ""}`}
             >
-              ◁ REV
+              Rev
             </button>
             <button
               onClick={() => setP("loop", !pad.loop)}
-              className={`spd-btn ${pad.loop ? "spd-btn-on spd-btn-on-cyan" : ""}`}
+              className={`hw-btn px-2 ${pad.loop ? "hw-btn-on" : ""}`}
             >
-              ↻ LOOP
+              Loop
             </button>
             <button
               onClick={() => {
                 uploadIdx.current = sel;
                 fileRef.current?.click();
               }}
-              className="spd-btn"
-              style={{ ["--led" as string]: "#3aa0ff" }}
+              className="hw-btn px-2"
               title="Charger un fichier dans le pad sélectionné"
             >
-              ⤓ LOAD
+              Charger
             </button>
           </div>
           <div className="flex gap-1.5">
             <button
               onClick={() => grab("A")}
-              className="spd-btn flex-1"
-              style={{ ["--led" as string]: "#ffcc00" }}
+              className="hw-btn px-2 flex-1"
             >
-              ⏺ GRAB A
+              Capter A
             </button>
             <button
               onClick={() => grab("B")}
-              className="spd-btn flex-1"
-              style={{ ["--led" as string]: "#ffcc00" }}
+              className="hw-btn px-2 flex-1"
             >
-              ⏺ GRAB B
+              Capter B
             </button>
           </div>
         </div>
       </div>
 
       {/* ===== SCULPT : Serato-style sound design for the selected pad ===== */}
-      <div className="spd-strip order-2 flex flex-col gap-2 p-2">
-        <div className="flex items-center gap-2">
-          <span className="text-[10px] font-black uppercase tracking-widest text-amber-300">
-            ✦ Sculpteur de son
+      <div className="hw-recess order-2 flex flex-col gap-2 p-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="hw-cap">
+            Sculpteur de son
           </span>
-          <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-bold" style={{ color: pad.color }}>
+          <span className="flex items-center gap-1.5 text-[11px]">
+            <i aria-hidden="true" className="hw-lamp" data-on style={{ ["--led" as string]: pad.color }} />
             {padNo} · {pad.name}
           </span>
         </div>
@@ -541,27 +512,25 @@ export function SamplerPanel({ engine }: Props) {
               <button
                 key={m}
                 onClick={() => setP("voicing", m)}
-                className={`spd-btn px-1.5 text-[10px] ${pad.voicing === m ? "spd-btn-on" : ""}`}
-                style={{ ["--led" as string]: "#ffcc00" }}
+                className={`hw-btn px-1.5 ${pad.voicing === m ? "hw-btn-on" : ""}`}
                 title={m === "poly" ? "Polyphonique : les voix se superposent" : "Monophonique : chaque frappe coupe la précédente"}
               >
-                {m === "poly" ? "POLY" : "MONO"}
+                {m === "poly" ? "Poly" : "Mono"}
               </button>
             ))}
           </div>
           {/* playback mode */}
           <div className="flex items-center gap-0.5 rounded bg-black/40 p-0.5">
             {([
-              ["oneshot", "1-SHOT"],
-              ["hold", "HOLD"],
-              ["trigger", "TRIG"],
-              ["key", "KEY"],
+              ["oneshot", "1-Shot"],
+              ["hold", "Hold"],
+              ["trigger", "Trig"],
+              ["key", "Key"],
             ] as const).map(([m, label]) => (
               <button
                 key={m}
                 onClick={() => setP("mode", m)}
-                className={`spd-btn px-1.5 text-[10px] ${pad.mode === m ? "spd-btn-on" : ""}`}
-                style={{ ["--led" as string]: "#ffcc00" }}
+                className={`hw-btn px-1.5 ${pad.mode === m ? "hw-btn-on" : ""}`}
                 title={
                   m === "oneshot"
                     ? "One-shot : joue jusqu'au bout"
@@ -579,53 +548,49 @@ export function SamplerPanel({ engine }: Props) {
           {/* performance flags */}
           <button
             onClick={() => setP("velo", !pad.velo)}
-            className={`spd-btn px-1.5 text-[10px] ${pad.velo ? "spd-btn-on" : ""}`}
-            style={{ ["--led" as string]: "#facc15" }}
+            className={`hw-btn px-1.5 ${pad.velo ? "hw-btn-on" : ""}`}
             title="Mode vélocité : la force de frappe règle le volume"
           >
-            VELO
+            Vélocité
           </button>
           <button
             onClick={() => setP("quantize", !pad.quantize)}
-            className={`spd-btn px-1.5 text-[10px] ${pad.quantize ? "spd-btn-on" : ""}`}
-            style={{ ["--led" as string]: "#ffcc00" }}
+            className={`hw-btn px-1.5 ${pad.quantize ? "hw-btn-on" : ""}`}
             title="Quantize : aligne les frappes sur la grille du séquenceur"
           >
-            QUANT
+            Quantifier
           </button>
           <button
             onClick={() => setP("sync", !pad.sync)}
             disabled={pad.bpm <= 0}
-            className={`spd-btn px-1.5 text-[10px] disabled:opacity-30 ${pad.sync ? "spd-btn-on" : ""}`}
-            style={{ ["--led" as string]: "#5ac8ff" }}
+            className={`hw-btn px-1.5 ${pad.sync ? "hw-btn-on" : ""}`}
             title={pad.bpm > 0 ? "Sync : cale le tempo du sample sur le BPM du séquenceur" : "BPM inconnu (sample trop court)"}
           >
             SYNC
           </button>
           <button
             onClick={() => setP("random", !pad.random)}
-            className={`spd-btn px-1.5 text-[10px] ${pad.random ? "spd-btn-on" : ""}`}
-            style={{ ["--led" as string]: "#ef4444" }}
+            className={`hw-btn px-1.5 ${pad.random ? "hw-btn-on" : ""}`}
+            style={{ ["--led" as string]: "var(--sk-bad)" }}
             title="Random : chaque frappe joue une tranche / un cue au hasard"
           >
-            RND
+            Au hasard
           </button>
           {/* slicer count */}
           <div className="flex items-center gap-1 rounded bg-black/40 px-1 py-0.5">
-            <span className="text-[9px] font-bold uppercase text-neutral-500">Slices</span>
+            <span className="hw-cap">Slices</span>
             <button
               onClick={() => setP("slices", Math.max(0, pad.slices - 1))}
-              className="spd-btn px-1.5 text-[10px]"
+              className="hw-btn px-1.5"
             >
               −
             </button>
-            <span className="w-4 text-center font-mono text-[11px] font-bold text-cyan-300">
+            <span className="w-4 text-center font-mono text-[11px] font-bold text-led">
               {pad.slices || "—"}
             </span>
             <button
               onClick={() => setP("slices", Math.min(16, pad.slices + 1))}
-              className="spd-btn px-1.5 text-[10px]"
-              style={{ ["--led" as string]: "#5ac8ff" }}
+              className="hw-btn px-1.5"
             >
               +
             </button>
@@ -633,7 +598,7 @@ export function SamplerPanel({ engine }: Props) {
         </div>
 
         {/* sculpt knobs : ADSR envelope + filter resonance + tune / drive / pan */}
-        <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 border-t border-[#3a1414] pt-2">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-line pt-2">
           <Knob
             label="Attack"
             value={pad.attack}
@@ -641,8 +606,6 @@ export function SamplerPanel({ engine }: Props) {
             max={2}
             defaultValue={0.002}
             size={44}
-            color={PAD_YELLOW}
-            led
             format={(v) => `${Math.round(v * 1000)}ms`}
             onChange={(v) => setP("attack", v)}
           />
@@ -653,8 +616,6 @@ export function SamplerPanel({ engine }: Props) {
             max={2}
             defaultValue={0}
             size={44}
-            color={PAD_YELLOW}
-            led
             format={(v) => `${Math.round(v * 1000)}ms`}
             onChange={(v) => setP("decay", v)}
           />
@@ -665,8 +626,6 @@ export function SamplerPanel({ engine }: Props) {
             max={1}
             defaultValue={1}
             size={44}
-            color={PAD_YELLOW}
-            led
             format={(v) => `${Math.round(v * 100)}`}
             onChange={(v) => setP("sustain", v)}
           />
@@ -677,8 +636,6 @@ export function SamplerPanel({ engine }: Props) {
             max={3}
             defaultValue={0.04}
             size={44}
-            color={PAD_YELLOW}
-            led
             format={(v) => `${Math.round(v * 1000)}ms`}
             onChange={(v) => setP("release", v)}
           />
@@ -689,8 +646,6 @@ export function SamplerPanel({ engine }: Props) {
             max={1}
             defaultValue={0}
             size={44}
-            color={PAD_YELLOW}
-            led
             format={(v) => `${Math.round(v * 100)}`}
             onChange={(v) => setP("reso", v)}
           />
@@ -701,8 +656,6 @@ export function SamplerPanel({ engine }: Props) {
             max={100}
             defaultValue={0}
             size={44}
-            color={PAD_YELLOW}
-            led
             format={(v) => `${v > 0 ? "+" : ""}${v.toFixed(0)}¢`}
             onChange={(v) => setP("tune", v)}
           />
@@ -713,8 +666,6 @@ export function SamplerPanel({ engine }: Props) {
             max={1}
             defaultValue={0}
             size={44}
-            color={PAD_YELLOW}
-            led
             format={(v) => `${Math.round(v * 100)}`}
             onChange={(v) => setP("drive", v)}
           />
@@ -725,8 +676,6 @@ export function SamplerPanel({ engine }: Props) {
             max={1}
             defaultValue={0}
             size={44}
-            color={PAD_YELLOW}
-            led
             format={(v) => (Math.abs(v) < 0.02 ? "C" : `${v < 0 ? "L" : "R"}${Math.round(Math.abs(v) * 100)}`)}
             onChange={(v) => setP("pan", v)}
           />
@@ -734,15 +683,15 @@ export function SamplerPanel({ engine }: Props) {
 
         {/* key-shift keyboard : play the selected pad melodically (one octave) */}
         {pad.mode === "key" && (
-          <div className="flex items-center gap-1 border-t border-[#3a1414] pt-2">
-            <span className="mr-1 text-[9px] font-bold uppercase text-neutral-500">Clavier</span>
+          <div className="flex items-center gap-1 border-t border-line pt-2">
+            <span className="hw-cap mr-1">Clavier</span>
             {NOTE_NAMES.map((nm, semi) => {
               const sharp = nm.includes("#");
               return (
                 <button
                   key={semi}
                   onMouseDown={() => sampler.playKey(sel, semi)}
-                  className={`h-8 flex-1 rounded-sm text-[9px] font-bold ${
+                  className={`h-8 flex-1 rounded-sm text-[10px] font-bold ${
                     sharp ? "bg-neutral-800 text-neutral-300" : "bg-neutral-200 text-neutral-900"
                   } active:brightness-125`}
                   title={`Jouer ${nm} (+${semi} demi-tons)`}
@@ -755,13 +704,8 @@ export function SamplerPanel({ engine }: Props) {
         )}
       </div>
 
-      {/* ===== mesh pad grid with red divider strips ===== */}
-      <div className="spd-grid order-4 relative grid grid-cols-3 gap-2">
-        {/* glowing red divider strips */}
-        <div className="spd-div spd-div-v" style={{ left: "calc(33.333% - 1px)" }} />
-        <div className="spd-div spd-div-v" style={{ left: "calc(66.666% - 1px)" }} />
-        <div className="spd-div spd-div-h" style={{ top: "calc(33.333% - 1px)" }} />
-        <div className="spd-div spd-div-h" style={{ top: "calc(66.666% - 1px)" }} />
+      {/* ===== pads ===== */}
+      <div className="order-4 relative grid grid-cols-3 gap-2">
 
         {sampler.pads.map((p, i) => {
           const looping = sampler.isLooping(i);
@@ -769,19 +713,16 @@ export function SamplerPanel({ engine }: Props) {
             <button
               key={i}
               onClick={() => trigger(i)}
-              className={`spd-pad relative flex aspect-[2/1] flex-col items-center justify-center ${
-                flash === i ? "spd-pad-hit" : ""
-              } ${p.buffer ? "spd-pad-loaded" : ""} ${sel === i ? "spd-pad-sel" : ""}`}
+              className={`hw-pad relative flex h-24 flex-col items-center justify-center ${
+                flash === i ? "hw-pad-hit" : ""
+              } ${p.buffer ? "hw-pad-loaded" : ""} ${sel === i ? "outline-2 outline-offset-2 outline-ink" : ""}`}
               style={{ ["--rgb" as string]: p.color }}
             >
-              {looping && <span className="spd-loop-dot" />}
-              <span className="absolute right-1.5 top-1 text-[8px] font-bold text-neutral-500">
+              {looping && <span className="hw-lamp absolute left-1.5 top-2" />}
+              <span className="absolute right-1.5 top-1 text-[10px] font-bold text-neutral-500">
                 {i + 1}
               </span>
-              <span className="text-[9px] font-bold tracking-wide text-neutral-300">
-                {(i + 1).toString().padStart(2, "0")}
-              </span>
-              <span className="px-1 text-center text-[10px] font-semibold leading-tight text-neutral-200">
+              <span className="px-1 text-center text-[11px] font-bold leading-tight">
                 {p.name}
               </span>
             </button>
@@ -790,14 +731,14 @@ export function SamplerPanel({ engine }: Props) {
       </div>
 
       {/* ===== 24-step sequencer (per pad) ===== */}
-      <div className="spd-seq order-3 flex flex-col gap-2 rounded-md border border-[#3a1414] bg-black/40 p-2">
-        <div className="flex items-center gap-2">
+      <div className="order-3 flex flex-col gap-2 hw-recess p-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => setSeqOn(sampler.toggleSeq())}
-            className={`spd-btn ${seqOn ? "spd-btn-on" : ""}`}
-            style={{ ["--led" as string]: "#ff3b3b" }}
+            className={`hw-btn px-2 ${seqOn ? "hw-btn-on" : ""}`}
+            style={{ ["--led" as string]: "var(--sk-bad)" }}
           >
-            {seqOn ? "■ STOP" : "▶ SEQ"}
+            {seqOn ? "Arrêter" : "Lire"}
           </button>
           <button
             onClick={() => {
@@ -805,13 +746,13 @@ export function SamplerPanel({ engine }: Props) {
               sampler.seqRecording = !sampler.seqRecording;
               setSeqRec(sampler.seqRecording);
             }}
-            className={`spd-btn ${seqRec ? "spd-btn-on" : ""}`}
-            style={{ ["--led" as string]: "#ff3b3b" }}
+            className={`hw-btn px-2 ${seqRec ? "hw-btn-on" : ""}`}
+            style={{ ["--led" as string]: "var(--sk-bad)" }}
             title="Enregistrement live : tape les pads (souris ou touches 1-9) pendant la lecture pour écrire le pattern"
           >
-            {seqRec ? "● REC" : "○ REC"}
+            REC
           </button>
-          <span className="text-[9px] font-bold uppercase tracking-wider text-neutral-500">
+          <span className="hw-cap">
             Séquenceur {steps} pas
           </span>
           <div className="flex items-center gap-0.5 rounded bg-black/40 p-0.5">
@@ -823,8 +764,7 @@ export function SamplerPanel({ engine }: Props) {
                   setSteps(sampler.seqSteps);
                   rerender();
                 }}
-                className={`spd-btn px-1.5 text-[10px] ${steps === n ? "spd-btn-on" : ""}`}
-                style={{ ["--led" as string]: "#ffcc00" }}
+                className={`hw-btn px-1.5 ${steps === n ? "hw-btn-on" : ""}`}
                 title={`Boucle de ${n} pas`}
               >
                 {n}
@@ -833,28 +773,26 @@ export function SamplerPanel({ engine }: Props) {
           </div>
           <button
             onClick={() => setGrid((g) => !g)}
-            className={`spd-btn px-1.5 text-[10px] ${grid ? "spd-btn-on" : ""}`}
-            style={{ ["--led" as string]: "#ffcc00" }}
+            className={`hw-btn px-1.5 ${grid ? "hw-btn-on" : ""}`}
             title="Vue grille : voir et programmer plusieurs sons par pas"
           >
-            ▦ GRILLE
+            Grille
           </button>
           <span
-            className="ml-1 rounded bg-black/50 px-1.5 py-0.5 font-mono text-xs font-bold"
-            style={{ color: pad.color }}
+            className="hw-lcd px-1.5 py-0.5 font-mono text-xs font-bold text-led"
             title="Pad en cours d'édition"
           >
             {padNo} · {pad.name}
           </span>
 
-          <div className="ml-auto flex items-center gap-1.5">
-            <span className="text-[9px] font-bold uppercase text-neutral-500">BPM</span>
+          <div className="ml-auto flex flex-wrap items-center gap-1.5">
+            <span className="hw-cap">BPM</span>
             <button
               onClick={() => {
                 sampler.setSeqBpm(sampler.seqBpm - 1);
                 setBpm(sampler.seqBpm);
               }}
-              className="spd-btn px-1.5"
+              className="hw-btn px-1.5"
             >
               −
             </button>
@@ -867,14 +805,14 @@ export function SamplerPanel({ engine }: Props) {
                 sampler.setSeqBpm(parseInt(e.target.value || "120", 10));
                 setBpm(sampler.seqBpm);
               }}
-              className="w-12 rounded bg-neutral-900 px-1 py-0.5 text-center font-mono text-xs text-orange-300 outline-none ring-1 ring-neutral-700"
+              className="prep-input w-14 px-1 text-center font-mono text-[12px]"
             />
             <button
               onClick={() => {
                 sampler.setSeqBpm(sampler.seqBpm + 1);
                 setBpm(sampler.seqBpm);
               }}
-              className="spd-btn px-1.5"
+              className="hw-btn px-1.5"
             >
               +
             </button>
@@ -883,38 +821,36 @@ export function SamplerPanel({ engine }: Props) {
                 sampler.clearPadSteps(sel);
                 rerender();
               }}
-              className="spd-btn px-1.5 text-[10px]"
+              className="hw-btn px-1.5"
               title="Effacer le pattern de ce pad"
             >
-              CLR
+              Effacer
             </button>
             <button
               onClick={() => {
                 sampler.clearAllSteps();
                 rerender();
               }}
-              className="spd-btn px-1.5 text-[10px]"
+              className="hw-btn px-1.5"
               title="Effacer tous les patterns"
             >
-              CLR✱
+              Tout effacer
             </button>
             {/* save / recall named pad sequences (persist across sessions) */}
             <button
               onClick={saveSeqPreset}
-              className="spd-btn px-1.5 text-[10px]"
-              style={{ ["--led" as string]: "#facc15" }}
+              className="hw-btn px-1.5"
               title="Sauvegarder la séquence (patterns + BPM + réglages des pads)"
             >
-              ↧ SAVE
+              Sauver
             </button>
             <div className="relative">
               <button
                 onClick={() => setSeqMenu((m) => !m)}
-                className={`spd-btn px-1.5 text-[10px] ${seqMenu ? "spd-btn-on" : ""}`}
-                style={{ ["--led" as string]: "#facc15" }}
+                className={`hw-btn px-1.5 ${seqMenu ? "hw-btn-on" : ""}`}
                 title="Recharger une séquence sauvegardée"
               >
-                ↥ SEQ ▾
+                Séquences
               </button>
               {seqMenu && (
                 <div className="absolute right-0 top-full z-50 mt-1 max-h-56 w-48 overflow-auto rounded-md border border-neutral-700 bg-neutral-900 p-1 shadow-xl">
@@ -927,17 +863,17 @@ export function SamplerPanel({ engine }: Props) {
                       <div key={name} className="flex items-center gap-1">
                         <button
                           onClick={() => loadSeqPreset(name)}
-                          className="flex-1 truncate rounded px-2 py-1 text-left text-[11px] text-neutral-200 hover:bg-neutral-800"
+                          className="prep-row flex-1 truncate px-2 py-1 text-left text-[12px]"
                           title={`Charger « ${name} »`}
                         >
                           {name}
                         </button>
                         <button
                           onClick={() => deleteSeqPreset(name)}
-                          className="rounded px-1.5 py-1 text-[11px] text-red-400 hover:bg-neutral-800"
+                          className="hw-btn px-1.5"
                           title="Supprimer"
                         >
-                          ✕
+                          ×
                         </button>
                       </div>
                     ))
@@ -954,16 +890,13 @@ export function SamplerPanel({ engine }: Props) {
             {sampler.pads.map((p, pi) =>
               !p.buffer ? null : (
                 <div key={pi} className="flex items-center gap-1">
-                  <button
+                  <button aria-pressed={sel === pi}
                     onClick={() => {
                       setSel(pi);
                       rerender();
                     }}
-                    className="flex w-24 shrink-0 items-center gap-1 rounded px-1.5 py-1 text-left text-[9px] font-bold"
-                    style={{
-                      color: p.color,
-                      boxShadow: sel === pi ? `inset 0 0 0 1px ${p.color}` : "inset 0 0 0 1px rgba(255,255,255,.05)",
-                    }}
+                    className="hw-btn flex w-24 shrink-0 items-center gap-1 px-1.5"
+                    style={{ ["--led" as string]: p.color }}
                     title={`Sélectionner ${p.name}`}
                   >
                     <span className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: p.color }} />
@@ -980,8 +913,8 @@ export function SamplerPanel({ engine }: Props) {
                             sampler.toggleStep(pi, s);
                             rerender();
                           }}
-                          className={`spd-step h-5 flex-1 rounded-sm ${on ? "spd-step-on" : ""} ${
-                            head ? "spd-step-head" : ""
+                          className={`hw-step h-5 flex-1 rounded-sm ${on ? "hw-step-on" : ""} ${
+                            head ? "hw-step-head" : ""
                           } ${s % 4 === 0 ? "ml-1.5 first:ml-0" : ""}`}
                           style={{ ["--rgb" as string]: p.color }}
                           title={`${p.name} · pas ${s + 1}`}
@@ -1006,8 +939,8 @@ export function SamplerPanel({ engine }: Props) {
                     sampler.toggleStep(sel, s);
                     rerender();
                   }}
-                  className={`spd-step h-7 flex-1 rounded-sm ${on ? "spd-step-on" : ""} ${
-                    head ? "spd-step-head" : ""
+                  className={`hw-step h-7 flex-1 rounded-sm ${on ? "hw-step-on" : ""} ${
+                    head ? "hw-step-head" : ""
                   } ${s % 4 === 0 ? "ml-1.5 first:ml-0" : ""}`}
                   style={{ ["--rgb" as string]: pad.color }}
                   title={`Pas ${s + 1}`}
@@ -1018,8 +951,8 @@ export function SamplerPanel({ engine }: Props) {
         )}
       </div>
 
-      <p className="order-5 text-center text-[10px] text-neutral-600">
-        Tape un pad (souris ou touches 1-9) = jouer + sélectionner · LOAD/GRAB chargent un son · Sculpteur : glisse les poignées de la forme d&apos;onde pour rogner (trim), SET CUE pose des repères, Slices découpe le sample, POLY/MONO + 1-SHOT/HOLD/TRIG/KEY règlent la lecture, VELO/QUANT/SYNC/RND, et les boutons ADSR/Reso/Tune/Drive/Pan modèlent le son · SEQ = séquenceur par pad · REC = enregistrement live · GRILLE = plusieurs sons par pas
+      <p className="order-5 text-[11px] text-soft">
+        Tape un pad (souris ou touches 1 à 9) : il joue et devient le pad choisi. Charger et Capter y mettent un son. Sur la forme d&apos;onde, glisse les poignées pour rogner, Set CUE pose des repères, Slices coupe le sample. Poly ou Mono et le mode d&apos;appui règlent la lecture. En bas, un séquenceur par pad ; Grille montre plusieurs sons par pas.
       </p>
 
       <input

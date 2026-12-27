@@ -55,28 +55,28 @@ export function LcdClock() {
   const cms = (totalMs % 1000).toString().padStart(3, "0");
 
   return (
-    <div ref={clockRef} className="hw-screen flex items-center gap-3 px-3 py-1.5">
+    <div ref={clockRef} className="hw-screen flex items-center gap-3 px-2.5 py-1">
       {/* wall clock */}
       <div className="flex flex-col items-center leading-none">
-        <span className="text-[7px] font-bold uppercase tracking-[0.25em] text-neutral-600">
+        <span className="hw-cap !text-[10px]">
           Heure
         </span>
-        <span className="hw-led font-mono text-lg font-bold tabular-nums text-[#ffcc00]">
+        <span className="font-mono text-lg font-bold tabular-nums text-led">
           {hh}:{mm}
-          <span className="text-[#ffcc00]/60">:{ss}</span>
+          <span>:{ss}</span>
         </span>
       </div>
 
-      <div className="h-8 w-px bg-[#19324a]" />
+      <div className="h-7 w-px bg-line" />
 
       {/* stopwatch */}
       <div className="flex flex-col items-center leading-none">
-        <span className="text-[7px] font-bold uppercase tracking-[0.25em] text-neutral-600">
+        <span className="hw-cap !text-[10px]">
           Chrono
         </span>
-        <span className="hw-led font-mono text-lg font-bold tabular-nums text-[#ffcc00]">
+        <span className="font-mono text-lg font-bold tabular-nums text-led">
           {cm}:{cs}
-          <span className="text-[#ffcc00]/60">.{cms}</span>
+          <span>.{cms}</span>
         </span>
       </div>
 
@@ -84,15 +84,14 @@ export function LcdClock() {
       <div className="ml-1 flex items-center gap-1.5">
         <button
           onClick={toggle}
-          className={`hw-btn px-2 py-1 text-[11px] ${running ? "hw-btn-on" : ""}`}
-          style={{ ["--led" as string]: "#ffcc00", color: running ? undefined : "#ffcc00" }}
+          className={`hw-btn px-2 ${running ? "hw-btn-on" : ""}`}
           title={running ? "Pause" : "Démarrer le chrono"}
         >
           {running ? "❚❚" : "▶"}
         </button>
         <button
           onClick={raz}
-          className="hw-btn px-2 py-1 text-[11px] text-neutral-300"
+          className="hw-btn px-2"
           title="Remettre le chrono à zéro"
         >
           RAZ

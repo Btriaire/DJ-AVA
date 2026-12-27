@@ -44,24 +44,10 @@ export function JamHelp({ children }: { children: ReactNode }) {
       open={isOpen}
       onToggle={handleToggle}
     >
-      <summary className="text-[10px] font-black uppercase tracking-[0.2em] text-[oklch(0.78_0.01_260)] cursor-pointer select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[oklch(0.83_0.10_215)]">
+      <summary className="hw-cap cursor-pointer select-none">
         Aide
-        <svg
-          className="inline-block w-2 h-2 ml-1 transition-transform duration-200 group-open:rotate-180"
-          viewBox="0 0 16 16"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <path
-            d="M4 6L8 10L12 6"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
       </summary>
-      <div className="mt-1 text-[11px] leading-relaxed text-[var(--jam-text-2)]">
+      <div className="mt-1 text-[11px] leading-relaxed text-soft">
         {children}
       </div>
     </details>

@@ -1,5 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { LAMP } from "@/lib/lamp";
+import { SourcePick, useSongSource } from "@/components/SourcePick";
 import Link from "next/link";
 import { Knob } from "@/components/Knob";
 import { Waveform } from "@/components/Waveform";
@@ -105,38 +107,6 @@ function probeDuration(file: File | Blob): Promise<number> {
 
 // ---------- photoreal gunmetal-chassis styling helpers (the look of the old
 // DX7 and Solar 42F "VST plugin" modules) ----------
-const moduleStyle: React.CSSProperties = {
-  background: "linear-gradient(180deg,#232427,#17181a)",
-  border: "1px solid #000",
-  boxShadow: "inset 0 2px 6px rgba(0,0,0,.65), inset 0 -1px 0 rgba(255,255,255,.04)",
-};
-const lcdStyle: React.CSSProperties = {
-  background: "linear-gradient(180deg,#1a0518,#10020f)",
-  border: "2px solid #05010a",
-  boxShadow: "inset 0 0 14px rgba(251,191,36,.35)",
-};
-function membraneBtn(active: boolean, tint = "#fbbf24"): React.CSSProperties {
-  return {
-    background: active
-      ? `linear-gradient(180deg, color-mix(in srgb, ${tint} 88%, #fff) 0%, ${tint} 55%, color-mix(in srgb, ${tint} 55%, #000) 100%)`
-      : "linear-gradient(180deg,#3a3c40,#232427)",
-    color: active ? "#1a0518" : "#e9e5f0",
-    border: "1px solid #000",
-    boxShadow: active
-      ? `inset 0 0 8px rgba(255,255,255,.35), 0 0 10px color-mix(in srgb, ${tint} 60%, transparent)`
-      : "inset 0 1px 0 rgba(255,255,255,.08), 0 1px 2px rgba(0,0,0,.5)",
-  };
-}
-function moduleLabel(text: string, color = "#fde68a") {
-  return (
-    <div className="mb-1.5 flex items-center gap-1.5">
-      <span className="h-1.5 w-1.5 rounded-full" style={{ background: color, boxShadow: `0 0 5px ${color}` }} />
-      <span className="text-[9px] font-bold uppercase tracking-[.15em]" style={{ color }}>
-        {text}
-      </span>
-    </div>
-  );
-}
 
 // ---------- mini keyboard: plays the vocoder's synth-carrier pitch live —
 // the classic vocoder move (Kraftwerk/Daft Punk-style) is to talk/sing into
@@ -152,7 +122,7 @@ function MiniKeyboard({ value, onChange, heightClass = "h-11" }: { value: number
   const whiteW = 100 / MINI_KB_WHITE.length;
   const blackW = whiteW * 0.6;
   return (
-    <div className={`relative ${heightClass} w-full select-none rounded-sm`} style={{ background: "#0d0e10", border: "1px solid #000" }}>
+    <div className={`relative ${heightClass} w-full select-none rounded-sm`} style={{ background: "var(--sk-well)", border: "1px solid var(--sk-rim)" }}>
       {MINI_KB_WHITE.map((m, i) => (
         <button
           key={m}
@@ -162,10 +132,9 @@ function MiniKeyboard({ value, onChange, heightClass = "h-11" }: { value: number
           style={{
             left: `${i * whiteW}%`,
             width: `${whiteW}%`,
-            background: value === m ? "linear-gradient(180deg,#fde68a,#fbbf24)" : "linear-gradient(180deg,#efeae8,#d8d2ce)",
-            border: "1px solid #000",
-            boxShadow: value === m ? "inset 0 0 8px rgba(255,255,255,.6)" : "inset 0 -2px 3px rgba(0,0,0,.15)",
-          }}
+            background: value === m ? "var(--sk-led)" : "linear-gradient(180deg,#efeae8,#d8d2ce)",
+            border: "1px solid var(--sk-rim)",
+            boxShadow: "inset 0 -2px 3px rgba(0,0,0,.15)" }}
         />
       ))}
       {MINI_KB_KEYS.filter((m) => MINI_KB_BLACK_PC.has(m % 12)).map((m) => {
@@ -179,9 +148,8 @@ function MiniKeyboard({ value, onChange, heightClass = "h-11" }: { value: number
             style={{
               left: `${whiteBefore * whiteW - blackW / 2}%`,
               width: `${blackW}%`,
-              background: value === m ? "linear-gradient(180deg,#fbbf24,#b45309)" : "linear-gradient(180deg,#3a3a3d,#0d0d0e)",
-              border: "1px solid #000",
-            }}
+              background: value === m ? "var(--sk-led)" : "var(--sk-key)",
+              border: "1px solid var(--sk-rim)" }}
           />
         );
       })}
@@ -256,15 +224,17 @@ export function VoiceExtractor() {
   );
 
   // --- search ---------------------------------------------------------
+  const songSource = useSongSource();
   async function doSearch() {
     if (!query.trim()) return;
     setSearching(true);
     try {
-      const r = await fetch(`/api/youtube/search?q=${encodeURIComponent(query)}&n=15`);
+      const r = await fetch(`/api/${songSource}/search?q=${encodeURIComponent(query)}&n=15`);
       const j = await r.json();
+      if (j.error) setMsg(`Recherche impossible : ${j.error}`);
       setResults(j.tracks ?? []);
     } catch {
-      setMsg("Recherche YouTube indisponible");
+      setMsg("Recherche indisponible");
     } finally {
       setSearching(false);
     }
@@ -294,10 +264,7 @@ export function VoiceExtractor() {
     try {
       const dur = await probeDuration(file);
       if (dur > MAX_SEC) {
-        setPhase("error");
-        setMsg(`Morceau de ${Math.round(dur / 60)} min — limite 8 min pour la séparation.`);
-        e.target.value = "";
-        return;
+        setMsg(`Morceau de ${Math.round(dur / 60)} min : long, la séparation peut prendre plusieurs minutes.`);
       }
     } catch {
       /* metadata probe failed — let the server pipeline surface any real error */
@@ -538,91 +505,71 @@ export function VoiceExtractor() {
   const lcdMessage = trackName || (phase === "idle" ? "PRÊT — CHOISIR UNE SOURCE" : msg || "…");
 
   return (
-    <div className="flex min-h-screen w-full items-center justify-center p-3" style={{ background: "radial-gradient(circle at 50% -10%, #2a2c30, #0a0a0b)" }}>
-      <div
-        className="w-full max-w-5xl overflow-hidden"
-        style={{
-          borderRadius: "10px",
-          background: "linear-gradient(180deg,#5a5d62 0%,#4a4d52 3%,#333538 8%,#1c1d1f 100%)",
-          boxShadow: "0 24px 50px rgba(0,0,0,.75), inset 0 2px 0 rgba(220,220,230,.25), inset 0 -2px 6px rgba(0,0,0,.6)",
-          border: "1px solid #0a0a0b",
-        }}
-      >
+    <div className="flex min-h-screen w-full items-start justify-center p-3">
+      <div className="hw-panel w-full max-w-5xl overflow-hidden">
         {/* ============ CONTROL SURFACE (gunmetal) ============ */}
-        <div className="px-3 pb-4 pt-3" style={{ background: "linear-gradient(180deg,#3c3e42 0%,#2c2e31 40%,#1c1d1f 100%)", borderBottom: "4px solid #050506" }}>
-          {/* header: brand + LCD readout + link */}
-          <div className="mb-3 flex flex-wrap items-center gap-3">
-            <div className="flex items-baseline gap-3">
-              <div className="flex flex-col leading-none">
-                <span className="text-[9px] tracking-[.4em]" style={{ color: "#d7cfe0" }}>VX-16</span>
-                <span className="text-2xl font-black italic tracking-tight" style={{ color: "#f3eef8", textShadow: "0 2px 3px rgba(0,0,0,.7)" }}>
-                  VOCALIZER
-                </span>
-              </div>
-              <span className="hidden max-w-[130px] text-[7px] leading-tight tracking-[.15em] sm:block" style={{ color: "#b8aec7" }}>
-                AI VOCAL ISOLATION · VOCODER PROCESSOR
-              </span>
-            </div>
+        <div className="border-b border-line">
+          <div className="hw-plate mb-3 flex flex-wrap items-center gap-3 px-3 py-2">
+            <h1 className="text-[18px] font-bold">Voix et vocodeur</h1>
 
             {/* fluorescent LCD status readout */}
-            <div className="flex min-w-[180px] flex-1 items-center gap-2 rounded px-3 py-1.5 font-mono" style={lcdStyle}>
-              <span className="shrink-0 text-[9px]" style={{ color: playing || busy ? "#fbbf24" : "#5a4a2d" }}>●</span>
-              <span className="truncate text-[11px] font-bold tracking-wide" style={{ color: "#fde68a", textShadow: "0 0 6px rgba(251,191,36,.8)" }}>
+            <div className="hw-screen flex min-w-[180px] flex-1 items-center gap-2 px-3 py-1.5">
+              <span className="hw-lamp" data-on={playing || busy || undefined} />
+              <span className="truncate text-[12px] font-bold">
                 {lcdMessage}
               </span>
             </div>
 
             <Link
               href="/"
-              className="shrink-0 rounded px-3 py-1.5 text-[10px] font-bold"
-              style={{ background: "linear-gradient(180deg,#4a4d52,#2c2e31)", color: "#e9e5f0", border: "1px solid #000" }}
+              className="hw-btn inline-flex shrink-0 items-center px-3"
             >
-              ← DJSynth
+              Retour à DJSynth
             </Link>
           </div>
 
           {/* ---------- source module ---------- */}
-          <div className="rounded-md p-2.5" style={moduleStyle}>
+          <div className="hw-group p-2.5">
             <div className="mb-2 flex gap-1.5">
-              <button className="flex-1 rounded-sm py-1.5 text-[10px] font-bold tracking-wide" onClick={() => setTab("search")} style={membraneBtn(tab === "search")}>
-                ▶ RECHERCHE YOUTUBE
+              <button className={`hw-btn flex-1 ${tab === "search" ? "hw-btn-on" : ""}`} onClick={() => setTab("search")} aria-pressed={tab === "search"}>
+                Recherche YouTube
               </button>
-              <button className="flex-1 rounded-sm py-1.5 text-[10px] font-bold tracking-wide" onClick={() => setTab("upload")} style={membraneBtn(tab === "upload")}>
-                ⤒ IMPORTER MP3
+              <button className={`hw-btn flex-1 ${tab === "upload" ? "hw-btn-on" : ""}`} onClick={() => setTab("upload")} aria-pressed={tab === "upload"}>
+                Importer MP3
               </button>
-              <button className="flex-1 rounded-sm py-1.5 text-[10px] font-bold tracking-wide" onClick={() => setTab("vocals")} style={membraneBtn(tab === "vocals", "#34d399")}>
-                🎤 VOIX DÉJÀ ISOLÉE
+              <button className={`hw-btn flex-1 ${tab === "vocals" ? "hw-btn-on" : ""}`} onClick={() => setTab("vocals")} aria-pressed={tab === "vocals"}>
+                Voix déjà isolée
               </button>
             </div>
 
             {tab === "search" ? (
               <div className="flex flex-col gap-2">
+                <SourcePick />
                 <div className="flex gap-1.5">
                   <input
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && doSearch()}
                     placeholder="Titre, artiste…"
-                    className="flex-1 rounded-sm px-2 py-1.5 font-mono text-xs outline-none"
-                    style={{ background: "#0d0e10", color: "#e9e5f0", border: "1px solid #000", boxShadow: "inset 0 2px 4px rgba(0,0,0,.6)" }}
+                    aria-label="Titre ou artiste à chercher"
+                    className="prep-input min-w-0 flex-1 px-2"
                   />
-                  <button onClick={doSearch} disabled={searching} className="rounded-sm px-3 py-1.5 text-[10px] font-bold disabled:opacity-50" style={membraneBtn(false)}>
-                    {searching ? "…" : "CHERCHER"}
+                  <button onClick={doSearch} disabled={searching} className="hw-btn px-3">
+                    {searching ? "…" : "Chercher"}
                   </button>
                 </div>
                 {results.length > 0 && (
-                  <div className="flex max-h-56 flex-col gap-1 overflow-y-auto rounded-sm p-1" style={{ background: "#0d0e10", border: "1px solid #000" }}>
+                  <div className="flex max-h-56 flex-col gap-1 overflow-y-auto hw-well p-1">
                     {results.map((t) => (
                       <button
                         key={t.id}
                         onClick={() => pickTrack(t)}
                         disabled={busy}
-                        className="flex items-center gap-2 rounded-sm px-2 py-1.5 text-left text-xs hover:brightness-125 disabled:opacity-50"
-                        style={{ background: "linear-gradient(180deg,#232427,#17181a)", border: "1px solid #000", color: "#e9e5f0" }}
+                        className="prep-row flex items-center gap-2 px-2 py-1.5 text-left"
                       >
                         {t.artwork && <img loading="lazy" decoding="async" referrerPolicy="no-referrer" src={t.artwork} alt="" className="h-8 w-8 rounded-sm object-cover" />}
                         <span className="flex-1 truncate">{t.title}</span>
-                        <span style={{ color: "#8d8697" }}>{fmtTime(t.duration)}</span>
+                        <span >{fmtTime(t.duration)}</span>
                       </button>
                     ))}
                   </div>
@@ -633,10 +580,10 @@ export function VoiceExtractor() {
                 <button
                   onClick={() => fileRef.current?.click()}
                   disabled={busy}
-                  className="rounded-sm px-3 py-1.5 text-[10px] font-bold disabled:opacity-50"
-                  style={membraneBtn(true)}
+                  className="hw-go px-3"
+                 
                 >
-                  ♪ CHOISIR UN FICHIER AUDIO
+                  Choisir un fichier audio
                 </button>
                 <input ref={fileRef} type="file" accept="audio/*" className="hidden" onChange={onFile} />
               </div>
@@ -645,27 +592,27 @@ export function VoiceExtractor() {
                 <button
                   onClick={() => vocalsFileRef.current?.click()}
                   disabled={busy}
-                  className="rounded-sm px-3 py-1.5 text-[10px] font-bold disabled:opacity-50"
-                  style={membraneBtn(true, "#34d399")}
+                  className="hw-go px-3"
+                 
                 >
-                  🎤 CHOISIR UN FICHIER VOIX
+                  Choisir un fichier voix
                 </button>
                 <input ref={vocalsFileRef} type="file" accept="audio/*" className="hidden" onChange={onVocalsFile} />
-                <p className="mt-1.5 text-[10px]" style={{ color: "#8d8697" }}>
-                  Passe directement au rack — pas de séparation Demucs, ni de limite de durée. Les modes INSTRU/MIX/ORIGINAL ne s&apos;appliquent pas.
+                <p className="mt-1.5 text-[12px] text-soft">
+                  Passe directement au rack — pas de séparation Demucs, ni de limite de durée. Les modes Instru, Mix et Original ne s&apos;appliquent pas.
                 </p>
               </div>
             )}
 
             {/* separation quality toggles (n/a for a direct vocal import) */}
             {tab !== "vocals" && (
-            <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t pt-2" style={{ borderColor: "rgba(255,255,255,.08)" }}>
+            <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-line pt-2">
               <select
                 value={model}
                 onChange={(e) => setModel(e.target.value as "htdemucs_ft" | "htdemucs")}
                 disabled={phase === "separating" || phase === "decoding"}
-                className="rounded-sm px-2 py-1 font-mono text-[10px] outline-none disabled:opacity-50"
-                style={{ background: "#0d0e10", color: "#e9e5f0", border: "1px solid #000" }}
+                className="hw-btn px-2 font-mono"
+               
               >
                 {Object.entries(MODEL_LABEL).map(([v, l]) => (
                   <option key={v} value={v}>
@@ -674,15 +621,15 @@ export function VoiceExtractor() {
                 ))}
               </select>
               {[
-                { label: "DÉBRUITAGE", checked: denoise, set: setDenoise },
-                { label: "ULTRA", checked: ultra, set: setUltra },
+                { label: "Débruitage", checked: denoise, set: setDenoise },
+                { label: "Ultra", checked: ultra, set: setUltra },
                 { label: "WAV", checked: lossless, set: setLossless },
               ].map((t) => (
                 <button
                   key={t.label}
                   onClick={() => t.set((v: boolean) => !v)}
-                  className="rounded-sm px-2 py-1 text-[9px] font-bold tracking-wide"
-                  style={membraneBtn(t.checked, "#38bdf8")}
+                  className={`hw-btn px-2 ${t.checked ? "hw-btn-on" : ""}`}
+                  aria-pressed={t.checked}
                 >
                   {t.label}
                 </button>
@@ -692,9 +639,9 @@ export function VoiceExtractor() {
 
             {phase !== "idle" && (
               <div className="mt-2 flex flex-col gap-1">
-                <p className="text-[10px]" style={{ color: "#8d8697" }}>{msg}</p>
+                <p className="text-[12px] text-soft">{msg}</p>
                 {(phase === "separating" || phase === "fetching") && (
-                  <div className="flex h-2 w-full gap-[2px] overflow-hidden rounded-sm p-[2px]" style={{ background: "#0d0e10", border: "1px solid #000" }}>
+                  <div className="flex h-2 w-full gap-[2px] overflow-hidden hw-well p-[2px]">
                     {Array.from({ length: 24 }).map((_, i) => {
                       const pct = phase === "fetching" ? 40 : Math.max(4, progress ?? 4);
                       const lit = i / 24 < pct / 100;
@@ -703,10 +650,8 @@ export function VoiceExtractor() {
                           key={i}
                           className="flex-1 rounded-[1px]"
                           style={{
-                            background: lit ? "#fbbf24" : "#2a2b2e",
-                            boxShadow: lit ? "0 0 4px rgba(251,191,36,.8)" : "none",
-                            opacity: phase === "fetching" ? 0.5 : 1,
-                          }}
+                            background: lit ? "var(--sk-led)" : "var(--sk-lane)",
+                                                        opacity: phase === "fetching" ? 0.5 : 1 }}
                         />
                       );
                     })}
@@ -718,20 +663,20 @@ export function VoiceExtractor() {
         </div>
 
         {/* ============ LOWER BAY (dark) ============ */}
-        <div className="flex flex-col gap-3 p-3" style={{ background: "linear-gradient(180deg,#16171a,#0e0f11)" }}>
+        <div className="flex flex-col gap-3 p-3" style={{ background: "var(--sk-front)" }}>
           {phase === "ready" && (
             <>
               {/* ---------- transport module ---------- */}
-              <div className="rounded-md p-2.5" style={moduleStyle}>
-                {moduleLabel("Transport")}
-                <div className="rounded-sm p-1.5" style={{ background: "#0d0e10", border: "1px solid #000", boxShadow: "inset 0 2px 4px rgba(0,0,0,.6)" }}>
-                  <Waveform peaks={peaks} progress={duration ? position / duration : 0} cue={0} color="#fbbf24" onSeek={onSeek} />
+              <div className="hw-group p-2.5">
+                <h4 className="hw-cap mb-1.5">Transport</h4>
+                <div className="hw-screen p-1.5">
+                  <Waveform peaks={peaks} progress={duration ? position / duration : 0} cue={0} color={LAMP} onSeek={onSeek} />
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-3">
-                  <button onClick={togglePlay} className="rounded-sm px-4 py-1.5 text-xs font-bold" style={membraneBtn(playing, "#22c55e")}>
-                    {playing ? "❚❚ PAUSE" : "▶ LECTURE"}
+                  <button onClick={togglePlay} className={`hw-btn px-4 ${playing ? "hw-btn-on" : ""}`} aria-pressed={playing}>
+                    {playing ? "❚❚ Pause" : "Lecture"}
                   </button>
-                  <span className="font-mono text-[10px]" style={{ color: "#c9c2d4" }}>
+                  <span className="font-mono text-[10px]" style={{ color: "var(--sk-soft)" }}>
                     {fmtTime(position)} / {fmtTime(duration)}
                   </span>
                   <div className="flex flex-1 flex-wrap justify-end gap-1">
@@ -739,14 +684,14 @@ export function VoiceExtractor() {
                       <button
                         key={m}
                         onClick={() => changeOutputMode(m)}
-                        className="rounded-sm px-2.5 py-1 text-[10px] font-bold"
-                        style={membraneBtn(outputMode === m, "#38bdf8")}
+                        className={`hw-btn px-2.5 ${outputMode === m ? "hw-btn-on" : ""}`}
+                        aria-pressed={outputMode === m}
                       >
-                        {m === "vocals" ? "VOIX" : m === "instrumental" ? "INSTRU" : m === "mix" ? "MIX" : "ORIGINAL"}
+                        {m === "vocals" ? "Voix" : m === "instrumental" ? "Instru" : m === "mix" ? "Mix" : "Original"}
                       </button>
                     ))}
                   </div>
-                  <Knob label="MASTER" value={masterVol} min={0} max={1} defaultValue={0.9} onChange={changeMasterVol} size={40} color="#38bdf8" />
+                  <Knob label="Master" value={masterVol} min={0} max={1} defaultValue={0.9} onChange={changeMasterVol} size={40} />
                 </div>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {vocalsBlobUrl && (
@@ -754,18 +699,17 @@ export function VoiceExtractor() {
                       href={vocalsBlobUrl}
                       download={`${trackName || "voix"}.${lossless ? "wav" : "mp3"}`}
                       className="rounded-sm px-3 py-1.5 text-[10px] font-bold"
-                      style={membraneBtn(false)}
                     >
-                      ⤓ TÉLÉCHARGER LA VOIX ISOLÉE
+                      Télécharger la voix isolée
                     </a>
                   )}
                   <button
                     onClick={exportProcessedVocal}
                     disabled={rendering}
-                    className="rounded-sm px-3 py-1.5 text-[10px] font-bold disabled:opacity-50"
-                    style={membraneBtn(false)}
+                    className="hw-btn px-3"
+                   
                   >
-                    {rendering ? "RENDU…" : "⤓ EXPORTER LA VOIX + EFFETS (WAV)"}
+                    {rendering ? "Rendu…" : "Exporter la voix + effets (WAV)"}
                   </button>
                 </div>
               </div>
@@ -776,8 +720,8 @@ export function VoiceExtractor() {
           {/* settings can be dialed in ahead of time (params apply once a track loads) */}
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
                 {/* PITCH / ROBOT */}
-                <div className="rounded-md p-2.5" style={moduleStyle}>
-                  {moduleLabel("Pitch", "#facc15")}
+                <div className="hw-group p-2.5">
+                  <h4 className="hw-cap mb-1.5">Pitch</h4>
                   <div className="flex flex-col items-center gap-2">
                     <div className="flex gap-2">
                       <Knob
@@ -787,9 +731,7 @@ export function VoiceExtractor() {
                         max={12}
                         defaultValue={0}
                         onChange={(v) => setParam("pitchSemis", v)}
-                        color="#facc15"
                         format={(v) => v.toFixed(0)}
-                        led
                       />
                       <div title="Décale le timbre (formants) indépendamment du pitch — utilisé pour la conversion de voix.">
                         <Knob
@@ -799,74 +741,71 @@ export function VoiceExtractor() {
                           max={12}
                           defaultValue={0}
                           onChange={(v) => setParam("formantShift", Math.round(v))}
-                          color="#facc15"
                           format={(v) => v.toFixed(0)}
-                          led
                         />
                       </div>
                     </div>
                     <button
                       onClick={() => setParam("robotOn", !params.robotOn)}
-                      className="w-full rounded-sm px-2 py-1 text-[10px] font-bold"
-                      style={membraneBtn(params.robotOn, "#facc15")}
+                      className={`hw-btn w-full px-2 ${params.robotOn ? "hw-btn-on" : ""}`}
+                      aria-pressed={params.robotOn}
                     >
-                      ROBOT (QUANTIFIÉ)
+                      Robot (quantifié)
                     </button>
                     <button
                       onClick={() => setParam("formantLock", !params.formantLock)}
                       title="Approximatif : passe par un vocodeur interne pour garder le grain de voix d'origine — pas une correction de formants studio."
-                      className="w-full rounded-sm px-2 py-1 text-[10px] font-bold"
-                      style={membraneBtn(params.formantLock, "#facc15")}
+                      className={`hw-btn w-full px-2 ${params.formantLock ? "hw-btn-on" : ""}`}
+                      aria-pressed={params.formantLock}
                     >
-                      FORMANT LOCK (APPROX.)
+                      Formants gardés (approx.)
                     </button>
                     <div className="grid w-full grid-cols-2 gap-1">
                       <button
                         onClick={() => applyPreset(FEMALE_VOICE_PRESET)}
                         title="Pitch +4, Formant +3 — timbre voix féminine, garde le pitch juste (pas de robot/quantification)"
-                        className="rounded-sm px-1.5 py-1 text-[10px] font-bold"
-                        style={membraneBtn(false, "#fdba74")}
+                        className="hw-btn px-1.5"
+                       
                       >
-                        ♀ FÉMININE
+                        Féminine
                       </button>
                       <button
                         onClick={() => applyPreset(MALE_VOICE_PRESET)}
                         title="Pitch -4, Formant -3 — timbre voix masculine, garde le pitch juste (pas de robot/quantification)"
-                        className="rounded-sm px-1.5 py-1 text-[10px] font-bold"
-                        style={membraneBtn(false, "#60a5fa")}
+                        className="hw-btn px-1.5"
+                       
                       >
-                        ♂ MASCULINE
+                        Masculine
                       </button>
                       <button
                         onClick={() => applyPreset(CELESTIAL_CHOIR_PRESET)}
                         title="Chœur virtuel + drone synthé en fond (mix partiel), reverb/delay/chorus grand ouverts — pitch et formants intacts, la voix reste juste."
-                        className="rounded-sm px-1.5 py-1 text-[10px] font-bold"
-                        style={membraneBtn(false, "#93c5fd")}
+                        className="hw-btn px-1.5"
+                       
                       >
-                        ☁ CÉLESTE
+                        Céleste
                       </button>
                       <button
                         onClick={() => applyPreset(DEMON_VOICE_PRESET)}
                         title="Pitch -7, Formant -6, saturation + EQ sombre + reverb — voix grave et rauque"
-                        className="rounded-sm px-1.5 py-1 text-[10px] font-bold"
-                        style={membraneBtn(false, "#f87171")}
+                        className="hw-btn px-1.5"
+                       
                       >
-                        😈 DÉMONIAQUE
+                        Démoniaque
                       </button>
                       <button
                         onClick={() => applyPreset(CHIPMUNK_VOICE_PRESET)}
                         title="Pitch +7, Formant +6, robot quantifié — voix aiguë façon 'tamia'"
-                        className="col-span-2 rounded-sm px-1.5 py-1 text-[10px] font-bold"
-                        style={membraneBtn(false, "#fbbf24")}
+                        className="hw-btn col-span-2 px-1.5"
+                       
                       >
-                        🐿 CHIPMUNK
+                        Chipmunk
                       </button>
                     </div>
                     <select
                       value={params.harmonize}
                       onChange={(e) => setParam("harmonize", e.target.value as HarmonizeMode)}
-                      className="w-full rounded-sm px-2 py-1 font-mono text-[10px] outline-none"
-                      style={{ background: "#0d0e10", color: "#e9e5f0", border: "1px solid #000" }}
+                      className="hw-btn w-full px-2"
                     >
                       {harmonizeOptions.map((o) => (
                         <option key={o.v} value={o.v}>
@@ -878,22 +817,21 @@ export function VoiceExtractor() {
                 </div>
 
                 {/* VOCODER */}
-                <div className="rounded-md p-2.5" style={moduleStyle}>
-                  {moduleLabel("Vocodeur")}
+                <div className="hw-group p-2.5">
+                  <h4 className="hw-cap mb-1.5">Vocodeur</h4>
                   <div className="flex flex-col items-center gap-2">
                     <button
                       onClick={() => setParam("vocoderOn", !params.vocoderOn)}
-                      className="w-full rounded-sm px-2 py-1 text-[10px] font-bold"
-                      style={membraneBtn(params.vocoderOn)}
+                      className={`hw-btn w-full px-2 ${params.vocoderOn ? "hw-btn-on" : ""}`}
+                      aria-pressed={params.vocoderOn}
                     >
-                      {params.vocoderOn ? "ON" : "OFF"}
+                      {params.vocoderOn ? "On" : "Off"}
                     </button>
-                    <Knob label="Mix" value={params.vocoderMix} min={0} max={1} defaultValue={1} onChange={(v) => setParam("vocoderMix", v)} color="#fbbf24" led />
+                    <Knob label="Mix" value={params.vocoderMix} min={0} max={1} defaultValue={1} onChange={(v) => setParam("vocoderMix", v)} />
                     <select
                       value={params.carrier}
                       onChange={(e) => setParam("carrier", e.target.value as CarrierType)}
-                      className="w-full rounded-sm px-2 py-1 font-mono text-[10px] outline-none"
-                      style={{ background: "#0d0e10", color: "#e9e5f0", border: "1px solid #000" }}
+                      className="hw-btn w-full px-2"
                     >
                       {carrierOptions.map((o) => (
                         <option key={o.v} value={o.v}>
@@ -910,7 +848,6 @@ export function VoiceExtractor() {
                           max={72}
                           defaultValue={45}
                           onChange={(v) => setParam("carrierNote", Math.round(v))}
-                          color="#fbbf24"
                           format={(v) => v.toFixed(0)}
                         />
                       </>
@@ -919,16 +856,16 @@ export function VoiceExtractor() {
                 </div>
 
                 {/* EQ / DE-ESS */}
-                <div className="rounded-md p-2.5" style={moduleStyle}>
-                  {moduleLabel("EQ · De-ess", "#34d399")}
+                <div className="hw-group p-2.5">
+                  <h4 className="hw-cap mb-1.5">EQ · De-ess</h4>
                   <div className="flex flex-col items-center gap-2">
                     <div className="flex gap-2">
-                      <Knob label="Low" value={params.eqLow} min={-12} max={12} defaultValue={0} onChange={(v) => setParam("eqLow", v)} size={40} color="#34d399" led />
-                      <Knob label="Mid" value={params.eqMid} min={-12} max={12} defaultValue={0} onChange={(v) => setParam("eqMid", v)} size={40} color="#34d399" led />
-                      <Knob label="High" value={params.eqHigh} min={-12} max={12} defaultValue={0} onChange={(v) => setParam("eqHigh", v)} size={40} color="#34d399" led />
+                      <Knob label="Low" value={params.eqLow} min={-12} max={12} defaultValue={0} onChange={(v) => setParam("eqLow", v)} size={40} />
+                      <Knob label="Mid" value={params.eqMid} min={-12} max={12} defaultValue={0} onChange={(v) => setParam("eqMid", v)} size={40} />
+                      <Knob label="High" value={params.eqHigh} min={-12} max={12} defaultValue={0} onChange={(v) => setParam("eqHigh", v)} size={40} />
                     </div>
                     <div className="flex gap-2">
-                      <Knob label="De-ess" value={params.deess} min={0} max={18} defaultValue={0} onChange={(v) => setParam("deess", v)} color="#34d399" led />
+                      <Knob label="De-ess" value={params.deess} min={0} max={18} defaultValue={0} onChange={(v) => setParam("deess", v)} />
                       <Knob
                         label="Sature"
                         value={params.saturation}
@@ -936,22 +873,20 @@ export function VoiceExtractor() {
                         max={1}
                         defaultValue={0}
                         onChange={(v) => setParam("saturation", v)}
-                        color="#34d399"
                         format={(v) => Math.round(v * 100).toString()}
-                        led
                       />
                     </div>
                   </div>
                 </div>
 
                 {/* REVERB / DELAY + bonus FX */}
-                <div className="rounded-md p-2.5" style={moduleStyle}>
-                  {moduleLabel("Espace", "#38bdf8")}
+                <div className="hw-group p-2.5">
+                  <h4 className="hw-cap mb-1.5">Espace</h4>
                   <div className="flex flex-col items-center gap-2">
                     <div className="flex gap-2">
-                      <Knob label="Reverb" value={params.reverbWet} min={0} max={1} defaultValue={0} onChange={(v) => setParam("reverbWet", v)} size={40} color="#38bdf8" led />
-                      <Knob label="Delay" value={params.delayWet} min={0} max={1} defaultValue={0} onChange={(v) => setParam("delayWet", v)} size={40} color="#38bdf8" led />
-                      <Knob label="Chorus" value={params.chorusWet} min={0} max={1} defaultValue={0} onChange={(v) => setParam("chorusWet", v)} size={40} color="#38bdf8" led />
+                      <Knob label="Reverb" value={params.reverbWet} min={0} max={1} defaultValue={0} onChange={(v) => setParam("reverbWet", v)} size={40} />
+                      <Knob label="Delay" value={params.delayWet} min={0} max={1} defaultValue={0} onChange={(v) => setParam("delayWet", v)} size={40} />
+                      <Knob label="Chorus" value={params.chorusWet} min={0} max={1} defaultValue={0} onChange={(v) => setParam("chorusWet", v)} size={40} />
                     </div>
                     <div className="grid w-full grid-cols-2 gap-1">
                       {FX_LIST.filter((f) => f.id !== "reverb" && f.id !== "echo" && !f.trigger).map((f) => (
@@ -965,7 +900,6 @@ export function VoiceExtractor() {
                             onChange={(v) => setBonusWet(f.id, v)}
                             size={34}
                             color={f.color}
-                            led
                           />
                         </div>
                       ))}
@@ -975,8 +909,8 @@ export function VoiceExtractor() {
               </div>
 
           {params.carrier === "synth" && (
-            <div className="rounded-md p-2.5" style={moduleStyle}>
-              {moduleLabel("Clavier — note du carrier", "#fbbf24")}
+            <div className="hw-group p-2.5">
+              <h4 className="hw-cap mb-1.5">Clavier — note du carrier</h4>
               <MiniKeyboard value={params.carrierNote} onChange={(n) => setParam("carrierNote", n)} heightClass="h-24 sm:h-32" />
             </div>
           )}
@@ -984,33 +918,32 @@ export function VoiceExtractor() {
           {phase === "ready" && (
             <>
               {/* ---------- lyrics (AI transcription) — teleprompter LCD ---------- */}
-              <div className="rounded-md p-2.5" style={moduleStyle}>
+              <div className="hw-group p-2.5">
                 <div className="mb-1.5 flex items-center justify-between">
-                  {moduleLabel("🤖 Paroles (IA — Groq Whisper)")}
+                  <h4 className="hw-cap mb-1.5">Paroles (IA — Groq Whisper)</h4>
                   <button
                     onClick={transcribeLyrics}
                     disabled={lyricsLoading}
-                    className="rounded-sm px-3 py-1.5 text-[10px] font-bold disabled:opacity-50"
-                    style={membraneBtn(false)}
+                    className="hw-btn px-3"
+                   
                   >
-                    {lyricsLoading ? "TRANSCRIPTION…" : lyrics ? "↻ RETRANSCRIRE" : "▶ TRANSCRIRE LES PAROLES"}
+                    {lyricsLoading ? "Transcription…" : lyrics ? "Retranscrire" : "Transcrire les paroles"}
                   </button>
                 </div>
-                {lyricsError && <p className="text-[10px] text-red-400">{lyricsError}</p>}
+                {lyricsError && <p className="text-[10px] text-bad">{lyricsError}</p>}
                 {lyrics && lyrics.length > 0 && (
                   <>
-                    <div className="flex max-h-56 flex-col gap-0.5 overflow-y-auto rounded-sm p-2 font-mono" style={lcdStyle}>
+                    <div className="flex max-h-56 flex-col gap-0.5 overflow-y-auto hw-screen p-2">
                       {lyrics.map((seg, i) => (
                         <button
                           key={i}
                           onClick={() => seekTo(seg.start)}
                           className="flex gap-2 rounded-sm px-1.5 py-1 text-left text-[11px] hover:brightness-125"
                           style={{
-                            background: position >= seg.start && position < seg.end ? "rgba(251,191,36,.25)" : "transparent",
-                            color: position >= seg.start && position < seg.end ? "#fbe4fe" : "#c98ee0",
-                          }}
+                            background: position >= seg.start && position < seg.end ? "color-mix(in oklab, var(--sk-led) 22%, transparent)" : "transparent",
+                            color: position >= seg.start && position < seg.end ? "var(--sk-ink)" : "var(--sk-soft)" }}
                         >
-                          <span className="shrink-0" style={{ color: "#8d5799" }}>{fmtTime(seg.start)}</span>
+                          <span className="shrink-0" >{fmtTime(seg.start)}</span>
                           <span className="truncate">{seg.text}</span>
                         </button>
                       ))}
@@ -1018,23 +951,23 @@ export function VoiceExtractor() {
                     <div className="mt-2 flex gap-2">
                       <button
                         onClick={() => downloadText(`${trackName || "paroles"}.srt`, segmentsToSrt(lyrics))}
-                        className="rounded-sm px-3 py-1.5 text-[10px] font-bold"
-                        style={membraneBtn(false)}
+                        className="hw-btn px-3"
+                       
                       >
-                        ⤓ .SRT
+                        Fichier .srt
                       </button>
                       <button
                         onClick={() => downloadText(`${trackName || "paroles"}.txt`, lyrics.map((s) => s.text).join("\n"))}
-                        className="rounded-sm px-3 py-1.5 text-[10px] font-bold"
-                        style={membraneBtn(false)}
+                        className="hw-btn px-3"
+                       
                       >
-                        ⤓ .TXT
+                        Fichier .txt
                       </button>
                     </div>
                   </>
                 )}
                 {lyrics && lyrics.length === 0 && !lyricsLoading && (
-                  <p className="text-[10px]" style={{ color: "#8d8697" }}>Aucune parole détectée (voix trop faible/instrumentale ?).</p>
+                  <p className="text-[12px] text-soft">Aucune parole détectée (voix trop faible/instrumentale ?).</p>
                 )}
               </div>
             </>

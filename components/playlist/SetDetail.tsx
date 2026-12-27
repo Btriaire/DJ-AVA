@@ -2,6 +2,8 @@
 import { Fragment, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
 import type { LibTrack, Playlist, TransitionType } from "@/lib/library";
 import type { SetArc } from "@/lib/setBuilder";
+import { checkSet } from "@/lib/setCheck";
+import { NextIdeas, SetCheckPanel } from "./SetCheckPanel";
 import { SetEnergyPanel } from "./SetEnergyCurve";
 import { BpmChip, Cover, Icon, KeyChip, StemPill, fmtDur, keyCompat } from "../prep/parts";
 import { setHealth } from "@/lib/setHealth";
@@ -11,6 +13,8 @@ import { DEFAULT_DJ } from "@/lib/mixPlan";
 import { DjForceControl } from "../DjForceControl";
 import { NextStepBar, STATUS_COLOR } from "./NextStep";
 import { TRANSITIONS, TRANSITION_HINT } from "@/lib/transitions";
+import { isDrawn, type Drawing } from "@/lib/drawnTransition";
+import { TransitionDrawer } from "./TransitionDrawer";
 import { DECK_COLOR, DRAG_TYPE, type SendDest, type StemInfo, type TrackMark } from "./types";
 
 const ROW_DRAG = "application/x-djsynth-setrow";
@@ -31,11 +35,14 @@ export interface SetDetailProps {
   onTransitionSec: (sec: number) => void;
   onTransitionType: (type: TransitionType) => void;
   onPreload: (sec: number) => void;
+  onTryTransition?: (d: Drawing, seconds: number, progress: (k: number | null) => void) => (() => void) | string; // hears a drawn transition on the decks
   onMove: (from: number, to: number) => void;
   onRemove: (trackId: string) => void;
   onAddTracks: (ids: string[], at?: number) => void;
   onPlay: (dest: SendDest, startIdx?: number) => void;
   onOptimize: (arc: SetArc) => void;
+  onReorder: (ids: string[]) => void;
+  onRehearse: (index: number) => void; // plays the set from just before a change
   onPrepareStems: (ids: string[]) => void;
   prep?: PrepProgress; // audio / voice preparation of this set (done from any view)
   onPrepare: () => void;
@@ -47,8 +54,8 @@ export interface SetDetailProps {
   onOpenLibrary?: () => void; // small screens: shows the library (empty states)
 }
 
-type TabKey = "tracks" | "links" | "dj" | "prep";
-const TAB_KEYS: TabKey[] = ["tracks", "links", "dj", "prep"];
+type TabKey = "tracks" | "check" | "links" | "dj" | "prep";
+const TAB_KEYS: TabKey[] = ["tracks", "check", "links", "dj", "prep"];
 
 const ARCS: { key: SetArc; label: string }[] = [
   { key: "flow", label: "Fluide" },
@@ -56,12 +63,13 @@ const ARCS: { key: SetArc; label: string }[] = [
   { key: "fall", label: "Descente" },
   { key: "peak", label: "Pic" },
   { key: "wave", label: "Vague" },
+  { key: "journey", label: "Voyage" },
 ];
 
 function Metric({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="min-w-0">
-      <div className="pl-label">{label}</div>
+      <div className="hw-cap">{label}</div>
       <div className="mt-0.5 font-mono text-[13px] font-bold tabular-nums text-neutral-100">{children}</div>
     </div>
   );
@@ -77,7 +85,7 @@ function Bar({ value, color }: { value: number; color: string }) {
 
 function PrepRow({ title, text, status, bar, children }: { title: string; text: string; status: string; bar?: number; children: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-lg border border-[var(--prep-line)] p-3">
+    <div className="flex flex-wrap items-center gap-3 rounded-lg border border-line p-3">
       <div className="min-w-0 flex-1 basis-[220px]">
         <div className="flex items-baseline gap-2">
           <span className="text-[12px] font-semibold text-neutral-100">{title}</span>
@@ -98,7 +106,7 @@ function PrepRow({ title, text, status, bar, children }: { title: string; text: 
 export function SetDetail(props: SetDetailProps) {
   const [editing, setEditing] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<"clear" | "delete" | null>(null);
-  const [tab, setTab] = useState<TabKey>(props.view === "titles" ? "tracks" : props.view === "mix" ? "links" : "tracks");
+  const [tab, setTab] = useState<TabKey>(props.view === "titles" ? "tracks" : props.view === "mix" ? "check" : "tracks");
   const [showOptimize, setShowOptimize] = useState(false);
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [overIdx, setOverIdx] = useState<number | null>(null);
@@ -106,14 +114,14 @@ export function SetDetail(props: SetDetailProps) {
   const pl = props.playlist;
   if (pl === null) {
     return (
-      <div className="prep-card flex flex-col items-center gap-3 px-6 py-14 text-center">
-        <Icon name="crate" size={44} className="text-[var(--prep-accent)] opacity-70" />
+      <div className="hw-panel flex flex-col items-center gap-3 px-6 py-14 text-center">
+        <Icon name="crate" size={44} className="text-led opacity-70" />
         <div className="font-bold">Aucun set ouvert</div>
         <div className="max-w-sm text-[12px] text-neutral-400">
           Choisis un set dans la liste, ou crée-en un : les titres de la bibliothèque se glissent dedans, puis tu règles les enchaînements et tu lances le relais.
         </div>
         {props.onWizard && (
-          <button type="button" className="prep-btn-accent flex min-h-10 items-center gap-1.5 px-4 text-xs" onClick={props.onWizard}>
+          <button type="button" className="hw-go flex items-center gap-1.5 px-4" onClick={props.onWizard}>
             <Icon name="plus" />
             Créer un set pas à pas
           </button>
@@ -235,18 +243,20 @@ export function SetDetail(props: SetDetailProps) {
     document.getElementById(`pl-tab-${next}`)?.focus();
   };
 
+  const weak = checkSet(list).weak;
   const allTabs: { key: TabKey; label: string; badge: ReactNode }[] = [
     { key: "tracks", label: "Titres", badge: <span className="pl-tab-count">{list.length}</span> },
+    { key: "check", label: "Contrôle", badge: weak > 0 ? <span className="pl-tab-count text-bad" title={`${weak} enchaînement(s) à revoir`}>{weak}</span> : null },
     {
       key: "links",
       label: "Enchaînements",
-      badge: clash > 0 ? <span className="pl-tab-count" style={{ color: "#f87171" }} title={`${clash} enchaînement(s) dissonant(s)`}>{clash}</span> : null,
+      badge: clash > 0 ? <span className="pl-tab-count text-bad" title={`${clash} enchaînement(s) dissonant(s)`}>{clash}</span> : null,
     },
-    { key: "dj", label: "DJ", badge: planOn ? <span className="pl-tab-count" style={{ color: "var(--prep-accent)" }}>actif</span> : null },
+    { key: "dj", label: "DJ", badge: planOn ? <span className="pl-tab-count text-led">actif</span> : null },
     {
       key: "prep",
       label: "Préparation",
-      badge: <span className="pl-tab-count" style={allReady ? { color: "#34d399" } : undefined}>{ready}/{list.length}</span>,
+      badge: <span className={`pl-tab-count ${allReady ? "text-ok" : ""}`}>{ready}/{list.length}</span>,
     },
   ];
   // the steps of the Sets view show one part of the set at a time
@@ -261,7 +271,7 @@ export function SetDetail(props: SetDetailProps) {
     <div className="flex flex-col gap-3">
       {/* Header: name, key figures, the launch buttons, what to do next */}
       {props.view === undefined && (
-        <div className="prep-card overflow-hidden" style={{ boxShadow: `inset 3px 0 0 ${STATUS_COLOR[health.status]}` }}>
+        <div className="hw-panel overflow-hidden" style={{ boxShadow: `inset 3px 0 0 ${STATUS_COLOR[health.status]}` }}>
         <div className="flex flex-col gap-3 p-3 pl-4">
           <div className="flex items-center gap-2">
             {editing === null ? (
@@ -291,7 +301,7 @@ export function SetDetail(props: SetDetailProps) {
           <div className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3 lg:grid-cols-5">
             <Metric label="Titres">{list.length}</Metric>
             <Metric label="Durée">{fmtDur(totalSec)}</Metric>
-            <Metric label="Tempos">{bpmRange} <span className="text-[9px] font-normal text-neutral-500">BPM</span></Metric>
+            <Metric label="Tempos">{bpmRange} <span className="text-[10px] font-normal text-neutral-500">BPM</span></Metric>
             <Metric label="Stems prêts">
               <span style={{ color: allReady ? "#34d399" : undefined }}>{ready}/{list.length}</span>
             </Metric>
@@ -313,7 +323,7 @@ export function SetDetail(props: SetDetailProps) {
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              className="prep-btn-accent flex min-h-10 items-center gap-2 px-5 text-sm"
+              className="hw-go flex items-center gap-2 px-5"
               onClick={() => props.onPlay("relay")}
               disabled={!canPlay}
               aria-pressed={props.driving.relay}
@@ -328,7 +338,7 @@ export function SetDetail(props: SetDetailProps) {
               <button
                 type="button"
                 key={side}
-                className="prep-btn-ghost min-h-10 px-3 text-xs"
+                className="hw-btn px-3"
                 onClick={() => props.onPlay(side)}
                 disabled={!canPlay}
                 aria-pressed={props.driving[side] && !props.driving.relay}
@@ -347,27 +357,27 @@ export function SetDetail(props: SetDetailProps) {
             )}
 
             <div className="ml-auto flex flex-wrap items-center gap-1">
-              <button type="button" className="prep-btn-ghost flex min-h-9 items-center gap-1.5 px-3 text-xs" onClick={props.onDuplicate}>
+              <button type="button" className="hw-btn flex items-center gap-1.5 px-3" onClick={props.onDuplicate}>
                 <Icon name="copy" size={14} />
                 Dupliquer
               </button>
               <button
                 type="button"
-                className="prep-btn-ghost min-h-9 px-3 text-xs"
+                className={`hw-btn px-3 ${confirm === "clear" ? "hw-btn-on" : ""}`}
                 onClick={() => handleConfirm("clear")}
                 onBlur={handleBlur}
                 title="Retire tous les titres du set (le set reste)"
-                style={confirm === "clear" ? { background: "#dc2626", color: "#fff" } : undefined}
+                style={{ ["--led" as string]: "var(--sk-bad)" }}
               >
                 {confirm === "clear" ? "Confirmer ?" : "Vider"}
               </button>
               <button
                 type="button"
-                className="prep-btn-ghost min-h-9 px-3 text-xs"
+                className={`hw-btn px-3 ${confirm === "delete" ? "hw-btn-on" : ""}`}
                 onClick={() => handleConfirm("delete")}
                 onBlur={handleBlur}
                 title="Supprime le set (récupérable depuis la liste des sets)"
-                style={confirm === "delete" ? { background: "#dc2626", color: "#fff" } : undefined}
+                style={{ ["--led" as string]: "var(--sk-bad)" }}
               >
                 {confirm === "delete" ? "Confirmer ?" : "Supprimer"}
               </button>
@@ -375,16 +385,16 @@ export function SetDetail(props: SetDetailProps) {
           </div>
         </div>
 
-        <div className="border-t border-[var(--prep-line)] bg-black/15 p-3 pl-4">
+        <div className="border-t border-line bg-black/15 p-3 pl-4">
           <NextStepBar flat hidePlay health={health} busy={analyzingNow} onAction={doNext} />
         </div>
       </div>
       )}
 
       {/* Work area: one tab per job */}
-      <div className="prep-card overflow-hidden">
+      <div className="hw-panel overflow-hidden">
         {list.length > 1 && <SetEnergyPanel list={list} />}
-        <div className={props.view === "titles" ? "hidden" : "pl-tabs"} role="tablist" aria-label="Réglages du set" onKeyDown={onTabKey}>
+        <div className={props.view === "titles" ? "hidden" : "flex gap-1 overflow-x-auto"} role="tablist" aria-label="Réglages du set" onKeyDown={onTabKey}>
           {tabs.map(t => (
             <button
               key={t.key}
@@ -394,7 +404,7 @@ export function SetDetail(props: SetDetailProps) {
               aria-selected={tab === t.key}
               aria-controls={`pl-panel-${t.key}`}
               tabIndex={tab === t.key ? 0 : -1}
-              className="pl-tab"
+              className="hw-btn inline-flex flex-auto items-center justify-center gap-1.5 whitespace-nowrap px-3"
               onClick={() => setTab(t.key)}
             >
               {t.label}
@@ -412,7 +422,7 @@ export function SetDetail(props: SetDetailProps) {
                 </p>
                 <button
                   type="button"
-                  className="prep-btn-ghost flex min-h-9 items-center gap-1.5 px-3 text-xs"
+                  className="hw-btn flex items-center gap-1.5 px-3"
                   onClick={() => setShowOptimize(!showOptimize)}
                   aria-pressed={showOptimize}
                   title="Réordonner automatiquement : tempos proches, tonalités compatibles"
@@ -423,11 +433,11 @@ export function SetDetail(props: SetDetailProps) {
               </div>
 
               {showOptimize && (
-                <div className="flex flex-col gap-2 rounded-lg border border-[var(--prep-line)] p-3">
-                  <div className="pl-label">Forme du set</div>
+                <div className="flex flex-col gap-2 rounded-lg border border-line p-3">
+                  <div className="hw-cap">Forme du set</div>
                   <div className="pl-chips" role="group" aria-label="Forme du set">
                     {ARCS.map(arc => (
-                      <button type="button" key={arc.key} onClick={() => props.onOptimize(arc.key)} aria-pressed={false}>
+                      <button className="hw-btn px-3" type="button" key={arc.key} onClick={() => props.onOptimize(arc.key)} aria-pressed={false}>
                         {arc.label}
                       </button>
                     ))}
@@ -439,7 +449,7 @@ export function SetDetail(props: SetDetailProps) {
               {bpms.length >= 2 && (
                 <figure className="rounded-lg bg-black/20 px-3 py-2">
                   <div className="flex items-center gap-3">
-                    <div className="flex h-14 shrink-0 flex-col justify-between py-0.5 text-right font-mono text-[9px] text-neutral-500">
+                    <div className="flex h-14 shrink-0 flex-col justify-between py-0.5 text-right font-mono text-[10px] text-neutral-500">
                       <span>{Math.round(max)}</span>
                       <span>{Math.round(min)}</span>
                     </div>
@@ -483,7 +493,7 @@ export function SetDetail(props: SetDetailProps) {
               >
                 {list.length === 0 && (
                   <li
-                    className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-[var(--prep-line)] px-4 py-10 text-center"
+                    className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-line px-4 py-10 text-center"
                     onDragOver={e => handleDragOver(e, 0, 0)}
                     onDrop={e => handleDrop(e, 0, 0)}
                   >
@@ -494,13 +504,13 @@ export function SetDetail(props: SetDetailProps) {
                     </p>
                     <div className="flex flex-wrap justify-center gap-2">
                       {props.onOpenLibrary && (
-                        <button type="button" className="prep-btn-accent flex min-h-10 items-center gap-1.5 px-4 text-xs lg:hidden" onClick={props.onOpenLibrary}>
+                        <button type="button" className="hw-go flex items-center gap-1.5 px-4 lg:hidden" onClick={props.onOpenLibrary}>
                           <Icon name="search" />
                           Choisir dans la bibliothèque
                         </button>
                       )}
                       {props.onWizard && (
-                        <button type="button" className="prep-btn-ghost flex min-h-10 items-center gap-1.5 px-4 text-xs" onClick={props.onWizard}>
+                        <button type="button" className="hw-btn flex items-center gap-1.5 px-4" onClick={props.onWizard}>
                           <Icon name="plus" />
                           Créer pas à pas
                         </button>
@@ -547,12 +557,12 @@ export function SetDetail(props: SetDetailProps) {
                               {t.name}
                             </span>
                             {cur && (
-                              <span className="shrink-0 rounded px-1 text-[9px] font-black" style={{ color: DECK_COLOR[cur], background: `color-mix(in srgb, ${DECK_COLOR[cur]} 16%, transparent)` }}>
+                              <span className="hw-tag shrink-0" style={{ borderColor: DECK_COLOR[cur] }}>
                                 EN ANTENNE · {cur}
                               </span>
                             )}
                             {next && (
-                              <span className="shrink-0 rounded px-1 text-[9px] font-black" style={{ color: DECK_COLOR[next], background: `color-mix(in srgb, ${DECK_COLOR[next]} 16%, transparent)` }}>
+                              <span className="hw-tag shrink-0" style={{ borderColor: DECK_COLOR[next] }}>
                                 SUIVANT · {next}
                               </span>
                             )}
@@ -568,7 +578,7 @@ export function SetDetail(props: SetDetailProps) {
                         <div className="pl-row-actions ml-auto flex items-center">
                           <button
                             type="button"
-                            className="pl-icon-btn"
+                            className="hw-flat"
                             onClick={() => props.onPlay("relay", i)}
                             disabled={!canPlay}
                             aria-label={`Lancer le set à partir de « ${t.name} »`}
@@ -578,7 +588,7 @@ export function SetDetail(props: SetDetailProps) {
                           </button>
                           <button
                             type="button"
-                            className="pl-icon-btn"
+                            className="hw-flat"
                             onClick={() => props.onMove(i, i - 1)}
                             disabled={i === 0}
                             aria-label={`Monter « ${t.name} »`}
@@ -588,7 +598,7 @@ export function SetDetail(props: SetDetailProps) {
                           </button>
                           <button
                             type="button"
-                            className="pl-icon-btn"
+                            className="hw-flat"
                             onClick={() => props.onMove(i, i + 1)}
                             disabled={i === list.length - 1}
                             aria-label={`Descendre « ${t.name} »`}
@@ -598,7 +608,7 @@ export function SetDetail(props: SetDetailProps) {
                           </button>
                           <button
                             type="button"
-                            className="pl-icon-btn"
+                            className="hw-flat"
                             data-danger
                             onClick={() => props.onRemove(t.id)}
                             aria-label={`Retirer « ${t.name} » du set`}
@@ -612,7 +622,7 @@ export function SetDetail(props: SetDetailProps) {
                       {nextTrack && (() => {
                         const compat = keyCompat(t.camelot, nextTrack.camelot);
                         const pct = t.bpm && nextTrack.bpm ? (nextTrack.bpm / t.bpm - 1) * 100 : null;
-                        const tempoColor = pct === null ? "#6b7280" : Math.abs(pct) <= 3 ? "#34d399" : Math.abs(pct) <= 6 ? "#f59e0b" : "#f87171";
+                        const tempoColor = pct === null ? "var(--sk-soft)" : Math.abs(pct) <= 3 ? "#34d399" : Math.abs(pct) <= 6 ? "#f59e0b" : "#f87171";
                         return (
                           <li
                             aria-hidden
@@ -643,27 +653,32 @@ export function SetDetail(props: SetDetailProps) {
                   </li>
                 )}
               </ol>
+              {list.length > 0 && <NextIdeas last={list[list.length - 1]} library={props.tracks} used={new Set(pl.trackIds)} onAdd={(id) => props.onAddTracks([id])} />}
             </div>
+          )}
+
+          {tab === "check" && (
+            <SetCheckPanel key={pl.id} name={pl.name} list={list} library={props.tracks} blendSec={transitionSec} analyzing={props.analyzing} onReorder={props.onReorder} onInsert={(id, at) => props.onAddTracks([id], at)} onAnalyze={props.onAnalyze} onRehearse={props.onRehearse} />
           )}
 
           {tab === "links" && (
             <div className="flex flex-col gap-4">
               {planOn && (
-                <div className="flex flex-wrap items-center gap-2 rounded-lg px-3 py-2 text-[11px] text-neutral-300" style={{ background: "color-mix(in srgb, var(--prep-accent) 10%, transparent)" }}>
+                <div className="flex flex-wrap items-center gap-2 rounded-lg px-3 py-2 text-[11px] text-neutral-300" style={{ background: "color-mix(in srgb, var(--sk-led) 10%, transparent)" }}>
                   <span className="min-w-0 flex-1 basis-[220px]">
                     Le plan DJ est actif : il choisit un style et une durée pour chaque enchaînement. Les réglages ci-dessous restent le réglage de base du set.
                   </span>
-                  <button type="button" className="prep-btn-ghost min-h-9 px-3 text-xs" onClick={() => setTab("dj")}>
+                  <button type="button" className="hw-btn px-3" onClick={() => setTab("dj")}>
                     Régler le DJ
                   </button>
                 </div>
               )}
 
               <div className="flex flex-col gap-2">
-                <div className="pl-label" id="pl-style-label">Style de l&apos;enchaînement</div>
+                <div className="hw-cap" id="pl-style-label">Style de l&apos;enchaînement</div>
                 <div className="pl-chips" role="group" aria-labelledby="pl-style-label">
                   {TRANSITIONS.map(t => (
-                    <button
+                    <button className="hw-btn px-3"
                       type="button"
                       key={t.key}
                       onClick={() => props.onTransitionType(t.key)}
@@ -675,11 +690,12 @@ export function SetDetail(props: SetDetailProps) {
                   ))}
                 </div>
                 <p className="text-[11px] text-neutral-400">{TRANSITION_HINT[transitionType]}</p>
+                {isDrawn(transitionType) && <TransitionDrawer key={transitionType} type={transitionType} seconds={transitionSec} onTry={props.onTryTransition} />}
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="flex flex-col gap-1">
-                  <label htmlFor="pl-trans-sec" className="pl-label">Durée</label>
+                  <label htmlFor="pl-trans-sec" className="hw-cap">Durée</label>
                   <div className="flex items-center gap-2">
                     <input
                       id="pl-trans-sec"
@@ -689,7 +705,7 @@ export function SetDetail(props: SetDetailProps) {
                       step={1}
                       value={transitionSec}
                       onChange={e => props.onTransitionSec(parseInt(e.target.value))}
-                      className="h-9 w-full accent-[var(--prep-accent)]"
+                      className="h-9 w-full"
                       disabled={transitionType === "cut"}
                     />
                     <div className="w-10 shrink-0 text-right font-mono text-[12px] tabular-nums">
@@ -700,7 +716,7 @@ export function SetDetail(props: SetDetailProps) {
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <label htmlFor="pl-preload" className="pl-label">Préchargement</label>
+                  <label htmlFor="pl-preload" className="hw-cap">Préchargement</label>
                   <div className="flex items-center gap-2">
                     <input
                       id="pl-preload"
@@ -710,7 +726,7 @@ export function SetDetail(props: SetDetailProps) {
                       step={1}
                       value={preloadSec}
                       onChange={e => props.onPreload(parseInt(e.target.value))}
-                      className="h-9 w-full accent-[var(--prep-accent)]"
+                      className="h-9 w-full"
                       title="Charge le titre suivant N secondes avant la fin pour éviter tout blanc"
                     />
                     <div className="w-10 shrink-0 text-right font-mono text-[12px] tabular-nums">{preloadSec} s</div>
@@ -719,8 +735,8 @@ export function SetDetail(props: SetDetailProps) {
                 </div>
               </div>
 
-              <div className="flex flex-col gap-1 border-t border-[var(--prep-line)] pt-3">
-                <div className="pl-label">Compatibilité des tonalités</div>
+              <div className="flex flex-col gap-1 border-t border-line pt-3">
+                <div className="hw-cap">Compatibilité des tonalités</div>
                 {transitions.length === 0 ? (
                   <p className="text-[11px] text-neutral-500">Ajoute au moins 2 titres pour voir comment ils s&apos;enchaînent.</p>
                 ) : (
@@ -729,7 +745,7 @@ export function SetDetail(props: SetDetailProps) {
                     <span style={{ color: "#f59e0b" }}>{boost} montée(s)</span>
                     <span style={{ color: clash > 0 ? "#f87171" : "#8b93a1" }}>{clash} dissonante(s)</span>
                     {clash > 0 && (
-                      <button type="button" className="text-[11px] text-neutral-300 underline decoration-dotted hover:text-white" onClick={() => { setTab("tracks"); setShowOptimize(true); }}>
+                      <button type="button" className="hw-btn px-3" onClick={() => { setTab("tracks"); setShowOptimize(true); }}>
                         Réordonner le set
                       </button>
                     )}
@@ -742,7 +758,7 @@ export function SetDetail(props: SetDetailProps) {
 
           {tab === "dj" && (
             <div className="flex flex-col gap-3">
-              <div className="flex flex-wrap items-center gap-3 rounded-lg border border-[var(--prep-line)] p-3">
+              <div className="flex flex-wrap items-center gap-3 rounded-lg border border-line p-3">
                 <div className="min-w-0 flex-1 basis-[240px]">
                   <div className="text-[13px] font-bold text-neutral-100" id="pl-djplan-label">Plan DJ</div>
                   <p className="mt-0.5 text-[11px] text-neutral-400">
@@ -754,18 +770,18 @@ export function SetDetail(props: SetDetailProps) {
                   role="switch"
                   aria-checked={planOn}
                   aria-labelledby="pl-djplan-label"
-                  className="prep-btn-ghost flex min-h-10 items-center gap-2 px-3 text-xs disabled:opacity-40"
+                  className="hw-btn flex items-center gap-2 px-3"
                   onClick={() => props.onMixPlan(!planOn)}
                   disabled={!canPlay}
                   title="DJ intelligent : un style, une durée et un calage choisis pour chaque enchaînement, d'après les tempos et les tonalités. Le relais les suit."
-                  style={planOn ? { borderColor: "var(--prep-accent)", color: "var(--prep-accent)" } : undefined}
+                  style={planOn ? { borderColor: "var(--sk-led)", color: "var(--sk-led)" } : undefined}
                 >
                   <Icon name="swap" size={14} />
                   {planOn ? "Plan DJ actif" : "Plan DJ"}
                   <span
                     aria-hidden
                     className="relative h-4 w-7 rounded-full transition-colors"
-                    style={{ background: planOn ? "var(--prep-accent)" : "#2a303b" }}
+                    style={{ background: planOn ? "var(--sk-led)" : "#2a303b" }}
                   >
                     <span className="absolute top-0.5 h-3 w-3 rounded-full bg-white transition-[left]" style={{ left: planOn ? 14 : 2 }} />
                   </span>
@@ -795,7 +811,7 @@ export function SetDetail(props: SetDetailProps) {
               >
                 <button
                   type="button"
-                  className="prep-btn-ghost flex min-h-10 items-center gap-1.5 px-3 text-xs disabled:opacity-40"
+                  className="hw-btn flex items-center gap-1.5 px-3"
                   onClick={() => props.onPrepareStems(list.map(t => t.id))}
                   disabled={allReady || list.length === 0}
                   title="Prépare les stems de tous les titres du set"
@@ -813,7 +829,7 @@ export function SetDetail(props: SetDetailProps) {
               >
                 <button
                   type="button"
-                  className="prep-btn-ghost flex min-h-10 items-center gap-1.5 px-3 text-xs disabled:opacity-40"
+                  className="hw-btn flex items-center gap-1.5 px-3"
                   onClick={props.onPrepare}
                   disabled={!canPlay || props.prep?.state === "running"}
                   title="Télécharge les titres dans le cache de l'appli (démarrage sans attente) et fabrique les annonces de la voix du DJ si le set en a"
@@ -827,7 +843,7 @@ export function SetDetail(props: SetDetailProps) {
                 </button>
               </PrepRow>
               {props.prep?.voiceFailed && (
-                <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-[11px] text-amber-300">Le serveur de voix n&apos;a pas répondu : le set jouera sans annonces.</p>
+                <p className="rounded-lg bg-warn/10 px-3 py-2 text-[11px] text-warn">Le serveur de voix n&apos;a pas répondu : le set jouera sans annonces.</p>
               )}
 
               {unanalyzed.length > 0 && (
@@ -838,7 +854,7 @@ export function SetDetail(props: SetDetailProps) {
                 >
                   <button
                     type="button"
-                    className="prep-btn-ghost flex min-h-10 items-center gap-1.5 px-3 text-xs disabled:opacity-40"
+                    className="hw-btn flex items-center gap-1.5 px-3"
                     onClick={() => props.onAnalyze(unanalyzed)}
                     disabled={analyzingNow}
                   >

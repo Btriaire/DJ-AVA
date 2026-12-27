@@ -5,6 +5,7 @@ import { voiceNotes, type VoiceNote } from "./jamVoiceNotes";
 import type { DJEngine } from "./engine";
 import type { Deck } from "./Deck";
 import { JamModule, jamChanged, type PadDef } from "./jamModules";
+import { perEngine } from "./perEngine";
 
 type Note = [number, number, number, number];
 
@@ -264,26 +265,4 @@ export class VocoderLab extends JamModule {
   }
 }
 
-const vocoderLabCache = new WeakMap<DJEngine, VocoderLab>();
-export function vocoderLab(engine: DJEngine): VocoderLab {
-  if (!vocoderLabCache.has(engine)) {
-    const m = new VocoderLab(engine);
-    try {
-      const o = JSON.parse(localStorage.getItem("djsynth.vocoder.v1") || "{}");
-      m.restore(o);
-      m.setLevel(m.level);
-      m.vocoder.setVariant(m.variantInfo());
-      (Object.keys(m.params) as VocoderParam[]).forEach((k) => m.vocoder.setParam(k, m.params[k]));
-    } catch { /* first launch or storage blocked: the defaults stay */ }
-    vocoderLabCache.set(engine, m);
-    setInterval(() => {
-      try {
-        const s = JSON.stringify(m.snapshot());
-        if (s !== localStorage.getItem("djsynth.vocoder.v1")) {
-          localStorage.setItem("djsynth.vocoder.v1", s);
-        }
-      } catch { /* storage blocked: the settings last the session */ }
-    }, 2000);
-  }
-  return vocoderLabCache.get(engine)!;
-}
+export const vocoderLab = perEngine((engine) => new VocoderLab(engine), "djsynth.vocoder.v1", (m) => { m.setLevel(m.level); m.vocoder.setVariant(m.variantInfo()); (Object.keys(m.params) as VocoderParam[]).forEach((k) => m.vocoder.setParam(k, m.params[k])); });

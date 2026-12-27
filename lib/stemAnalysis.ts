@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
-import { readFileSync } from "node:fs";
+
 import { dirname, join } from "node:path";
 import { ffmpegPath, stemPath, isCached, MODEL_STEMS, type StemModel, type StemOpts } from "@/lib/stems";
 
@@ -56,7 +56,7 @@ export function analyseEnvelopes(env: Record<string, number[]>, hop: number): St
         const rawE = normalizedEnergy[i];
         const smoothE = smoothedEnergy[i];
         const d = drums[i] || 0;
-        const v = vocals[i] || 0;
+
         let kind: SectionKind;
 
         if (rawE < BLANK_THRESHOLD) {
@@ -175,17 +175,6 @@ export async function analyseStems(hash: string, model: StemModel, opts?: StemOp
     const map = analyseEnvelopes(envelopes, HOP);
     await writeFile(mapPath, JSON.stringify(map), "utf-8");
     return map;
-}
-
-export function readStemMap(hash: string, model: StemModel, opts?: StemOpts): StemMap | null {
-    try {
-        const mapPath = join(dirname(stemPath(hash, model, "drums", opts)), "map.json");
-        const content = readFileSync(mapPath, "utf-8");
-        const map = JSON.parse(content) as StemMap;
-        return map.version === 1 && map.stems ? map : null;
-    } catch {
-        return null;
-    }
 }
 
 export function sectionAt(map: StemMap, t: number): StemSection | null {

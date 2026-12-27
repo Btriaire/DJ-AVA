@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useIsClient } from "@/lib/useIsClient";
 import { DJEngine } from "@/lib/audio/engine";
 import { SFX_LIST, SfxId } from "@/lib/audio/SoundFX";
-import { Knob } from "./Knob";
+import { HwKnob as Knob } from "./hw/HwKnob";
 
 interface Props {
   engine: DJEngine;
@@ -33,8 +33,6 @@ export function SoundFxPanel({ engine }: Props) {
   const [flash, setFlash] = useState<SfxId | null>(null);
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-
-
   // apply the stored volume to the engine once it is known (no state update here)
   useEffect(() => {
     if (storedVol != null) sfx.setVolume(storedVol);
@@ -48,23 +46,17 @@ export function SoundFxPanel({ engine }: Props) {
   };
 
   return (
-    <div className="hw-screwed hw-panel relative flex flex-col gap-3 p-3">
-      <div className="flex items-center justify-between">
-        <span className="text-[10px] font-bold uppercase tracking-[0.25em] text-neutral-500">
-          FX Sonores
-        </span>
+    <div className="hw-panel relative flex flex-col gap-3 p-3">
+      <div className="flex items-center gap-3">
         <div className="flex items-center gap-3">
           <button
             onClick={() => sfx.stopAll()}
-            className="hw-btn px-3 py-1.5 text-[11px] font-bold"
-            style={{ ["--led" as string]: "#ff5b5b", color: "#ff8a8a" }}
+            className="hw-btn px-3"
             title="Couper tous les effets en cours"
           >
-            ■ STOP
+            ■ Stop
           </button>
           <Knob
-            variant="op1"
-            capColor="#1f1f22"
             size={34}
             label="Vol"
             value={vol}
@@ -79,7 +71,7 @@ export function SoundFxPanel({ engine }: Props) {
 
       {GROUPS.map((grp) => (
         <div key={grp} className="flex flex-col gap-1.5">
-          <span className="text-[8px] font-bold uppercase tracking-[0.2em] text-neutral-600">
+          <span className="hw-cap">
             {GROUP_LABEL[grp]}
           </span>
           <div className="grid grid-cols-5 gap-2">
@@ -89,21 +81,11 @@ export function SoundFxPanel({ engine }: Props) {
                 <button
                   key={s.id}
                   onPointerDown={() => fire(s.id)}
-                  className="sfx-pad flex flex-col items-center justify-center gap-0.5 rounded-lg py-2 transition-all active:translate-y-px"
-                  style={{
-                    color: on ? "#0a0a0a" : s.color,
-                    background: on
-                      ? `linear-gradient(180deg, ${s.color}, ${s.color}cc)`
-                      : "linear-gradient(180deg,#26272b 0%,#15161900 100%)",
-                    boxShadow: on
-                      ? `0 0 14px ${s.color}, inset 0 1px 0 rgba(255,255,255,0.5)`
-                      : `inset 0 1px 0 rgba(255,255,255,0.06), 0 2px 5px rgba(0,0,0,0.55)`,
-                    border: "1px solid #050506",
-                  }}
+                  className={`hw-pad flex h-12 items-center justify-center px-2 ${on ? "hw-pad-hit" : "hw-pad-loaded"}`}
+                  style={{ ["--rgb" as string]: s.color }}
                   title={s.label}
                 >
-                  <span className="text-base leading-none">{s.glyph}</span>
-                  <span className="text-[8px] font-bold uppercase tracking-wide leading-none">
+                  <span className="text-[12px] font-bold leading-none">
                     {s.label}
                   </span>
                 </button>

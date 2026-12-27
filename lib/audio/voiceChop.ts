@@ -5,7 +5,10 @@ import { nextGrid } from "./stemJam";
 import { PHRASE_FRACS } from "./loopLevels";
 import { fadeOut, type ReleaseSec } from "./padRelease";
 import { slicePeaks } from "../drumPrep";
+import { spectrumOfBuffer, type PadSpectrumData } from "../padSpectrum";
 import type { VoicePrep, VoiceSeg } from "../voicePrep";
+import { perEngine, tickEvery } from "./perEngine";
+import { onFreeMemory } from "@/lib/memory";
 
 export class VoiceChop extends JamModule {
   private cur: GainNode | null = null;
@@ -28,7 +31,8 @@ export class VoiceChop extends JamModule {
   constructor(engine: DJEngine) {
     super(engine, "vocals");
     this.gateModule("voicechop");
-    setInterval(() => this.tick(), 100);
+    tickEvery(engine, 100, () => this.tick());
+    onFreeMemory(() => this.revs.clear(), engine.lifeSignal); // the reversed copies are rebuilt when a reversed pad plays
   }
 
   private key(d: Deck): string {
@@ -212,6 +216,15 @@ export class VoiceChop extends JamModule {
     return peaks;
   }
 
+  // the spectrum of this syllable, drawn behind its pad (computed once per song)
+  spectrumOf(i: number): PadSpectrumData | null {
+    const seg = this.chop(i);
+    const d = this.deck();
+    const idx = this.stem(d);
+    const buf = idx >= 0 ? d.getStemBuffer(idx) : null;
+    return seg && buf ? spectrumOfBuffer(buf, seg.t, Math.min(seg.dur, 0.9) + 0.04) : null;
+  }
+
   private reps = new Map<number, { timer: ReturnType<typeof setInterval>; next: number }>();
 
   repeatChop(i: number, on: boolean) {
@@ -279,7 +292,7 @@ export class VoiceChop extends JamModule {
       const seg = this.chop(i);
       pads.push({
         id: `chop${i}`,
-        label: `PHR ${i + 1}`,
+        label: `Phrase ${i + 1}`,
         sub: seg ? `${seg.t.toFixed(1)} s` : "vide",
         mode: this.latch ? "toggle" : "hold",
         isOn: this.latch ? () => this.reps.has(i) : undefined,
@@ -323,27 +336,4 @@ export class VoiceChop extends JamModule {
   }
 }
 
-const cache = new WeakMap<DJEngine, VoiceChop>();
-export function voiceChop(engine: DJEngine): VoiceChop {
-  let lab = cache.get(engine);
-  if (!lab) {
-    lab = new VoiceChop(engine);
-    try {
-      const saved = localStorage.getItem("djsynth.voicechop.v1");
-      if (saved) lab.restore(JSON.parse(saved));
-    } catch (e) { console.error("Failed to restore voice chop:", e); }
-    cache.set(engine, lab);
-    const mine = lab;
-    let lastSnapshot = JSON.stringify(mine.snapshot());
-    setInterval(() => {
-      const currentSnapshot = JSON.stringify(mine.snapshot());
-      if (currentSnapshot !== lastSnapshot) {
-        try {
-          localStorage.setItem("djsynth.voicechop.v1", currentSnapshot);
-          lastSnapshot = currentSnapshot;
-        } catch (e) { console.error("Failed to save voice chop:", e); }
-      }
-    }, 2000);
-  }
-  return lab;
-}
+export const voiceChop = perEngine((engine) => new VoiceChop(engine), "djsynth.voicechop.v1");

@@ -109,7 +109,7 @@ export default function StemMapView({
       const y = 6 + i * rowHeight;
       // Label
       ctx.fillStyle = "oklch(0.7 0.02 270)";
-      ctx.font = "9px system-ui";
+      ctx.font = "700 10px Helvetica Neue, Arial, sans-serif";
       ctx.fillText(key === "total" ? "énergie" : key, 2, y + 10);
       // Heatmap
       const data = map.stems?.[key] || map.energy;
@@ -188,7 +188,7 @@ export default function StemMapView({
   if (!map) {
     return (
       <div
-        className="flex items-center justify-center border border-oklch-25-0.015-270 rounded-[6px] bg-oklch-15-0.01-270 text-oklch-70-0.02-270"
+        className="flex items-center justify-center border border-oklch-25-0.015-270 rounded bg-oklch-15-0.01-270 text-oklch-70-0.02-270"
         style={{ height, width: "100%" }}
         role="img"
         aria-label="Carte non disponible : prépare les stems du titre"
@@ -207,7 +207,7 @@ export default function StemMapView({
     <div
       ref={containerRef}
       className="relative w-full overflow-hidden"
-      style={{ height, borderRadius: 6, border: "1px solid oklch(0.25 0.015 270)", background: "oklch(0.15 0.01 270)", cursor: onSeek ? "pointer" : "default" }}
+      style={{ height, borderRadius: 6, border: "1px solid var(--sk-line)", background: "var(--sk-well)", cursor: onSeek ? "pointer" : "default" }}
       role="img"
       aria-label={label || ariaLabel}
       title={tooltip || undefined}
@@ -217,12 +217,12 @@ export default function StemMapView({
       <canvas ref={canvasRef} className="w-full" />
       {position !== undefined && (
         <div
-          className="absolute top-0 bottom-0 w-[2px] bg-[#ff7a1a]"
+          className="absolute top-0 bottom-0 w-[2px] bg-led"
           style={{ left: `${(position / map.duration) * 100}%` }}
         />
       )}
       {upcomingPeak && (
-        <div className="absolute top-1 right-1 px-1 text-[10px] bg-[#ff7a1a] text-white rounded-[3px]">
+        <div className="absolute top-1 right-1 px-1 text-[10px] bg-led font-bold text-on rounded">
           {upcomingPeak}
         </div>
       )}

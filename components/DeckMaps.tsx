@@ -25,9 +25,9 @@ export function DeckMaps({ engine }: { engine: DJEngine }) {
     <div className="mx-auto grid w-full max-w-[1600px] gap-2 px-3 pb-2 sm:grid-cols-2" aria-label="Cartes des morceaux : pics, passages lents, blancs">
       {sides.map((s) => (
         <div key={s} className="min-w-0">
-          <div className="mb-0.5 flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.15em]" style={{ color: s === "A" ? "#38bdf8" : "#fbbf24" }}>
-            <span>Deck {s}</span>
-            <span className="truncate font-normal normal-case tracking-normal text-zinc-400">{snap[s]!.name}</span>
+          <div className="hw-cap mb-0.5 flex items-center gap-2">
+            <i aria-hidden="true" className="hw-lamp" data-on style={{ ["--led" as string]: s === "A" ? "#38bdf8" : "#f59e0b" }} /><span>Deck {s}</span>
+            <span className="truncate font-normal normal-case tracking-normal text-neutral-400">{snap[s]!.name}</span>
           </div>
           <StemMapView map={snap[s]!.map} position={snap[s]!.pos} height={84} label={`Carte du deck ${s}`} />
         </div>

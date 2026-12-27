@@ -1,10 +1,11 @@
-import { requestFreeMemory } from "@/lib/memory";
+import { audioMemoryMB, requestFreeMemory } from "@/lib/memory";
+import { freeEvery, withPressure } from "@/lib/memoryPlan";
 
 // Memory governor. DJSynth runs on machines with little RAM (8 GB shared with everything else), so the
 // limits follow the memory of the machine and the app reacts by itself instead of waiting for a click:
-//   warn     : free what can be freed (Atelier undo, inactive stems, HTTP cache), at most every 45 s
+//   warn     : free what can be freed (Atelier undo, inactive stems, HTTP cache), at most every 20 s
 //   critical : same, and heavy background work (stem separation, radio analysis) slows down or pauses
-// The native side (Electron) reports the memory of the window AND of the local server with its children.
+// The level also follows the memory of the whole Mac (see withPressure). The native side (Electron) reports the memory of the window AND of the local server with its children.
 
 export type MemLevel = "ok" | "warn" | "critical";
 
@@ -31,7 +32,9 @@ export interface MemSnap {
   warnMB: number;
   criticalMB: number;
   level: MemLevel;
+  macShort: boolean; // the machine is short of memory although DJSynth is within its limits
   autoFrees: number; // times the governor freed memory by itself
+  audioMB: number; // the stems the decks hold in memory (part of appMB)
   profile: MemProfile;
 }
 
@@ -70,7 +73,15 @@ export function levelFor(usedMB: number, totalMB: number, profile: MemProfile = 
 }
 
 export const MEMORY_LEVEL_EVENT = "djsynth:memory-level";
-const FREE_EVERY_MS = 45_000;
+
+// the pressure of the machine, asked to the local server every 12 s (1 = fine, or unknown)
+let pressure = 1, pressureAt = 0;
+async function readPressure(): Promise<void> {
+  if (Date.now() - pressureAt < 12_000) return;
+  pressureAt = Date.now();
+  const r = await fetch("/api/system/ram?pressure=1", { headers: { "x-djsynth-ram": "1" }, signal: AbortSignal.timeout(3000) }).then((x) => (x.ok ? (x.json() as Promise<{ pressure: number }>) : null)).catch(() => null);
+  pressure = r?.pressure ?? 1;
+}
 
 let snap: MemSnap | null = null;
 const listeners = new Set<() => void>();
@@ -93,20 +104,20 @@ async function sample() {
   const native = typeof window !== "undefined" ? window.djsynthNative : undefined;
   if (!native) return; // web build: nothing to measure
   try {
-    const m = await native.memory();
+    const [m] = await Promise.all([native.memory(), readPressure()]);
     const totalMB = m.totalMB ?? 8192;
     const usedMB = m.appMB + m.serverMB;
     const profile = getMemProfile();
-    const level = levelFor(usedMB, totalMB, profile);
+    const own = levelFor(usedMB, totalMB, profile), level = withPressure(own, pressure);
     const prev = snap?.level ?? "ok";
     const now = Date.now();
-    if (level !== "ok" && now - lastFree > FREE_EVERY_MS) {
+    if (level !== "ok" && now - lastFree > freeEvery(own)) {
       lastFree = now;
       autoFrees++;
       requestFreeMemory();
       void native.trim();
     }
-    snap = { appMB: m.appMB, serverMB: m.serverMB, usedMB, totalMB, ...memoryLimits(totalMB, profile), level, autoFrees, profile };
+    snap = { appMB: m.appMB, serverMB: m.serverMB, usedMB, totalMB, ...memoryLimits(totalMB, profile), level, macShort: own === "ok" && level !== "ok", autoFrees, profile, audioMB: audioMemoryMB() };
     listeners.forEach((l) => l());
     if (level !== prev) window.dispatchEvent(new CustomEvent(MEMORY_LEVEL_EVENT, { detail: level }));
   } catch {

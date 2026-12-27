@@ -38,17 +38,17 @@ export function RunPanel({ state, onCancel, onRegenerate, onMore, canExtend, onA
       : "Radio arrêtée";
 
   return (
-    <section className="prep-card flex flex-col gap-3 p-4" aria-live="polite">
+    <section className="hw-panel flex flex-col gap-3 p-4" aria-live="polite">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-sm font-black text-neutral-100">{title}</h2>
-        {running && state.etaSec !== null && <span className="font-mono text-[11px] text-neutral-500">environ {fmtEta(state.etaSec)} restantes</span>}
+        {running && state.etaSec !== null && <span className="font-mono text-[12px] text-neutral-200">environ {fmtEta(state.etaSec)} restantes</span>}
         <div className="ml-auto flex items-center gap-2">
-          <button type="button" className="prep-btn-ghost flex items-center gap-1.5 px-2.5 py-1 text-[11px]" onClick={() => setUserOpen(!open)} aria-expanded={open}>
+          <button type="button" className="hw-btn flex items-center gap-1.5 px-2.5" onClick={() => setUserOpen(!open)} aria-expanded={open}>
             {open ? "Masquer le détail" : "Voir le détail"}
             <Icon name="chevron" size={12} className={open ? "rotate-180" : ""} />
           </button>
           {running && (
-            <button type="button" className="prep-btn-ghost flex items-center gap-1.5 px-2.5 py-1 text-[11px]" onClick={onCancel} title="Arrête la radio : les sets sont composés avec les titres déjà analysés">
+            <button type="button" className="hw-btn flex items-center gap-1.5 px-2.5" onClick={onCancel} title="Arrête la radio : les sets sont composés avec les titres déjà analysés">
               <Icon name="x" size={12} />
               Arrêter
             </button>
@@ -56,13 +56,13 @@ export function RunPanel({ state, onCancel, onRegenerate, onMore, canExtend, onA
         </div>
       </div>
 
-      <div className="h-1.5 overflow-hidden rounded-full bg-[var(--prep-line)]" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)}>
-        <div className={`h-full bg-[var(--prep-accent)] transition-[width] duration-500 ${running && items.length === 0 ? "animate-pulse" : ""}`} style={{ width: items.length === 0 && running ? "35%" : `${share * 100}%` }} />
+      <div className="h-1.5 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)}>
+        <div className={`h-full bg-led transition-[width] duration-500 ${running && items.length === 0 ? "animate-pulse" : ""}`} style={{ width: items.length === 0 && running ? "35%" : `${share * 100}%` }} />
       </div>
-      <p className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-neutral-500">
+      <p className="flex flex-wrap items-center gap-2 font-mono text-[12px] text-neutral-200">
         {state.prefs?.analysis === "none" ? `${items.length} titres, sans analyse du tempo ni de la tonalité` : `${ready}/${items.length} analysés${failed > 0 ? ` · ${failed} échec(s)` : ""}`}
         {state.prefs?.analysis === "none" && !running && onAnalyze && (
-          <button type="button" className="prep-btn-ghost px-2 py-0.5 font-sans text-[10px]" onClick={onAnalyze} title="Mesure le tempo et la tonalité des titres puis recompose les sets avec un meilleur ordre">
+          <button type="button" className="hw-btn px-2 font-sans" onClick={onAnalyze} title="Mesure le tempo et la tonalité des titres puis recompose les sets avec un meilleur ordre">
             Analyser et réordonner
           </button>
         )}
@@ -75,7 +75,7 @@ export function RunPanel({ state, onCancel, onRegenerate, onMore, canExtend, onA
             return (
               <li key={a.id} className="flex flex-col gap-1.5">
                 <div className="flex items-center gap-2">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-black text-white" style={{ background: `hsl(${hueOf(a.name)} 55% 38%)` }}>
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[12px] font-black text-white" style={{ background: `oklch(0.38 0.08 ${hueOf(a.name)})` }}>
                     {a.name
                       .split(/\s+/)
                       .slice(0, 2)
@@ -84,43 +84,43 @@ export function RunPanel({ state, onCancel, onRegenerate, onMore, canExtend, onA
                   </span>
                   <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-neutral-100">{a.name}</span>
                   {canExtend?.(a.id) && onMore && (
-                    <button type="button" className="prep-btn-ghost flex items-center gap-1 px-2 py-0.5 text-[10px]" onClick={() => onMore(a.id)} title={`Plus de titres de ${a.name} : ceux de la liste sont gardés`}>
+                    <button type="button" className="hw-btn flex items-center gap-1 px-2" onClick={() => onMore(a.id)} title={`Plus de titres de ${a.name} : ceux de la liste sont gardés`}>
                       <Icon name="plus" size={11} />
                       Autre
                     </button>
                   )}
                   {canExtend?.(a.id) && onRegenerate && (
-                    <button type="button" className="prep-btn-ghost flex items-center gap-1 px-2 py-0.5 text-[10px]" onClick={() => onRegenerate(a.id)} title={`Refaire la liste de ${a.name} avec d'autres titres`}>
+                    <button type="button" className="hw-btn flex items-center gap-1 px-2" onClick={() => onRegenerate(a.id)} title={`Refaire la liste de ${a.name} avec d'autres titres`}>
                       <Icon name="refresh" size={11} />
                       Refaire la liste
                     </button>
                   )}
-                  <span className="text-[11px]">
+                  <span className="text-[12px]">
                     {a.status === "wait" ? (
-                      <span className="text-neutral-500">En attente</span>
+                      <span className="text-neutral-200">En attente</span>
                     ) : a.status === "search" ? (
-                      <span className="animate-pulse text-[var(--prep-accent)]">Recherche…</span>
+                      <span className="animate-pulse text-led">Recherche…</span>
                     ) : a.status === "done" ? (
-                      <span className="text-neutral-400">{`${mine.filter((i) => i.status === "ready").length}/${mine.length} titres`}</span>
+                      <span className="text-neutral-200">{`${mine.filter((i) => i.status === "ready").length}/${mine.length} titres`}</span>
                     ) : a.status === "empty" ? (
-                      <span className="text-amber-500" title="Aucun titre correct trouvé : essaie l'orthographe exacte du nom">
+                      <span className="text-warn" title="Aucun titre correct trouvé : essaie l'orthographe exacte du nom">
                         Rien trouvé
                       </span>
                     ) : (
-                      <span className="text-red-500">Erreur</span>
+                      <span className="text-bad">Erreur</span>
                     )}
                   </span>
                 </div>
                 {mine.length > 0 && (
                   <ul className="flex flex-col gap-1 pl-8">
                     {mine.map((i) => (
-                      <li key={i.key} className="flex items-center gap-2 text-[11px]">
+                      <li key={i.key} className="flex items-center gap-2 text-[12px]">
                         <Cover art={i.art} name={i.title} camelot={i.camelot} size={20} rounded={4} />
                         <span className="min-w-0 flex-1 truncate text-neutral-300" title={i.title}>
                           {i.title}
                         </span>
-                        {i.status === "found" && <span className="text-neutral-600">en attente</span>}
-                        {i.status === "analyzing" && <span className="animate-pulse text-[var(--prep-accent)]">analyse…</span>}
+                        {i.status === "found" && <span className="text-neutral-200">en attente</span>}
+                        {i.status === "analyzing" && <span className="animate-pulse text-led">analyse…</span>}
                         {i.status === "ready" && (
                           <>
                             <BpmChip bpm={i.bpm} estimated />
@@ -128,7 +128,7 @@ export function RunPanel({ state, onCancel, onRegenerate, onMore, canExtend, onA
                           </>
                         )}
                         {i.status === "failed" && (
-                          <span className="text-red-500" title="Analyse impossible : le titre est ignoré">
+                          <span className="text-bad" title="Analyse impossible : le titre est ignoré">
                             échec
                           </span>
                         )}

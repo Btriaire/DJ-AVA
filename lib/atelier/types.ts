@@ -61,12 +61,12 @@ export interface WorkSample {
 }
 
 export const STEM_FR: Record<string, string> = {
-  drums: "BATTERIE",
-  bass: "BASSE",
-  other: "AUTRES",
-  vocals: "VOIX",
-  guitar: "GUITARE",
-  piano: "PIANO"
+  drums: "Batterie",
+  bass: "Basse",
+  other: "Autres",
+  vocals: "Voix",
+  guitar: "Guitare",
+  piano: "Piano"
 };
 
 export const STEM_COLOR: Record<string, string> = {
@@ -79,8 +79,8 @@ export const STEM_COLOR: Record<string, string> = {
 };
 
 export const KIND_FR: Record<SoundKind, string> = {
-  track: "MORCEAU",
-  sample: "SAMPLE",
-  stem: "STEM",
-  bank: "BANQUE"
+  track: "Morceau",
+  sample: "Sample",
+  stem: "Stem",
+  bank: "Banque"
 };

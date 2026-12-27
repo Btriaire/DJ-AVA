@@ -11,6 +11,7 @@ export interface QueueTrack {
 }
 export interface RelayHostApi {
   start: (playlistId: string | null, startIdx?: number) => void; // null = the singles filed on the decks
+  follow: (playlistId: string) => boolean; // blend from the song playing (it must be the first of this set) into the rest of the set
   stop: () => void;
   zap: (k: number) => void; // send the k-th song to come to the end of the set
   swap: (a: number, b: number) => void; // exchange the a-th and the b-th songs to come
@@ -68,6 +69,9 @@ export function relayHostStart(playlistId: string | null, startIdx?: number): bo
   if (!api) return false;
   api.start(playlistId, startIdx);
   return true;
+}
+export function relayHostFollow(playlistId: string): boolean {
+  return api?.follow(playlistId) ?? false;
 }
 export function relayHostStop(): boolean {
   if (!api) return false;

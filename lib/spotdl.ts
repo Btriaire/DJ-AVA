@@ -2,6 +2,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { createInterface } from "node:readline";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import type { ExploreOp } from "./explore";
 
 export interface SpotdlTrack {
   id: string;
@@ -40,12 +41,20 @@ const SCRIPT = join(process.cwd(), "scripts", "spotdl_search.py");
 
 let child: ChildProcessWithoutNullStreams | null = null;
 let ready: Promise<void> | null = null;
-const pending = new Map<string, { resolve: (t: SpotdlTrack[]) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> }>();
+const pending = new Map<string, { resolve: (t: unknown) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> }>();
 let seq = 0;
+// open, it holds 200 MB; it comes back in three seconds: closed after five minutes without a question
+let idle: ReturnType<typeof setTimeout> | undefined;
+function restIdle(): void {
+  clearTimeout(idle);
+  idle = setTimeout(() => { if (pending.size) restIdle(); else child?.kill(); }, 300_000);
+  idle.unref();
+}
 const cache = new Map<string, { at: number; tracks: SpotdlTrack[]; limit: number }>();
 const inflight = new Map<string, Promise<SpotdlTrack[]>>();
 
 function start(): Promise<void> {
+  restIdle();
   if (ready) {
     return ready;
   }
@@ -69,7 +78,7 @@ function start(): Promise<void> {
           if (msg.error) {
             reject(new Error(msg.error));
           } else {
-            resolve(msg.tracks ?? []);
+            resolve(msg.data ?? msg.tracks ?? []);
           }
         }
       } catch (e) {
@@ -77,12 +86,13 @@ function start(): Promise<void> {
       }
     });
     child!.once("error", (e) => rej(e));
+    child!.once("exit", () => rej(new Error("spotDL s'est arrêté"))); // died while starting: nobody waits for ever
   });
 
   child.once("exit", () => {
     child = null;
     ready = null;
-    for (const [id, { timer, reject }] of pending) {
+    for (const { timer, reject } of pending.values()) {
       clearTimeout(timer);
       reject(new Error("spotDL s'est arrêté"));
     }
@@ -96,18 +106,30 @@ export function warmSpotdl(): void {
   void start().catch(() => {});
 }
 
-async function ask(q: string, limit: number, timeoutMs = 15000): Promise<SpotdlTrack[]> {
+async function ask<T>(req: { q: string; limit?: number; op?: ExploreOp }, timeoutMs = 15000): Promise<T> {
   await start();
   const id = String(++seq);
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       pending.delete(id);
       reject(new Error("spotDL ne répond pas"));
-      child?.kill();
+      if (!req.op) child?.kill(); // a slow exploration does not cut the others short
     }, timeoutMs);
-    pending.set(id, { resolve, reject, timer });
-    child!.stdin.write(JSON.stringify({ id, q, limit }) + "\n");
+    pending.set(id, { resolve: resolve as (t: unknown) => void, reject, timer });
+    child!.stdin.write(JSON.stringify({ id, ...req }) + "\n");
   });
+}
+
+// Exploring the catalogue: everything found is kept ten minutes, and two views asking the same thing at once share one answer.
+const explored = new Map<string, { at: number; data: Promise<unknown> }>();
+export function exploreSpotdl(op: ExploreOp, q: string): Promise<unknown> {
+  const key = `${op}|${op === "find" || op === "suggest" ? cacheKey(q) : q}`, hit = explored.get(key);
+  if (hit && Date.now() - hit.at < 600_000) return hit.data;
+  const data = ask<unknown>({ op, q }, op === "spotify" ? 90_000 : 25_000);
+  explored.set(key, { at: Date.now(), data });
+  data.catch(() => { if (explored.get(key)?.data === data) explored.delete(key); });
+  if (explored.size > 200) explored.delete(explored.keys().next().value!);
+  return data;
 }
 
 async function fetchList(key: string, limit: number): Promise<SpotdlTrack[]> {
@@ -118,7 +140,7 @@ async function fetchList(key: string, limit: number): Promise<SpotdlTrack[]> {
   const fk = `${key}|${limit}`;
   let p = inflight.get(fk);
   if (!p) {
-    p = ask(key, limit).finally(() => inflight.delete(fk));
+    p = ask<SpotdlTrack[]>({ q: key, limit }).finally(() => inflight.delete(fk));
     inflight.set(fk, p);
   }
   const tracks = await p;

@@ -1,0 +1,21 @@
+/* the Copilote and Échange modules: deck A is blue, deck B is orange, as everywhere in the app */
+.duo { --a: #38bdf8; --b: #f59e0b; }
+.duo-strip { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 8px 10px; background: var(--sk-well); border: 1px solid var(--sk-rim); border-radius: var(--sk-r); }
+.duo-strip > b { display: grid; grid-row: span 2; place-items: center; width: 34px; height: 44px; font-size: 20px; color: var(--sk-on); background: var(--c); border-radius: var(--sk-r); }
+.duo-strip > p { overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.duo-strip > em { font-size: 12px; font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+.duo-phrase { position: relative; height: 22px; overflow: hidden; background: repeating-linear-gradient(90deg, oklch(0.55 var(--tone)) 0 2px, transparent 2px 12.5%), repeating-linear-gradient(90deg, var(--sk-line) 0 1px, transparent 1px 3.125%), var(--sk-lane); border-radius: 2px; }
+.duo-phrase i { position: absolute; inset: 0 auto 0 0; background: var(--c); opacity: 0.55; }
+.duo-phrase u { position: absolute; top: 0; width: 3px; height: 100%; margin-left: -2px; background: var(--sk-ink); }
+/* the gap between two beats: green in the middle, red at both ends */
+.duo-gap { position: relative; height: 26px; background: linear-gradient(90deg, oklch(0.42 0.13 30), var(--sk-lane) 35%, oklch(0.5 0.13 150) 47% 53%, var(--sk-lane) 65%, oklch(0.42 0.13 30)); border: 1px solid var(--sk-rim); border-radius: 2px; }
+.duo-gap i { position: absolute; top: -4px; width: 4px; height: 32px; margin-left: -2px; background: var(--sk-ink); border-radius: 1px; transition: left 0.1s linear; }
+/* the main action of a module, with a line saying what it does */
+.duo-go { min-width: 220px; min-height: 56px; overflow: hidden; padding: 6px 16px; text-align: left; } .duo-go strong { display: block; font-size: 16px; } .duo-go span { font-size: 12px; font-weight: 400; }
+
+.duo-swap { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; } .duo-swap h4 { font-size: 13px; font-weight: 700; text-align: center; }
+.duo-piece { display: flex; flex-direction: column; gap: 6px; }
+.duo-pad { min-height: 74px; overflow: hidden; padding: 10px; text-align: left; } .duo-pad strong { display: block; font-size: 20px; line-height: 1; } .duo-pad span { font-size: 11px; }
+.duo-pad i { position: absolute; inset: auto 0 0 0; height: 4px; background: var(--rgb); transform: scaleX(var(--v, 0)); transform-origin: left; }
+.duo-pad[data-soon="on"] { outline: 2px dashed var(--rgb); outline-offset: -3px; } .duo-pad[data-soon="off"] { outline: 2px dashed var(--sk-soft); outline-offset: -3px; }
+@media (max-width: 640px) { .duo-pad { min-height: 64px; padding: 8px; } .duo-swap { gap: 5px; } .duo-swap h4 { font-size: 11px; } .duo-go { width: 100%; } }

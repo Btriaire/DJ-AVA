@@ -1,13 +1,19 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import { Knob } from "../Knob";
+import { HwKnob as Knob } from "../hw/HwKnob";
 import { SourcePanel } from "./SourcePanel";
 import { BankPanel } from "./BankPanel";
 import { SessionStrip } from "./SessionStrip";
 import { WaveEditor } from "./WaveEditor";
 import { EditTools } from "./EditTools";
 import { AtelierStems } from "./AtelierStems";
+import { AmbientHero } from "../prep/AmbientHero";
+import { AceStudio } from "../studio/AceStudio";
+import { CellWorkshop } from "./CellWorkshop";
+import { SavedCellsPanel } from "./SavedCellsPanel";
+import { soundBank } from "@/lib/audio/soundBankRuntime";
+import type { SoundMeta } from "@/lib/soundBank";
 import { MiniKeys } from "./MiniKeys";
 import { Previewer, SampleKeys } from "@/lib/atelier/players";
 import { StemMixer } from "@/lib/atelier/stemMixer";
@@ -22,19 +28,20 @@ import { detectKey } from "@/lib/audio/key";
 import {
   DEFAULT_CTL,
   KIND_FR,
+  STEM_FR,
   type Region,
   type SoundKind,
   type StemModel,
   type WorkSample,
 } from "@/lib/atelier/types";
 
-const COLOR = "#22d3ee";
+const COLOR = "var(--sk-led)";
 
 function newId() {
   return Math.random().toString(36).slice(2, 10);
 }
 
-export function AtelierView({ engine, active }: { engine: DJEngine; active: boolean }) {
+export function AtelierView({ engine, active, onLibrary }: { engine: DJEngine; active: boolean; onLibrary: () => void }) {
   const [preview] = useState(() => new Previewer(engine.ctx, engine.masterIn));
   const [keys] = useState(() => new SampleKeys(engine.ctx, engine.masterIn));
   const [mixer] = useState(() => new StemMixer(engine.ctx, engine.masterIn));
@@ -57,6 +64,7 @@ export function AtelierView({ engine, active }: { engine: DJEngine; active: bool
   const [sep, setSep] = useState<{ id: string; pct: number | null; phase: string } | null>(null);
   const [model, setModel] = useState<StemModel>("htdemucs");
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
+  const [mode, setMode] = useState<"cells" | "tracks" | "ace">("cells"); // the saved cells of the Stem Sample Pad first, the tracks and their stems second
   const sepAbort = useRef<AbortController | null>(null);
   const curRef = useRef<WorkSample | null>(null);
   const noteTimer = useRef<NodeJS.Timeout | null>(null);
@@ -111,7 +119,8 @@ export function AtelierView({ engine, active }: { engine: DJEngine; active: bool
     if (stemUndo[key] && s.stems) {
       update(s.id, { stems: s.stems.map((x, k) => (k === i ? { ...x, buf: stemUndo[key] } : x)), stemHash: undefined });
       setStemUndo((u) => {
-        const { [key]: _, ...rest } = u;
+        const rest = { ...u };
+        delete rest[key];
         return rest;
       });
       setNote("Retour en arrière sur le stem");
@@ -222,6 +231,84 @@ export function AtelierView({ engine, active }: { engine: DJEngine; active: bool
 
   const openBank = (buf: AudioBuffer, item: { name: string; from: string; bpm: number; key: string }) => {
     addSound({ name: item.name, buf, kind: "bank", from: item.from, bpm: item.bpm, key: item.key });
+  };
+
+  const [cellStem, setCellStem] = useState<Record<string, string>>({});
+  const [cellId, setCellId] = useState<Record<string, string>>({}); // work sound id -> the saved cell it was opened from
+
+  const openCell = (buf: AudioBuffer, meta: SoundMeta) => {
+  const s = addSound({
+    name: meta.name,
+    buf,
+    kind: "sample",
+    from: `Cellule · ${STEM_FR[meta.stem] ?? meta.stem}`,
+    bpm: meta.bpm,
+    info: [{ label: "Cellule", value: `${STEM_FR[meta.stem] ?? meta.stem} · ${meta.kind === "loop" ? meta.bars + " mes." : "coup"}` }]
+  });
+  setCellStem((m) => ({ ...m, [s.id]: meta.stem }));
+  setCellId((m) => ({ ...m, [s.id]: meta.id }));
+  setNote(`Cellule ouverte : ${meta.name}`);
+  };
+
+  const bufToCells = async (buf: AudioBuffer, name: string, stem: string, bpmIn: number, replaceId?: string) => {
+  const bpm = bpmIn > 0 ? bpmIn : 120;
+  const barSec = 240 / bpm;
+  const kind = buf.duration >= barSec * 0.9 ? "loop" : "shot";
+  const bars = Math.max(1, Math.round(buf.duration / barSec));
+  const channels: Float32Array[] = [];
+  for (let c = 0; c < buf.numberOfChannels; c++) {
+    channels.push(new Float32Array(buf.getChannelData(c)));
+  }
+  setBusy("Rangement…");
+  try {
+    const m = await soundBank(engine).save({
+      name,
+      kind,
+      stem,
+      bars,
+      bpm,
+      sampleRate: buf.sampleRate,
+      channels
+    });
+    if (m) {
+      if (replaceId) {
+        const bank = soundBank(engine);
+        const oldName = bank.metas.find((x) => x.id === replaceId)?.name;
+        await bank.remove(replaceId);
+        if (oldName) await bank.rename(m.id, oldName);
+        setNote(`Cellule remplacée : ${oldName ?? m.name}`);
+      } else {
+        setNote(`Rangé dans les cellules : ${m.name} (Atelier > Cellules sauvées, Stem Sample Pad)`);
+      }
+      return m;
+    } else {
+      setErr("Rangement impossible");
+      return null;
+    }
+  } catch {
+    setErr("Rangement impossible");
+    return null;
+  } finally {
+    setBusy("");
+  }
+  };
+  const saveToCells = async (replace = false) => {
+  if (!cur || busy) return;
+  const curRef = cur;
+  const nameLower = curRef.name.toLowerCase();
+  let stem = cellStem[curRef.id];
+  if (!stem) {
+    if (nameLower.includes("batterie") || nameLower.includes("drum")) stem = "drums";
+    else if (nameLower.includes("basse") || nameLower.includes("bass")) stem = "bass";
+    else if (nameLower.includes("voix") || nameLower.includes("vocal")) stem = "vocals";
+    else if (nameLower.includes("guitare") || nameLower.includes("guitar")) stem = "guitar";
+    else if (nameLower.includes("piano")) stem = "piano";
+    else stem = "other";
+  }
+  const m = await bufToCells(part(), partName(), stem, curRef.bpm, replace ? cellId[curRef.id] : undefined);
+  if (replace && m) {
+    setCellId((prev) => ({ ...prev, [curRef.id]: m.id }));
+  }
   };
 
   const toZone = (buf: AudioBuffer, name: string) => {
@@ -577,25 +664,30 @@ export function AtelierView({ engine, active }: { engine: DJEngine; active: bool
 
   return (
     <div className="flex flex-col gap-3 pb-[260px]">
-      <div className="hw-panel p-3">
-        <div className="text-sm font-black tracking-[0.25em]" style={{ color: COLOR }}>
-          ATELIER
-        </div>
-        <div className="text-[11px] text-neutral-400">
-          1 · choisis une source · 2 · travaille le son (sélection, découpe, retouches) · 3 · sépare-le en stems et règle
-          chaque piste · le clavier en bas joue n&apos;importe quel son.
-        </div>
-        {engine.deckA.playing || engine.deckB.playing ? (
-          <div className="mt-2 flex items-center gap-2 rounded bg-amber-900/20 p-1.5 text-[11px]">
-            <div className="font-bold">Une platine joue : l&apos;atelier est fait pour préparer hors mix (la séparation de stems charge beaucoup le processeur).</div>
-            <button className="hw-btn px-2 py-1 text-[11px] font-bold" onClick={pauseDecks}>
-              PAUSE DES PLATINES
-            </button>
+      <AmbientHero level={1} label="Atelier" title="Atelier" overline="Travailler les sons hors du mix"
+        subtitle={mode === "cells" ? "Les cellules sauvées depuis le Stem Sample Pad (bouton Sauver sous un pad) : ouvre-en une, retouche-la avec les outils et les recettes, puis ressauve-la ou envoie-la sur un pad. Une cellule de voix ouvre les outils voix en premier."
+          : mode === "ace" ? "Crée des chansons, ou pars d'un vrai morceau : prolonge-le, refais un passage, change le style de ses stems, ajoute des boucles."
+          : "1 · choisis une source · 2 · travaille le son (sélection, découpe, retouches) · 3 · sépare-le en stems et règle chaque piste · le clavier en bas joue n'importe quel son."}
+        actions={
+          <div role="radiogroup" aria-label="Ce que l'atelier travaille" className="prep flex flex-wrap gap-1.5">
+            {([["cells", "Cellules sauvées"], ["tracks", "Morceaux & stems"], ["ace", "ACE Music Studio"]] as const).map(([k, label]) => (
+              <button key={k} type="button" role="radio" aria-checked={mode === k} onClick={() => setMode(k)} className="hw-btn px-3">{label}</button>
+            ))}
           </div>
-        ) : null}
-      </div>
+        }>
+        {(engine.deckA.playing || engine.deckB.playing) && (
+          <div className="flex flex-wrap items-center gap-2 text-[12px] text-warn">
+            Une platine joue : l&apos;atelier est fait pour préparer hors mix (la séparation de stems charge beaucoup le processeur).
+            <button type="button" className="hw-btn px-2" onClick={pauseDecks}>Pause des platines</button>
+          </div>
+        )}
+      </AmbientHero>
 
+      {mode === "ace" && <AceStudio engine={engine} onLibraryChange={onLibrary} onOpen={(name, buf, bpm) => { setMode("tracks"); void openBuffer(name, buf, bpm); }} />}
+      {mode === "tracks" ? (<>
       <SourcePanel
+        active={active}
+        cur={cur}
         open={sourceOpen}
         onToggle={() => setSourceOpen((o) => !o)}
         engine={engine}
@@ -603,6 +695,7 @@ export function AtelierView({ engine, active }: { engine: DJEngine; active: bool
         busy={!!busy || !!sep}
         onOpenBytes={openBytes}
         onOpenBuffer={openBuffer}
+        cells={<SavedCellsPanel engine={engine} preview={preview} color={COLOR} onOpen={openCell} />}
         bank={
           <BankPanel
             engine={engine}
@@ -624,14 +717,14 @@ export function AtelierView({ engine, active }: { engine: DJEngine; active: bool
             </div>
           )}
           {err && (
-            <div className="flex-1 rounded bg-red-900/20 px-2 py-1 text-[11px] text-red-300">
+            <div className="flex-1 rounded bg-bad/20 px-2 py-1 text-[11px] text-bad">
               {err}
-              <button className="ml-2" onClick={() => setErr("")}>
-                ✕
+              <button className="hw-flat ml-2" onClick={() => setErr("")}>
+                ×
               </button>
             </div>
           )}
-          {note && <div className="flex-1 text-[11px] text-emerald-300">{note}</div>}
+          {note && <div className="flex-1 text-[11px] text-ok">{note}</div>}
         </div>
       )}
 
@@ -650,16 +743,16 @@ export function AtelierView({ engine, active }: { engine: DJEngine; active: bool
         <div className="hw-panel flex flex-col gap-2 p-3">
           <div className="flex flex-wrap items-center gap-2">
             <div className="text-[12px] font-bold" style={{ color: COLOR }}>
-              2 · SON
+              2 · Son
             </div>
             <input
               type="text"
               value={cur.name}
               onChange={(e) => update(cur.id, { name: e.target.value })}
-              className="bg-transparent text-[12px] font-bold"
+              className="prep-input px-2 text-[12px]"
               style={{ color: COLOR }}
             />
-            <div className="hw-btn px-1.5 py-0.5 text-[9px] font-black">{KIND_FR[cur.kind]}</div>
+            <div className="hw-btn px-1.5">{KIND_FR[cur.kind]}</div>
             {cur.from && <div className="text-[10px] text-neutral-400">de {cur.from}</div>}
             <div className="text-[10px] text-neutral-400">
               {Math.floor(cur.buf.duration / 60)
@@ -680,7 +773,7 @@ export function AtelierView({ engine, active }: { engine: DJEngine; active: bool
                 min={40}
                 max={240}
                 step={0.1}
-                className="w-16 rounded bg-neutral-800 px-1 py-0.5 text-[10px]"
+                className="prep-input px-2 text-[12px] w-16"
                 onBlur={(e) => {
                   const v = parseFloat(e.currentTarget.value);
                   if (Number.isFinite(v) && v >= 40 && v <= 240) update(cur.id, { bpm: v });
@@ -695,7 +788,7 @@ export function AtelierView({ engine, active }: { engine: DJEngine; active: bool
             {cur.key && <div className="text-[10px] text-neutral-400">{cur.key}</div>}
             {cur.info && (
               <button
-                className="hw-btn px-2 py-1 text-[11px] font-bold"
+                className="hw-btn px-2"
                 onClick={() => setInfoOpen((x) => !x)}
               >
                 INFOS {infoOpen ? "▴" : "▾"}
@@ -753,78 +846,78 @@ export function AtelierView({ engine, active }: { engine: DJEngine; active: bool
 
           <div className="flex flex-wrap items-center gap-1.5">
             <button
-              className={`hw-btn px-2 py-1 text-[11px] font-bold ${playing !== "none" ? "hw-btn-on" : ""}`}
+              className={`hw-btn px-2 ${playing !== "none" ? "hw-btn-on" : ""}`}
               style={{ ["--led" as string]: playing !== "none" ? COLOR : undefined }}
               onClick={() => (playing !== "none" ? stopAll() : play())}
             >
-              {playing !== "none" ? "■ STOP" : "▶ LIRE"}
+              {playing !== "none" ? "■ Stop" : "Lire"}
             </button>
             <button
-              className={`hw-btn px-2 py-1 text-[11px] font-bold ${loop ? "hw-btn-on" : ""}`}
+              className={`hw-btn px-2 ${loop ? "hw-btn-on" : ""}`}
               style={{ ["--led" as string]: loop ? COLOR : undefined }}
               onClick={() => setLoop((x) => !x)}
             >
-              BOUCLE
+              Boucle
             </button>
             {hasStems && (
               <>
-                <div className="text-[10px] text-neutral-400">ÉCOUTE</div>
+                <div className="text-[10px] text-neutral-400">Écoute</div>
                 <button
-                  className={`hw-btn px-2 py-1 text-[11px] font-bold ${listen === "mix" ? "hw-btn-on" : ""}`}
+                  className={`hw-btn px-2 ${listen === "mix" ? "hw-btn-on" : ""}`}
                   style={{ ["--led" as string]: listen === "mix" ? COLOR : undefined }}
                   onClick={() => {
                     stopAll();
                     setListen("mix");
                   }}
                 >
-                  STEMS
+                  Stems
                 </button>
                 <button
-                  className={`hw-btn px-2 py-1 text-[11px] font-bold ${listen === "orig" ? "hw-btn-on" : ""}`}
+                  className={`hw-btn px-2 ${listen === "orig" ? "hw-btn-on" : ""}`}
                   style={{ ["--led" as string]: listen === "orig" ? COLOR : undefined }}
                   onClick={() => {
                     stopAll();
                     setListen("orig");
                   }}
                 >
-                  ORIGINAL
+                  Original
                 </button>
               </>
             )}
-            {mixer.busy && <div className="text-[10px] text-neutral-400">CALCUL…</div>}
+            {mixer.busy && <div className="text-[10px] text-neutral-400">Calcul…</div>}
           </div>
 
           <div className="hw-recess flex flex-wrap items-center gap-1.5 p-1.5">
             <button
-              className="hw-btn px-2 py-1 text-[11px] font-bold"
+              className="hw-btn px-2"
               onClick={addSample}
               disabled={!sel}
             >
-              + SAMPLE
+              + Sample
             </button>
             {cur.bpm > 0 && (
               <>
-                <div className="text-[10px] text-neutral-400">DÉCOUPER</div>
-                <button className="hw-btn px-2 py-1 text-[11px] font-bold" onClick={() => sliceBars(1)}>
+                <div className="text-[10px] text-neutral-400">Découper</div>
+                <button className="hw-btn px-2" onClick={() => sliceBars(1)}>
                   1
                 </button>
-                <button className="hw-btn px-2 py-1 text-[11px] font-bold" onClick={() => sliceBars(2)}>
+                <button className="hw-btn px-2" onClick={() => sliceBars(2)}>
                   2
                 </button>
-                <button className="hw-btn px-2 py-1 text-[11px] font-bold" onClick={() => sliceBars(4)}>
+                <button className="hw-btn px-2" onClick={() => sliceBars(4)}>
                   4
                 </button>
-                <button className="hw-btn px-2 py-1 text-[11px] font-bold" onClick={() => sliceBars(8)}>
+                <button className="hw-btn px-2" onClick={() => sliceBars(8)}>
                   8
                 </button>
-                <div className="text-[10px] text-neutral-400">MESURES</div>
+                <div className="text-[10px] text-neutral-400">Mesures</div>
               </>
             )}
-            <button className="hw-btn px-2 py-1 text-[11px] font-bold" onClick={addOnsets}>
-              ATTAQUES
+            <button className="hw-btn px-2" onClick={addOnsets}>
+              Attaques
             </button>
             <Knob
-              label="SENSIBILITÉ"
+              label="Sensibilité"
               value={sens}
               min={0}
               max={1}
@@ -835,20 +928,20 @@ export function AtelierView({ engine, active }: { engine: DJEngine; active: bool
             />
             <span className="mx-1 h-6 w-px bg-white/10" />
             <button
-              className={`hw-btn px-2 py-1 text-[11px] font-bold ${model === "htdemucs" ? "hw-btn-on" : ""}`}
+              className={`hw-btn px-2 ${model === "htdemucs" ? "hw-btn-on" : ""}`}
               style={{ ["--led" as string]: model === "htdemucs" ? COLOR : undefined }}
               onClick={() => setModel("htdemucs")}
               disabled={!!sep}
             >
-              4 PISTES
+              4 Pistes
             </button>
             <button
-              className={`hw-btn px-2 py-1 text-[11px] font-bold ${model === "htdemucs_6s" ? "hw-btn-on" : ""}`}
+              className={`hw-btn px-2 ${model === "htdemucs_6s" ? "hw-btn-on" : ""}`}
               style={{ ["--led" as string]: model === "htdemucs_6s" ? COLOR : undefined }}
               onClick={() => setModel("htdemucs_6s")}
               disabled={!!sep}
             >
-              6 PISTES
+              6 Pistes
             </button>
             {sep ? (
               <div className="flex min-w-[220px] flex-1 flex-col gap-1">
@@ -862,43 +955,45 @@ export function AtelierView({ engine, active }: { engine: DJEngine; active: bool
                     style={{ width: sep.pct == null ? "100%" : `${sep.pct}%`, background: COLOR, opacity: sep.pct == null ? 0.35 : 1 }}
                   />
                 </div>
-                <button className="hw-btn self-start px-2 py-0.5 text-[10px] font-bold" onClick={cancelSep}>ANNULER</button>
+                <button className="hw-btn self-start px-2" onClick={cancelSep}>Annuler</button>
               </div>
             ) : (
               <button
-                className="hw-btn px-2 py-1 text-[11px] font-bold"
+                className="hw-btn px-2"
                 style={{ ["--led" as string]: COLOR }}
                 onClick={separate}
                 title="Sépare tout le son (ou fais d'abord un sample de la partie voulue). Un morceau entier prend une à trois minutes"
               >
-                SÉPARER EN STEMS
+                Séparer en stems
               </button>
             )}
             <span className="mx-1 h-6 w-px bg-white/10" />
-            <button className="hw-btn px-2 py-1 text-[11px] font-bold" onClick={() => toKeys(part(), partName())}>
-              CLAVIER
+            <button className="hw-btn px-2" onClick={() => toKeys(part(), partName())}>
+              Clavier
             </button>
-            <button className="hw-btn px-2 py-1 text-[11px] font-bold" onClick={saveToBank} disabled={!!busy}>
-              {savedIds.has(cur.id) ? "SAUVÉ" : "SAUVER"}
+            <button className="hw-btn px-2" onClick={saveToBank} disabled={!!busy}>
+              {savedIds.has(cur.id) ? "Sauvé" : "Sauver"}
             </button>
-            <button className="hw-btn px-2 py-1 text-[11px] font-bold" onClick={() => loadToDeck("A")}>
+            <button className="hw-btn px-2" onClick={() => void saveToCells()} disabled={!!busy} title="Range ce son (ou la sélection) dans les cellules : il apparaît dans Cellules sauvées et se pose sur un pad du Stem Sample Pad">→ Cellules</button>
+            {cur && cellId[cur.id] && (<button className="hw-btn px-2" onClick={() => void saveToCells(true)} disabled={!!busy} title="Remplace la cellule d'origine par cette version (son nom est gardé)">Remplacer la cellule</button>)}
+            <button className="hw-btn px-2" onClick={() => loadToDeck("A")}>
               → A
             </button>
-            <button className="hw-btn px-2 py-1 text-[11px] font-bold" onClick={() => loadToDeck("B")}>
+            <button className="hw-btn px-2" onClick={() => loadToDeck("B")}>
               → B
             </button>
-            <button className="hw-btn px-2 py-1 text-[11px] font-bold" onClick={loadToSampler}>
-              → SAMPLER
+            <button className="hw-btn px-2" onClick={loadToSampler}>
+              → Sampler
             </button>
-            <button className="hw-btn px-2 py-1 text-[11px] font-bold" onClick={() => exportSound("wav")}>
-              ⤓ WAV
+            <button className="hw-btn px-2" onClick={() => exportSound("wav")}>
+              WAV
             </button>
-            <button className="hw-btn px-2 py-1 text-[11px] font-bold" onClick={() => exportSound("mp3")}>
-              ⤓ MP3
+            <button className="hw-btn px-2" onClick={() => exportSound("mp3")}>
+              MP3
             </button>
             <span className="mx-1 h-6 w-px bg-white/10" />
             <button
-              className="hw-btn px-2 py-1 text-[11px] font-bold"
+              className="hw-btn px-2"
               onClick={() => setToolsOpen((x) => !x)}
             >
               OUTILS {toolsOpen ? "▴" : "▾"}
@@ -936,6 +1031,7 @@ export function AtelierView({ engine, active }: { engine: DJEngine; active: bool
               onSeek={seek}
               toKeys={toKeys}
               onToZone={toZone}
+              onToCells={(buf, name, stem) => void bufToCells(buf, name, stem, cur.bpm)}
               onNewSound={(buf, name, kind) => {
                 addSound(
                   { name, buf, kind, from: cur.name, bpm: cur.bpm, key: cur.key, offset: cur.offset },
@@ -958,11 +1054,12 @@ export function AtelierView({ engine, active }: { engine: DJEngine; active: bool
         </div>
       )}
 
-      <div className="fixed inset-x-0 bottom-0 z-40 px-3 pb-3">
+      </>) : mode === "cells" && <CellWorkshop engine={engine} onKeys={(buf, name) => keys.setSample(buf, name)} />}
+      <div hidden={mode === "ace"} className="fixed inset-x-0 bottom-0 z-40 px-3 pb-3">
         <MiniKeys
           keys={keys}
           color={COLOR}
-          active={active}
+          active={active && mode !== "ace"}
           current={cur ? { name: partName(), load: () => toKeys(part(), partName()) } : null}
         />
       </div>

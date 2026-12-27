@@ -19,9 +19,10 @@ export function NextStepBar({ health, busy, onAction, flat = false, hidePlay = f
   const color = STATUS_COLOR[h.status];
   const showButton = h.next.id !== "add" && !(hidePlay && h.next.id === "play");
   return (
-    <div className={`flex flex-col gap-2 ${flat ? "" : "prep-card p-3"}`} style={flat ? undefined : { boxShadow: `inset 3px 0 0 ${color}` }}>
+    <div className={`flex flex-col gap-2 ${flat ? "" : "hw-panel p-3"}`} style={flat ? undefined : { boxShadow: `inset 3px 0 0 ${color}` }}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span className="rounded-full px-2 py-px text-[10px] font-black uppercase tracking-wider" style={{ background: `color-mix(in srgb, ${color} 18%, transparent)`, color }}>
+        <span className="hw-cap flex items-center gap-1.5">
+          <i aria-hidden="true" className="hw-lamp" data-on style={{ ["--led" as string]: color }} />
           {STATUS_LABEL[h.status]}
         </span>
         <span className="min-w-0 flex-1 basis-[200px] text-[12px] text-neutral-300">{h.next.detail}</span>
@@ -29,7 +30,7 @@ export function NextStepBar({ health, busy, onAction, flat = false, hidePlay = f
           <span className="text-[11px] font-bold" style={{ color }}>{h.next.label} : glisse-les depuis la bibliothèque</span>
         ) : (
           showButton && (
-            <button type="button" onClick={() => onAction(h.next.id)} disabled={busy} className="prep-btn-accent flex min-h-9 items-center gap-1.5 px-3 text-xs">
+            <button type="button" onClick={() => onAction(h.next.id)} disabled={busy} className="hw-go flex items-center gap-1.5 px-3">
               {busy ? "Analyse en cours…" : h.next.label}
             </button>
           )

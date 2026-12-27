@@ -4,9 +4,10 @@ import type { AudiusTrack } from "@/lib/audius";
 import { useMemo, useState, type ReactNode } from "react";
 import type { LibTrack, Playlist, TransitionType } from "@/lib/library";
 import type { SetArc } from "@/lib/setBuilder";
-import { arcTarget } from "@/lib/setBuilder";
 import { setHealth } from "@/lib/setHealth";
-import { ARC_HINT, ARC_LABEL, ARC_ORDER, DURATIONS, computeOrder, durationLabel, estimateCount, needsAnalysis, resolveSource, type WizardSource } from "@/lib/setWizard";
+import { ARC_HINT, ARC_LABEL, DURATIONS, computeOrder, durationLabel, estimateCount, needsAnalysis, resolveSource, type WizardSource } from "@/lib/setWizard";
+import { ArcPick } from "../prep/Blocks";
+import { Journey } from "../prep/Journey";
 import { Icon, fmtDur } from "../prep/parts";
 import { OrderPreview } from "./OrderPreview";
 import { TRANSITIONS, TRANSITION_HINT } from "@/lib/transitions";
@@ -196,46 +197,11 @@ export function SetWizard({
 
   return (
     <div className="flex flex-col gap-3">
-      <nav aria-label="Étapes de création du set" className="prep-card flex flex-wrap items-stretch gap-2 p-2">
-        {stepTitles.map((title, i) => (
-          <button
-            key={i}
-            type="button"
-            disabled={i + 1 > reached}
-            aria-current={step === i + 1 ? "step" : undefined}
-            onClick={() => goTo(i + 1)}
-            className={`flex min-h-12 min-w-[130px] flex-1 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left disabled:opacity-60 ${
-              step === i + 1 ? "border border-[var(--prep-accent)] bg-[color-mix(in_srgb,_var(--prep-accent)_14%,_transparent)]" : "border border-transparent"
-            }`}
-            style={step === i + 1 ? { color: "var(--prep-accent)" } : {}}
-          >
-            <div className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-black ${
-              step === i + 1 ? "bg-[var(--prep-accent)] text-[#05070a]" :
-              i + 1 < step ? "bg-green-500 text-[#05070a]" :
-              "border border-[var(--prep-line)] text-neutral-500"
-            }`}>
-              {i + 1 < step ? <Icon name="check" size={14} /> : "abcd"[i]}
-            </div>
-            <div className="min-w-0">
-              <div className="text-[12px] font-bold">{title}</div>
-              <div className="truncate text-[10px] text-neutral-500">{stepSummaries[i]}</div>
-            </div>
-          </button>
-        ))}
-        {onClose && (
-          <button
-            type="button"
-            aria-label="Fermer l'assistant"
-            title="Fermer l'assistant"
-            onClick={onClose}
-            className="pl-icon-btn ml-auto self-center border border-[var(--prep-line)]"
-          >
-            <Icon name="x" size={14} />
-          </button>
-        )}
-      </nav>
+      <Journey label="Étapes de création du set" steps={stepTitles.map((label, i) => ({ key: label, label, detail: stepSummaries[i], mark: "abcd"[i], state: step === i + 1 ? "current" : i + 1 < step ? "done" : "todo", onClick: i + 1 > reached ? undefined : () => goTo(i + 1) }))}>
+        {onClose && <button type="button" aria-label="Fermer l'assistant" title="Fermer l'assistant" onClick={onClose} className="hw-btn grid w-11 place-items-center"><Icon name="x" size={14} /></button>}
+      </Journey>
 
-      <section className="prep-card flex flex-col gap-4 p-4">
+      <section className="hw-panel flex flex-col gap-4 p-4">
         {step === 1 && (
           <>
             <StepHead n={1} title="Quels titres veux-tu enchaîner ?">
@@ -249,18 +215,16 @@ export function SetWizard({
                   type="button"
                   aria-pressed={source === c.key}
                   onClick={() => setSource(c.key)}
-                  className={`flex min-h-16 flex-col items-start gap-0.5 rounded-lg border px-3 py-2 text-left ${
-                    source === c.key ? "border-[var(--prep-accent)] bg-[color-mix(in_srgb,_var(--prep-accent)_12%,_transparent)]" : "border-[var(--prep-line)] hover:border-[color-mix(in_srgb,_var(--prep-accent)_50%,_transparent)]"
-                  }`}
+                  className="hw-btn flex min-h-16 flex-col items-start justify-center gap-0.5 px-3 py-2 text-left"
                 >
-                  <span className="text-[12px] font-bold" style={source === c.key ? { color: "var(--prep-accent)" } : undefined}>{c.title}</span>
-                  <span className="text-[11px] text-neutral-500">{c.hint}</span>
+                  <span>{c.title}</span>
+                  <span className="text-[12px] font-normal">{c.hint}</span>
                 </button>
               ))}
             </div>
 
             {onAddFound && (
-              <details className="rounded-lg border border-[var(--prep-line)] p-3">
+              <details className="rounded-lg border border-line p-3">
                 <summary className="cursor-pointer text-[12px] font-bold">Ajouter des titres hors bibliothèque (YouTube)</summary>
                 <div className="mt-3">
                   <ArtistSearch setName="ce set" onAdd={(t) => { const id = onAddFound(t); setExtraIds(ids => ids.includes(id) ? ids : [...ids, id]); }} />
@@ -290,16 +254,16 @@ export function SetWizard({
             </div>
 
             {(toAnalyze.length > 0 || missingStems.length > 0) && (
-              <div className="flex flex-col gap-2 rounded-lg border border-[var(--prep-line)] p-3">
-                <div className="pl-label">Avant de continuer (facultatif)</div>
+              <div className="flex flex-col gap-2 rounded-lg border border-line p-3">
+                <div className="hw-cap">Avant de continuer (facultatif)</div>
                 {toAnalyze.length > 0 && (
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="min-w-0 flex-1 basis-[220px] text-[12px] text-amber-200">
+                    <p className="min-w-0 flex-1 basis-[220px] text-[12px] text-warn">
                       {`${toAnalyze.length} titre(s) sans tempo ou sans tonalité : l'ordre et les transitions seront moins bons.`}
                     </p>
                     <button
                       type="button"
-                      className="prep-btn-ghost flex min-h-9 items-center gap-1.5 px-3 text-xs"
+                      className="hw-btn flex items-center gap-1.5 px-3"
                       onClick={() => onAnalyze(toAnalyze.map(t => t.id))}
                       disabled={analyzingNow > 0}
                     >
@@ -314,7 +278,7 @@ export function SetWizard({
                     </p>
                     <button
                       type="button"
-                      className="prep-btn-ghost flex min-h-9 items-center gap-1.5 px-3 text-xs"
+                      className="hw-btn flex items-center gap-1.5 px-3"
                       onClick={() => onPrepareStems(missingStems.map(t => t.id))}
                     >
                       <Icon name="stems" size={14} />
@@ -333,36 +297,13 @@ export function SetWizard({
               La forme décide comment l&apos;énergie évolue : le tempo suit la courbe, les tonalités restent compatibles.
             </StepHead>
 
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5" role="group" aria-label="Forme du set">
-              {ARC_ORDER.map(a => (
-                <button
-                  key={a}
-                  type="button"
-                  aria-pressed={arc === a}
-                  onClick={() => setArc(a)}
-                  className={`flex min-h-16 flex-col items-center gap-1 rounded-lg border px-2 py-3 text-xs ${
-                    arc === a ? "border-[var(--prep-accent)] bg-[color-mix(in_srgb,_var(--prep-accent)_14%,_transparent)] text-[var(--prep-accent)]" : "border-[var(--prep-line)] text-neutral-400 hover:text-white"
-                  }`}
-                >
-                  <svg viewBox="0 0 100 24" preserveAspectRatio="none" className="h-7 w-full" aria-hidden>
-                    <polyline
-                      points={Array.from({length: 24}, (_, i) => `${(i * 100) / 23},${22 - arcTarget(a, i / 23) * 20}`).join(" ")}
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth={1.5}
-                      vectorEffect="non-scaling-stroke"
-                    />
-                  </svg>
-                  <div className="text-[11px] font-semibold">{ARC_LABEL[a]}</div>
-                </button>
-              ))}
-            </div>
+            <ArcPick value={arc} onPick={setArc} />
 
             <p className="text-[12px] text-neutral-300">{ARC_HINT[arc]}</p>
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="flex flex-col gap-1">
-                <label htmlFor="duration" className="pl-label">Durée du set</label>
+                <label htmlFor="duration" className="hw-cap">Durée du set</label>
                 <select
                   id="duration"
                   className="prep-input min-h-10 px-2 text-xs"
@@ -379,7 +320,7 @@ export function SetWizard({
               </div>
 
               <div className="flex flex-col gap-1">
-                <label htmlFor="start" className="pl-label">Titre de départ</label>
+                <label htmlFor="start" className="hw-cap">Titre de départ</label>
                 <select
                   id="start"
                   className="prep-input min-h-10 min-w-0 px-2 text-xs"
@@ -404,7 +345,7 @@ export function SetWizard({
             </StepHead>
 
             {order === null ? (
-              <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-[var(--prep-line)] py-8 text-[12px] text-neutral-500">Rien à afficher : reviens à la forme.</div>
+              <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-line py-8 text-[12px] text-neutral-500">Rien à afficher : reviens à la forme.</div>
             ) : (
               <>
                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12px]">
@@ -417,11 +358,11 @@ export function SetWizard({
                 </div>
 
                 {isStale && (
-                  <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[12px] text-amber-200">
+                  <div className="flex flex-wrap items-center gap-2 rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-[12px] text-warn">
                     <span className="min-w-0 flex-1 basis-[200px]">Tu as changé les réglages depuis le calcul : cet ordre n&apos;est plus à jour.</span>
                     <button
                       type="button"
-                      className="prep-btn-ghost flex min-h-9 items-center gap-1.5 px-3 text-xs"
+                      className="hw-btn flex items-center gap-1.5 px-3"
                       onClick={() => build(null)}
                     >
                       Réglages modifiés : recalculer
@@ -443,7 +384,7 @@ export function SetWizard({
 
             <div className="grid gap-4 md:grid-cols-2">
               <div className="flex flex-col gap-1">
-                <label htmlFor="set-name" className="pl-label">Nom du set</label>
+                <label htmlFor="set-name" className="hw-cap">Nom du set</label>
                 <input
                   id="set-name"
                   className="prep-input min-h-10 w-full px-3 text-sm"
@@ -467,7 +408,7 @@ export function SetWizard({
                         aria-label="Préparer les stems"
                         title="Préparer les stems"
                         onClick={() => onPrepareStems(draftTracks.filter(t => !isStemReady(t.id)).map(t => t.id))}
-                        className="pl-icon-btn ml-auto border border-[var(--prep-line)]"
+                        className="hw-btn ml-auto grid w-9 place-items-center"
                       >
                         <Icon name="stems" size={12} />
                       </button>
@@ -478,17 +419,17 @@ export function SetWizard({
             </div>
 
             <div className="flex flex-col gap-2">
-              <div className="pl-label" id="wiz-trans-label">Transition entre deux titres</div>
+              <div className="hw-cap" id="wiz-trans-label">Transition entre deux titres</div>
               <div className="pl-chips" role="group" aria-labelledby="wiz-trans-label">
                 {TRANSITIONS.map((t) => (
-                  <button key={t.key} type="button" aria-pressed={transitionType === t.key} onClick={() => setTransitionType(t.key)} title={t.hint}>
+                  <button className="hw-btn px-3" key={t.key} type="button" aria-pressed={transitionType === t.key} onClick={() => setTransitionType(t.key)} title={t.hint}>
                     {t.label}
                   </button>
                 ))}
               </div>
               <div className="text-[11px] text-neutral-400">{transitionLabels[transitionType]}</div>
               <div className="flex items-center gap-2">
-                <label htmlFor="wiz-trans-sec" className="pl-label shrink-0">Durée</label>
+                <label htmlFor="wiz-trans-sec" className="hw-cap shrink-0">Durée</label>
                 <input
                   id="wiz-trans-sec"
                   type="range"
@@ -498,7 +439,7 @@ export function SetWizard({
                   value={transitionSec}
                   onChange={(e) => setTransitionSec(Number(e.target.value))}
                   disabled={transitionType === "cut"}
-                  className="h-9 flex-1 accent-[var(--prep-accent)]"
+                  className="h-9 flex-1"
                 />
                 <div className="w-10 text-right font-mono text-[12px] text-neutral-300">{transitionType === "cut" ? "net" : `${transitionSec} s`}</div>
               </div>
@@ -508,12 +449,12 @@ export function SetWizard({
               <HealthChips health={health} />
             </div>
 
-            <div className="flex flex-col gap-2 rounded-lg border border-[var(--prep-line)] p-3">
-              <div className="pl-label">Enregistrer et lancer</div>
+            <div className="flex flex-col gap-2 rounded-lg border border-line p-3">
+              <div className="hw-cap">Enregistrer et lancer</div>
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  className="prep-btn-accent flex min-h-10 items-center gap-1.5 px-5 text-sm"
+                  className="hw-go flex items-center gap-1.5 px-5"
                   onClick={() => send("relay")}
                   disabled={!canSend}
                   title="Enregistre le set puis lance le relais A→B→A"
@@ -524,7 +465,7 @@ export function SetWizard({
 
                 <button
                   type="button"
-                  className="prep-btn-ghost flex min-h-10 items-center gap-1.5 px-3 text-xs"
+                  className="hw-btn flex items-center gap-1.5 px-3"
                   onClick={() => send("A")}
                   disabled={!canSend}
                   title="Enregistre le set puis le met en file sur le deck A"
@@ -534,7 +475,7 @@ export function SetWizard({
 
                 <button
                   type="button"
-                  className="prep-btn-ghost flex min-h-10 items-center gap-1.5 px-3 text-xs"
+                  className="hw-btn flex items-center gap-1.5 px-3"
                   onClick={() => send("B")}
                   disabled={!canSend}
                   title="Enregistre le set puis le met en file sur le deck B"
@@ -544,7 +485,7 @@ export function SetWizard({
 
                 <button
                   type="button"
-                  className="prep-btn-ghost flex min-h-10 items-center gap-1.5 px-3 text-xs"
+                  className="hw-btn flex items-center gap-1.5 px-3"
                   onClick={() => send("open")}
                   disabled={!canSend}
                   title="Enregistre le set puis l'ouvre dans la vue Playlist"
@@ -555,7 +496,7 @@ export function SetWizard({
 
                 <button
                   type="button"
-                  className={`prep-btn-ghost ml-auto flex min-h-10 items-center gap-1.5 px-3 text-xs ${isSaved ? "text-green-400" : ""}`}
+                  className={`hw-btn ml-auto flex items-center gap-1.5 px-3`}
                   onClick={save}
                   disabled={isSaved}
                   title="Enregistre le set sans le lancer"
@@ -576,12 +517,12 @@ export function SetWizard({
             </div>
 
             {savedId && (
-              <div className="flex flex-wrap items-center gap-2 text-[12px] text-green-400">
+              <div className="flex flex-wrap items-center gap-2 text-[12px] text-ok">
                 <Icon name="check" size={14} />
                 <span>Set enregistré dans ta bibliothèque.</span>
                 <button
                   type="button"
-                  className="prep-btn-ghost flex min-h-9 items-center gap-1.5 px-3 text-xs"
+                  className="hw-btn flex items-center gap-1.5 px-3"
                   onClick={restart}
                 >
                   Créer un autre set
@@ -591,11 +532,11 @@ export function SetWizard({
           </>
         )}
 
-        <div className="sticky bottom-0 z-10 -mx-4 -mb-4 flex flex-wrap items-center gap-2 rounded-b-xl border-t border-[var(--prep-line)] bg-[var(--prep-surface)] px-4 py-3">
+        <div className="sticky bottom-0 z-10 -mx-4 -mb-4 flex flex-wrap items-center gap-2 rounded-b-xl border-t border-line bg-front px-4 py-3">
           {step > 1 && (
             <button
               type="button"
-              className="prep-btn-ghost flex min-h-10 items-center gap-1.5 px-3 text-xs"
+              className="hw-btn flex items-center gap-1.5 px-3"
               onClick={back}
             >
               <Icon name="chevron" size={14} className="rotate-90" />
@@ -606,7 +547,7 @@ export function SetWizard({
           {step === 3 && order !== null && (
             <button
               type="button"
-              className="prep-btn-ghost flex min-h-10 items-center gap-1.5 px-3 text-xs"
+              className="hw-btn flex items-center gap-1.5 px-3"
               onClick={() => build((seed ?? 0) + 1)}
               title="Propose un autre ordre avec les mêmes réglages"
             >
@@ -619,7 +560,7 @@ export function SetWizard({
           {step < 4 && (
             <button
               type="button"
-              className={`prep-btn-accent ${blockReason ? "" : "ml-auto"} flex min-h-10 items-center gap-1.5 px-5 text-xs`}
+              className={`hw-go ${blockReason ? "" : "ml-auto"} flex items-center gap-1.5 px-5`}
               onClick={next}
               disabled={blockReason !== ""}
             >
@@ -637,7 +578,7 @@ export function SetWizard({
 function StepHead({ n, title, children }: { n: number; title: string; children: ReactNode }) {
   return (
     <div>
-      <div className="pl-label">Étape {n} sur 4</div>
+      <div className="hw-cap">Étape {n} sur 4</div>
       <h3 className="mt-0.5 text-sm font-black text-neutral-100">{title}</h3>
       <p className="text-[12px] text-neutral-400">{children}</p>
     </div>
@@ -646,8 +587,8 @@ function StepHead({ n, title, children }: { n: number; title: string; children: 
 
 function Stat({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="min-w-0 rounded-lg border border-[var(--prep-line)] px-3 py-2">
-      <div className="pl-label">{label}</div>
+    <div className="min-w-0 rounded-lg border border-line px-3 py-2">
+      <div className="hw-cap">{label}</div>
       <div className="text-[13px] font-semibold text-neutral-100">{children}</div>
     </div>
   );
@@ -657,17 +598,17 @@ function HealthChips({ health }: { health: ReturnType<typeof setHealth> }) {
   return (
     <>
       {health.smooth > 0 && (
-        <div className="flex items-center gap-1 text-[12px] text-green-400">
+        <div className="flex items-center gap-1 text-[12px] text-ok">
           <span className="font-mono">{health.smooth}</span> fluides
         </div>
       )}
       {health.boost > 0 && (
-        <div className="flex items-center gap-1 text-[12px] text-amber-400">
+        <div className="flex items-center gap-1 text-[12px] text-warn">
           <span className="font-mono">{health.boost}</span> montées
         </div>
       )}
       {health.clash > 0 && (
-        <div className="flex items-center gap-1 text-[12px] text-red-400">
+        <div className="flex items-center gap-1 text-[12px] text-bad">
           <span className="font-mono">{health.clash}</span> dissonantes
         </div>
       )}

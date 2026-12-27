@@ -11,7 +11,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync } from "node:fs";
-import { copyFile, mkdtemp, readFile, rename, rm, unlink, writeFile } from "node:fs/promises";
+import { copyFile, mkdtemp, rename, rm, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -92,6 +92,15 @@ export function isCached(hash: string, model: StemModel, opts: StemOpts = {}): b
   const dir = modelDir(hash, model, opts);
   const ext = stemExt(opts);
   return MODEL_STEMS[model].every((s) => existsSync(join(dir, `${s}.${ext}`)));
+}
+
+// every way the stems of these sounds were already made, the best first; `qs` asks for them under /api/stems/<hash>/<stem>
+export interface StemsFound { hash: string; model: StemModel; qs: string }
+export function findCached(hashes: string[]): StemsFound[] {
+  const out: StemsFound[] = [], yes = [true, false];
+  for (const denoiseVocals of [false, true]) for (const ultra of yes) for (const lossless of yes) for (const model of ["htdemucs_ft", "htdemucs", "htdemucs_6s"] as StemModel[]) for (const hash of hashes)
+    if (isCached(hash, model, { ultra, lossless, denoiseVocals })) out.push({ hash, model, qs: `${ultra ? "&ultra=1" : ""}${lossless ? "&wav=1" : ""}${denoiseVocals ? "&denoise=1" : ""}` });
+  return out;
 }
 
 export function stemPath(hash: string, model: StemModel, stem: string, opts: StemOpts = {}): string {
@@ -456,13 +465,4 @@ async function doSeparate(
     progress.delete(pKey); // done (or failed) — getProgress() falls back to isCached()
     await rm(work, { recursive: true, force: true });
   }
-}
-
-export async function readStem(
-  hash: string,
-  model: StemModel,
-  stem: string,
-  opts: StemOpts = {}
-): Promise<Buffer> {
-  return readFile(stemPath(hash, model, stem, opts));
 }

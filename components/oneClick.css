@@ -1,0 +1,25 @@
+/* One click: the mood gives the colour of the lamps, one key stands out */
+.oc { --h: 215; --oc-lamp: oklch(0.87 0.13 var(--h)); --led: var(--oc-lamp); display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; --pad: clamp(16px, 2.2vw, 28px); padding: 0 var(--pad) var(--pad); color: var(--sk-ink); background: var(--sk-front); border: 1px solid var(--sk-line); border-radius: 5px; }
+.oc h2 { font-size: clamp(24px, 3vw, 38px); font-weight: 700; line-height: 1.08; letter-spacing: -0.02em; overflow-wrap: anywhere; } .oc h3 { font-size: 16px; font-weight: 700; } .oc p { font-size: 14px; color: var(--sk-soft); }
+.oc > header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin: 0 calc(-1 * var(--pad)); padding: 8px var(--pad); border-radius: 4px 4px 0 0; } .oc > header h2 { font-size: 20px; letter-spacing: 0; } .oc > header > .hw-btn { margin-left: auto; }
+.oc-moods { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.oc-moods button { --rgb: oklch(0.86 0.12 var(--h)); display: grid; align-content: start; gap: 4px; padding: 14px; text-align: left; }
+.oc-moods svg { width: 100%; height: 40px; margin-bottom: 6px; overflow: visible; } .oc-moods path { fill: none; stroke: var(--rgb); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.oc-moods b { font-size: 16px; line-height: 1.2; } .oc-moods span { font-size: 13px; line-height: 1.35; color: var(--sk-soft); }
+.oc-len { display: grid; grid-template-columns: repeat(3, 1fr); } .oc-len > button { height: 40px; font-size: 14px; } .oc-src { grid-template-columns: repeat(2, auto); width: max-content; } .oc-src > button { padding: 0 16px; }
+.oc-wish { display: grid; gap: 14px; } .oc-wish > div { display: flex; flex-wrap: wrap; gap: 8px; } .oc-wish > div button { --led: oklch(0.86 0.12 var(--h)); min-height: 40px; font-size: 14px; border-bottom: 2px solid var(--led); }
+.oc-wish form { position: static; display: flex; flex-wrap: wrap; gap: 9px; } .oc-wish input { flex: 0 1 380px; min-width: 0; height: 48px; padding: 0 16px; font-size: 16px; }
+.oc-read { display: grid; gap: 10px; } .oc-read progress { width: 100%; height: 8px; accent-color: var(--oc-lamp); }
+.oc-body { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 28px; } .oc-start { display: grid; align-content: start; gap: 12px; }
+.oc-go { min-height: 48px; padding: 0 22px; font-size: 16px; justify-self: start; }
+.oc-big { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 92px; font-size: 24px; line-height: 1.1; } .oc-big svg { flex: none; width: 38px; fill: currentColor; }
+.oc li button svg { width: 14px; fill: none; stroke: currentColor; stroke-width: 2.8; stroke-linecap: round; }
+.oc-set { display: grid; gap: 12px; min-width: 0; } .oc-bars { display: flex; align-items: flex-end; gap: 3px; height: 56px; } .oc-bars i { flex: 1 1 0; min-width: 2px; background: var(--oc-lamp); border-radius: 1px 1px 0 0; }
+.oc ol { display: grid; } .oc-set ol { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 2px 20px; max-height: 260px; overflow-y: auto; }
+.oc li { display: grid; grid-template-columns: 44px minmax(0, 1fr) 76px 36px auto; align-items: center; gap: 12px; padding: 5px 0; } .oc li b { display: flex; gap: 10px; font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .oc-next li b { display: block; } .oc li b i { min-width: 20px; font-style: normal; font-weight: 400; color: var(--sk-soft); }
+.oc li b span { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .oc li small { display: block; font-size: 13px; font-weight: 400; color: var(--sk-soft); overflow: hidden; text-overflow: ellipsis; }
+.oc li > span { font-size: 13px; text-align: right; color: var(--sk-soft); font-variant-numeric: tabular-nums; }
+.oc-live { grid-template-columns: 148px minmax(0, 1.2fr) minmax(280px, 1fr); align-items: start; gap: 26px; } .oc-now { display: grid; gap: 10px; } .oc-row { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 8px; } .oc-row button { min-height: 40px; } .oc-next { display: grid; gap: 6px; min-width: 0; }
+dialog.oc-pop { width: min(1180px, 94vw); max-height: 92vh; margin: auto; padding: 0; background: none; border: 0; overflow: auto; } dialog.oc-pop::backdrop { background: oklch(0.08 0 0 / 0.75); } .oc-pop > form { position: absolute; top: 11px; right: 14px; z-index: 2; } .oc-pop .oc > header { padding-right: 90px; }
+@media (max-width: 1000px) { .oc-moods { grid-template-columns: repeat(2, minmax(0, 1fr)); } .oc-body, .oc-live { grid-template-columns: minmax(0, 1fr); } .oc-set ol { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 480px) { .oc li { grid-template-columns: 44px minmax(0, 1fr) 66px auto; gap: 9px; } .oc li > span:nth-of-type(2) { display: none; } }

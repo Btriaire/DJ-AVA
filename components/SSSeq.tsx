@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Knob } from "./Knob";
+import { HwKnob as Knob } from "./hw/HwKnob";
 
 export type SSSeqProps = {
   keyBase: number;
@@ -8,6 +8,10 @@ export type SSSeqProps = {
   playStep: (note: number, lengthSec: number, when: number) => void;
   stepsCount: 16;
 };
+
+// the note a vertical drag gives, from the step's own note; null under 4 px: still a click
+export const dragNote = (startNote: number, deltaY: number): number | null =>
+  Math.abs(deltaY) < 4 ? null : Math.max(0, Math.min(15, startNote + Math.round((deltaY / 120) * 15)));
 
 export const SSSeq = ({
   keyBase,
@@ -34,6 +38,8 @@ export const SSSeq = ({
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
   const pointerTargetRef = useRef<number | null>(null);
   const pointerYStartRef = useRef(0);
+  const pointerNoteRef = useRef(0);
+  const draggedRef = useRef(false);
 
   const bpm = deckBpm > 0 ? deckBpm : ownBpm;
   const stepSec = 60 / bpm / 4;
@@ -90,6 +96,10 @@ export const SSSeq = ({
   };
 
   const handleStepClick = (index: number) => {
+    if (draggedRef.current) {
+      draggedRef.current = false;
+      return;
+    }
     setSteps((prev) => prev.map((step, i) => (i === index ? { ...step, on: !step.on } : step)));
   };
 
@@ -97,6 +107,8 @@ export const SSSeq = ({
     e.currentTarget.setPointerCapture(e.pointerId);
     pointerTargetRef.current = index;
     pointerYStartRef.current = e.clientY;
+    pointerNoteRef.current = stepsRef.current[index].note;
+    draggedRef.current = false;
   };
 
   const handlePointerMove = (e: React.PointerEvent) => {
@@ -104,10 +116,10 @@ export const SSSeq = ({
 
     const index = pointerTargetRef.current;
     const deltaY = pointerYStartRef.current - e.clientY;
-    const newNote = Math.max(
-      0,
-      Math.min(15, Math.round((deltaY / 120) * 15))
-    );
+    const moved = dragNote(pointerNoteRef.current, deltaY);
+    if (moved === null && !draggedRef.current) return;
+    draggedRef.current = true;
+    const newNote = moved ?? pointerNoteRef.current;
 
     setSteps((prev) => {
       const newSteps = [...prev];
@@ -140,30 +152,28 @@ export const SSSeq = ({
   };
 
   return (
-    <div className="bg-[#1a1a1a] p-4 rounded-lg shadow-lg">
+    <div className="hw-group p-4">
       <div className="flex items-center gap-4 mb-4">
         <button
           onClick={handlePlayToggle}
-          className={`px-6 py-2 rounded-full font-bold ${
-            playing ? "bg-green-500" : "bg-[#2a2a2e]"
-          }`}
+          className="hw-go px-6"
         >
-          {playing ? "ARRÊT" : "LECTURE"}
+          {playing ? "Arrêter" : "Lire"}
         </button>
-        <div className="hw-screen text-[#5ef2ff] font-mono text-lg">
-          {bpm} BPM {deckBpm > 0 ? "(PLATINE)" : "(INTERNE)"}
+        <div className="hw-screen px-3 py-1 text-[15px] font-bold tabular-nums text-led">
+          {bpm} BPM {deckBpm > 0 ? "(Platine)" : "(Interne)"}
         </div>
         <button
           onClick={() => handleBpmChange(-1)}
           disabled={deckBpm > 0}
-          className="px-2 py-1 bg-[#2a2a2e] rounded disabled:opacity-50"
+          className="hw-btn w-9"
         >
           −
         </button>
         <button
           onClick={() => handleBpmChange(1)}
           disabled={deckBpm > 0}
-          className="px-2 py-1 bg-[#2a2a2e] rounded disabled:opacity-50"
+          className="hw-btn w-9"
         >
           +
         </button>
@@ -174,7 +184,7 @@ export const SSSeq = ({
           <div
             key={index}
             className={`h-60 flex flex-col items-center ${
-              current === index ? "bg-[#5ef2ff]/12" : ""
+              current === index ? "bg-lane-beat" : ""
             }`}
             onClick={() => handleStepClick(index)}
             onPointerDown={(e) => handlePointerDown(index, e)}
@@ -182,16 +192,18 @@ export const SSSeq = ({
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
           >
+            <div className="flex w-8 flex-1 items-end rounded-t bg-well">
             <div
-              className={`w-8 flex-1 rounded-t ${
-                step.on ? "bg-[#fbbf24]" : "bg-[#2a2a2e]"
-              } ${current === index ? "bg-[#5ef2ff]" : ""}`}
+              className={`w-full rounded-t ${
+                step.on ? "bg-led" : "bg-lane"
+              } ${current === index ? "outline-2 outline-ink" : ""}`}
               style={{ height: `${((step.note + 1) / 16) * 100}%` }}
             />
-            <div className="text-xs text-[#5ef2ff] mt-1">
+          </div>
+            <div className="mt-1 text-[11px] tabular-nums">
               {index + 1}
               {index % 4 === 0 && (
-                <span className="inline-block w-1 h-1 bg-[#5ef2ff] rounded-full ml-1" />
+                <span className="inline-block w-1 h-1 bg-led rounded-full ml-1" />
               )}
             </div>
           </div>
@@ -204,7 +216,7 @@ export const SSSeq = ({
           min={0}
           max={0.3}
           onChange={setSwing}
-          label="SWING"
+          label="Swing"
           format={(v) => `${Math.round(v * 100)}%`}
           size={44}
         />
@@ -213,7 +225,7 @@ export const SSSeq = ({
           min={0.2}
           max={1}
           onChange={setGate}
-          label="GATE"
+          label="Gate"
           format={(v) => `${Math.round(v * 100)}%`}
           size={44}
         />
@@ -222,16 +234,16 @@ export const SSSeq = ({
       <div className="flex gap-2">
         <button
           onClick={handleClear}
-          className="px-4 py-2 bg-[#2a2a2e] rounded"
+          className="hw-btn px-4"
         >
-          EFFACER
+          Effacer
         </button>
         <button
           onClick={handleRandomize}
           disabled={playing}
-          className="px-4 py-2 bg-[#2a2a2e] rounded disabled:opacity-50"
+          className="hw-btn px-4"
         >
-          ALÉATOIRE
+          Au hasard
         </button>
       </div>
     </div>

@@ -1,5 +1,9 @@
+import { changeLoop, cueInTime, jumpTo, wrap } from "../loopMath";
+import { findCues, loadCues, saveCues } from "../deckCues";
 import { onModuleGate } from "./moduleGate";
+import { bufferBytes, toMB, type DeckMem } from "@/lib/memoryPlan";
 import type { StemNotes } from "@/lib/stemNotes";
+import { NOTES_REV } from "@/lib/stemNotesPure";
 import { alignLegacyNotes } from "./jamPrecision";
 import type { FxMap } from "../fxAnalysis";
 import type { StemMap } from "@/lib/stemAnalysis";
@@ -15,6 +19,8 @@ import { CROWD_DEFAULTS, VirtualCrowd, type CrowdOpts } from "./virtualCrowd";
 import type { ClockInfo } from "./stepClock";
 import { guess as guessBeat } from "web-audio-beat-detector";
 import { emitDj } from "./djEvents";
+import { equalPower } from "../remixTransitions";
+import { Spatial8D, type Spatial8DOpts } from "./spatial8d";
 
 // synthesized white-noise impulse response for the shared per-stem reverb
 // send bus — same technique as the Rack's own "reverb" module.
@@ -59,14 +65,6 @@ export function applyStemFilter(filt: BiquadFilterNode, x: number): void {
     filt.frequency.value = 20 * Math.pow(12000 / 20, x);
   }
   filt.Q.value = 1 + Math.abs(x) * 6;
-}
-
-export interface DeckState {
-  loaded: boolean;
-  playing: boolean;
-  name: string;
-  duration: number;
-  bpm: number;
 }
 
 // full snapshot of a deck's mixer/FX controls — saved per track in the library
@@ -134,6 +132,7 @@ export class Deck {
   //   htdemucs_6s            -> 6 (+ guitar/piano)
   static readonly STEM_MAX = 6;
   // false while a deck plays: separation would make the audio stutter, so it waits for pause
+  private life = new AbortController();
   private playbackGate: () => boolean = () => true;
   setPlaybackGate(fn: () => boolean): void {
     this.playbackGate = fn;
@@ -215,6 +214,7 @@ export class Deck {
   private stemDrive: WaveShaperNode[] = [];
   // per-stem output point (after the optional per-stem DJ FX rack); this is what gets routed to stemBus or the shared Rack
   private stemOut: GainNode[] = [];
+  private stemSpatial: Spatial8D[] = []; // 8D orbit of each stem, between its FX and the Rack
   private stemPre: GainNode[] = []; // per-stem pre-fader tap: the sources play here, then into stemGains
   // per-stem DJ FX pedalboard, created on first use (see stemFxRack)
   private stemDjFx: (FXRack | null)[] = [];
@@ -272,6 +272,7 @@ export class Deck {
   // Master Tempo (Key Lock) & Quantize (Beatgrid)
   keyLock = false; // preserves track pitch when pitch fader / tempo changes
   keyShift = 0; // semitones added on top of the key-lock compensation, -6..+6
+  readonly slipGate: GainNode; // the song, silenced while the Scratch module plays its record
   readonly sliceGate: GainNode; // normal deck sound level, ducked by the slicer
   private keyShifter: PitchShifter | null = null;
   private keyShifterIn!: GainNode;
@@ -366,7 +367,7 @@ export class Deck {
     this.retouch = new Retouch(ctx);
     this.fx.setClock(() => this.fxClock());
     this.rack = new Rack(ctx);
-    this.rack.setClock(() => this.fxClock()?.bpm ?? 0);
+    this.rack.setClock(() => this.fxClock()?.bpm ?? 0, () => (this._playing && this.bpm > 0 ? (this.position() - this.beatGridOffset) / (60 / this.bpm) : null));
 
     // per-stem gains (up to STEM_MAX) sum into a shared stem bus, which feeds
     // trim. The bus carries an automatic makeup gain: as you pull stem faders
@@ -417,7 +418,13 @@ export class Deck {
       const out = C();
       drive.connect(out);
       const ins = this.rack.stemInsert(i); // the Rack effects aimed at this stem
-      out.connect(ins.input);
+      // 8D: the stem can orbit around the listener's head (binaural); transparent while off
+      const spatial = new Spatial8D(ctx, () => this.fxClock()?.bpm ?? this.bpm, i + 1,
+        // beat position (frozen while paused, so the orbit stops with the record); null without tempo -> free run
+        () => (this.bpm > 0 ? (this.position() - this.beatGridOffset) / (60 / this.bpm) : null));
+      out.connect(spatial.input);
+      spatial.output.connect(ins.input);
+      this.stemSpatial.push(spatial);
       ins.output.connect(this.stemBus);
       this.stemOut.push(out);
       this.stemDjFx.push(null);
@@ -506,7 +513,9 @@ export class Deck {
 
     // signal chain: trim -> autotune -> keyLock -> EQ -> filter -> FX -> volume -> crowd -> analyser -> out
     this.sliceGate = C();
-    this.trim.connect(this.sliceGate);
+    this.slipGate = C();
+    this.trim.connect(this.slipGate);
+    this.slipGate.connect(this.sliceGate);
     this.sliceGate.connect(this.autotuneIn);
     this.autotuneOut.connect(this.keyShifterIn);
     this.keyShifterOut.connect(this.low);
@@ -518,7 +527,7 @@ export class Deck {
     this.retouch.output.connect(this.fxInGate);
     this.fxInGate.connect(this.fx.input);
     this.fx.output.connect(this.rack.input);
-    onModuleGate("fxpad", (open) => { if (!open) this.fx.resetAll(); });
+    onModuleGate("fxpad", (open) => { if (!open) this.fx.resetAll(); }, this.life.signal);
     this.rack.output.connect(this.volume);
     this.volume.connect(this.crowdIn);
     this.crowdOut.connect(this.analyser);
@@ -665,6 +674,7 @@ export class Deck {
     this.clearStems();
     this.loadGen++;
     this.name = name;
+    this.hotCues = loadCues(name); // the markers of this song, from the last time
     this.duration = buf.duration;
     this.peaks = buildWaveformPeaks(buf);
     this.bpm = detectBPM(buf);
@@ -673,7 +683,6 @@ export class Deck {
     this.keyShift = 0;
     this.updateKeyLockShifter();
     this.cuePoint = 0;
-    this.hotCues = [null, null, null, null];
     this.loopActive = false;
     this._playing = false;
     this.sourceLink = ""; // default: no external source; caller may set it after
@@ -689,12 +698,13 @@ export class Deck {
   //
   // loadStreaming()    — for blobs already in memory (local files from IndexedDB)
   // loadStreamingUrl() — for online streams (streams from /api/<src>/stream)
-  private _streamSetup(el: HTMLAudioElement, name: string, onEnded: () => void) {
+  private _streamSetup(el: HTMLAudioElement, name: string) {
     this.cleanupMediaEl();
     this.stopSources();
     this._playing = false;
     this.buffer = null;
     this.name = name;
+    this.hotCues = loadCues(name); // the markers of this song, from the last time
     this.peaks = new Float32Array(0);
     this.bpm = 0;
     this.key = null;
@@ -707,7 +717,13 @@ export class Deck {
 
     el.preload = "auto";
     el.addEventListener("loadedmetadata", () => { this.duration = el.duration; }, { once: true });
-    el.addEventListener("ended", onEnded, { once: true });
+    el.addEventListener("ended", () => { // every time: a long song on repeat ends more than once
+      if (this.mediaEl !== el) return;
+      this._playing = false;
+      this.pausedAt = 0;
+      el.currentTime = 0; // back at the start, as a decoded song is: the queue waits for that to go on
+      if (this.repeat) this.play();
+    });
 
     const elSrc = this.ctx.createMediaElementSource(el);
     elSrc.connect(this.trim);
@@ -773,19 +789,7 @@ export class Deck {
   async loadStreaming(blob: Blob, name: string): Promise<boolean> {
     const el = new Audio();
     el.src = URL.createObjectURL(blob);
-    const onEnded = () => {
-      if (this.mediaEl === el) {
-        this._playing = false;
-        this.pausedAt = 0;
-        if (this.repeat && this.buffer) this.play();
-        if (this.repeat && this._streamOnly) {
-          el.currentTime = 0;
-          el.play().catch(() => {});
-          this._playing = true;
-        }
-      }
-    };
-    this._streamSetup(el, name, onEnded);
+    this._streamSetup(el, name);
 
     const capturedEl = el;
     const dur = await this.waitDuration(el, 5000);
@@ -814,13 +818,21 @@ export class Deck {
       return true;
     } catch (e) {
       console.error("[deck] background decode failed", (e as Error).message);
-      if (capturedEl === this.mediaEl) {
-        this._bufferLoading = false;
-        this.loading = false;
-      }
+      if (capturedEl === this.mediaEl) this.streamFallback(capturedEl, dur);
       return false;
     }
   }
+
+  // The song could not be decoded: it goes on through the media element, as the very long ones do. Unreadable there too: the deck stops.
+  private streamFallback(el: HTMLAudioElement, dur: number) {
+    this._bufferLoading = false;
+    this.loading = false;
+    this._streamOnly = !el.error;
+    if (el.error) this._playing = false; else if (dur > 0) this.duration = dur;
+  }
+
+  // the song could not be fetched at all (removed, refused, offline)
+  get failed(): boolean { return !!this.mediaEl?.error && !this.buffer; }
 
   async loadStreamingUrl(url: string, name: string, knownDurationSec = 0): Promise<boolean> {
     this.cleanupMediaEl();
@@ -828,6 +840,7 @@ export class Deck {
     this._playing = false;
     this.buffer = null;
     this.name = name;
+    this.hotCues = loadCues(name); // the markers of this song, from the last time
     this.peaks = new Float32Array(0);
     this.bpm = 0;
     this.key = null;
@@ -843,19 +856,7 @@ export class Deck {
     const el = new Audio();
     el.crossOrigin = "anonymous";
     el.src = url;
-    const onEnded = () => {
-      if (this.mediaEl === el) {
-        this._playing = false;
-        this.pausedAt = 0;
-        if (this.repeat && this.buffer) this.play();
-        if (this.repeat && this._streamOnly) {
-          el.currentTime = 0;
-          el.play().catch(() => {});
-          this._playing = true;
-        }
-      }
-    };
-    this._streamSetup(el, name, onEnded);
+    this._streamSetup(el, name);
 
     const currentGen = this.loadGen;
     const capturedEl = el;
@@ -885,7 +886,8 @@ export class Deck {
       return true;
     } catch (e) {
       console.error("[deck] background stream decode notice:", (e as Error).message);
-      return true;
+      if (capturedEl === this.mediaEl) this.streamFallback(capturedEl, dur);
+      return !el.error;
     }
   }
 
@@ -954,7 +956,8 @@ export class Deck {
     return this.quantize;
   }
 
-  play() {
+  // exact: from the very place asked, not from the nearest beat (a song that was already playing must not slide against the other deck)
+  play(exact = false) {
     this.fx.warm(); // the deck effects that replay the last beats (reverse, roll, brake) listen while the deck plays
     // phase 1: streaming via MediaElement (buffer not yet decoded)
     if ((this._bufferLoading || this._streamOnly) && this.mediaEl) {
@@ -970,7 +973,7 @@ export class Deck {
 
     // When quantize is active and deck was paused, snap launch point to nearest beat
     const rawOffset = Math.min(this.pausedAt, this.duration - 0.01);
-    const offset = this.quantize ? this.snapToBeat(rawOffset) : rawOffset;
+    const offset = this.quantize && !exact ? this.snapToBeat(rawOffset) : rawOffset;
 
     const when = this.ctx.currentTime; // start every stem at the exact same instant
     for (const s of srcs) s.start(when, offset);
@@ -1009,17 +1012,79 @@ export class Deck {
   }
 
   private stopSources() {
-    for (const s of this.activeSources) {
+    for (const s of [...this.activeSources, ...this.fadingOut]) {
       try {
         s.onended = null;
         s.stop();
       } catch {}
       s.disconnect();
+      this.srcFade.get(s)?.disconnect();
+      this.srcFade.delete(s);
     }
     this.activeSources = [];
+    this.fadingOut = [];
     // streaming mode: just pause the element (don't clean it up — seeked replay
     // needs it alive; cleanupMediaEl() is called explicitly by load/unload/swap)
     if (this.mediaEl) this.mediaEl.pause();
+  }
+
+  // A jump with no cut. In `ahead` song seconds the playhead will be on `target`: the new sources start so that position's beat lands exactly then (on the audio clock, not a
+  // timer); the old ones fade out under them, equal power over `fade` seconds centred on it (a few ms for a hit, a beat for a blend). Without stems playing, or with a loop, it is a plain seek.
+  private srcFade = new Map<AudioBufferSourceNode, GainNode>(); // the gain after a source, made only for sources that take part in a jump
+  private fadingOut: AudioBufferSourceNode[] = [];
+  // `tails`: a stem that does not leave with the rest (a voice cut in the middle of a word): it plays on at full level from the jump and fades out over `out` seconds, and the new one fades in over `inn`
+  jumpTo(target: number, ahead: number, fade: number, tails: { stem: number; out: number; inn: number }[] = []): void {
+    const now = this.ctx.currentTime;
+    const when = now + Math.max(0, ahead) / (this.effRate || 1);
+    const streaming = (this._bufferLoading || this._streamOnly) && !!this.mediaEl;
+    const ready = this._playing && this.stemsActive && this.stemReady && !this.loopActive && !streaming && this.activeSources.length === this.stemBuffers.length;
+    if (!ready) { this.seek(Math.max(0, target - Math.max(0, ahead))); return; }
+    const x = Math.max(0.004, fade);
+    let pre = Math.min(x / 2, Math.max(0, when - now - 0.004), target / this.effRate); // how long the new sources play before the downbeat
+    if (!(pre >= 0)) pre = 0;
+    const t0 = Math.max(now + 0.004, when - pre);
+    pre = Math.max(0, when - t0);
+    const off = Math.max(0, Math.min(target - pre * this.effRate, this.duration - 0.05));
+    const N = 32;
+    const up = new Float32Array(N), down = new Float32Array(N);
+    for (let k = 0; k < N; k++) { up[k] = Math.sin((Math.PI / 2) * (k / (N - 1))); down[k] = Math.cos((Math.PI / 2) * (k / (N - 1))); }
+    const old = this.activeSources;
+    old.forEach((src, i) => {
+      let g = this.srcFade.get(src);
+      if (!g) { g = this.ctx.createGain(); src.disconnect(); src.connect(g); g.connect(this.stemPre[i]); this.srcFade.set(src, g); }
+      src.onended = null;
+      const tail = tails.find((q) => q.stem === i);
+      const xo = Math.max(0.004, tail ? tail.out : x), so = Math.max(tail ? when : t0, now + 0.001);
+      g.gain.cancelScheduledValues(now);
+      g.gain.setValueAtTime(1, now);
+      g.gain.setValueCurveAtTime(down, so, xo);
+      try { src.stop(so + xo + 0.02); } catch {}
+    });
+    const fresh = this.stemBuffers.map((b, i) => {
+      const g = this.ctx.createGain();
+      const tail = tails.find((q) => q.stem === i);
+      g.gain.setValueAtTime(0, now);
+      g.gain.setValueCurveAtTime(up, tail ? Math.max(t0, when) : t0, Math.max(0.004, tail ? tail.inn : x));
+      g.connect(this.stemPre[i]);
+      const src = this.buildSource(b!, g, i === 0, i);
+      this.srcFade.set(src, g);
+      return src;
+    });
+    for (const src of fresh) src.start(t0, off);
+    this.fadingOut.push(...old);
+    this.activeSources = fresh;
+    this.startCtxTime = t0;
+    this.startOffset = off;
+    window.setTimeout(() => {
+      for (const src of old) {
+        const at = this.fadingOut.indexOf(src);
+        if (at < 0) continue; // already stopped by a pause or a new jump
+        this.fadingOut.splice(at, 1);
+        src.disconnect();
+        this.srcFade.get(src)?.disconnect();
+        this.srcFade.delete(src);
+      }
+    }, (t0 - now + Math.max(x, ...tails.map((q) => q.out + (when - t0))) + 0.15) * 1000);
   }
 
   position(): number {
@@ -1059,16 +1124,35 @@ export class Deck {
     const pos = this.position();
     const t = this.quantize ? this.snapToBeat(pos) : pos;
     this.hotCues[i] = Math.max(0, Math.min(this.duration, t));
+    saveCues(this.name, this.hotCues);
   }
 
   gotoHotCue(i: number): void {
     const t = this.hotCues[i];
     if (t === null || t === undefined) return;
-    this.seek(t);
+    if (this.loopActive && (t < this.loopStart || t >= this.loopEnd)) this.loopActive = false;
+    if (!this._playing || !this.quantize || !this.bpm || !this.buffer || this._bufferLoading || this._streamOnly) { this.seek(t); return; }
+    const pos = this.position();
+    this.goOn(Math.min(cueInTime(t, pos, this.snapToBeat(pos), 60 / this.bpm), this.duration - 0.05));
   }
 
   clearHotCue(i: number): void {
     if (i >= 0 && i < this.hotCues.length) this.hotCues[i] = null;
+    saveCues(this.name, this.hotCues);
+  }
+
+  // places the free markers by listening to the song (what the DJ set by hand is kept); returns how many were placed
+  autoHotCues(): number {
+    if (!this.buffer) return 0;
+    const found = findCues(this.buffer.getChannelData(0), this.buffer.sampleRate, this.bpm);
+    let placed = 0;
+    found.forEach((t, i) => {
+      if (t === null || this.hotCues[i] !== null) return;
+      this.hotCues[i] = Math.max(0, this.snapToBeat(t));
+      placed++;
+    });
+    if (placed) saveCues(this.name, this.hotCues);
+    return placed;
   }
 
   setCue() {
@@ -1083,7 +1167,9 @@ export class Deck {
 
   // --- controls ---
   get trimValue(): number { return this.trim.gain.value; }
-  setTrim(v: number) {
+  setTrim(v: number, glide = 0) {
+    if (glide) { this.trim.gain.setTargetAtTime(v, this.ctx.currentTime, glide); return; }
+    this.trim.gain.cancelScheduledValues(0);
     this.trim.gain.value = v;
   }
   get trimLevel(): number { return this.trim.gain.value; }
@@ -1093,6 +1179,8 @@ export class Deck {
     return Math.min(1.5, Math.max(0.2, Math.pow(10, (target - this.fxMap.lufs) / 20)));
   }
   setVolume(v: number) {
+    this.duckBase = v;
+    if (this.ctx.currentTime < this.duckUntil) { this.volume.gain.cancelScheduledValues(0); this.duckUntil = 0; } // a booked dip would come back to the old volume
     this.volume.gain.value = v;
   }
 
@@ -1101,7 +1189,7 @@ export class Deck {
   private duckUntil = 0;
   duckAt(when: number, depth: number, sec: number) {
     const g = this.volume.gain;
-    if (when > this.duckUntil) this.duckBase = g.value;
+    if (this.ctx.currentTime > this.duckUntil) this.duckBase = g.value; // read only once the last dip is over: dips are booked ahead, a value read half way up would lower the deck for good
     this.duckUntil = when + sec;
     g.cancelScheduledValues(when);
     g.setValueAtTime(this.duckBase * (1 - depth), when);
@@ -1297,6 +1385,7 @@ export class Deck {
     this.stemNames = [];
     this.stemRamps.forEach((id) => window.clearInterval(id));
     this.stemRamps.clear();
+    this.stemRampTo.clear();
     this.stemVol = [];
     this.stemMap = null;
     this.stemNotes = null;
@@ -1410,13 +1499,7 @@ export class Deck {
       const st = await fetch(`/api/stems/status?hash=${hash}&model=${model}${qs}`).then((r) => r.json() as Promise<{ cached: boolean; stems?: string[] }>);
       const names = st.stems ?? [];
       if (!st.cached || names.length === 0) throw new Error("stems absents du cache");
-      const bufs = await Promise.all(
-        names.map(async (n) => {
-          const r = await fetch(`/api/stems/${hash}/${n}?model=${model}${qs}`);
-          if (!r.ok) throw new Error(`stem ${n}: ${r.status}`);
-          return this.ctx.decodeAudioData(await r.arrayBuffer());
-        })
-      );
+      const bufs = await this.decodeStems(names, (n) => `/api/stems/${hash}/${n}?model=${model}${qs}`, gen);
       if (this.loadGen !== gen || this.stemModel !== model) return true; // another track / setting meanwhile: nothing to install
       this.installStems(names, bufs, hash);
       return true;
@@ -1431,6 +1514,22 @@ export class Deck {
       }
       return false;
     }
+  }
+
+  // two at a time: the six files of a song and their decoded sound held together doubled the memory of the page.
+  // Stops as soon as another song is loaded (what was read is then dropped by the caller).
+  private async decodeStems(names: string[], url: (n: string) => string, gen: number): Promise<AudioBuffer[]> {
+    const out: AudioBuffer[] = [];
+    let i = 0;
+    const work = async () => {
+      while (i < names.length && this.loadGen === gen) {
+        const k = i++, r = await fetch(url(names[k]));
+        if (!r.ok) throw new Error(`stem ${names[k]}: ${r.status}`);
+        out[k] = await this.ctx.decodeAudioData(await r.arrayBuffer());
+      }
+    };
+    await Promise.all([work(), work()]);
+    return out;
   }
 
   private installStems(names: string[], bufs: AudioBuffer[], hash: string) {
@@ -1478,7 +1577,7 @@ export class Deck {
       if (gen === this.loadGen && this.stemMap && p.pitch) this.stemMap = { ...this.stemMap, voice: p.pitch.contour, voiceStep: p.pitch.hop * 4 };
       if (gen === this.loadGen && (!nj.notes || !p.pitch)) this.analysisPending = true;
       let attempts = 0;
-      while (this.loadGen === gen && (!nj.notes || !p.pitch || (nj.notes.rev ?? 1) < 5) && attempts < 45) {
+      while (this.loadGen === gen && (!nj.notes || !p.pitch || (nj.notes.rev ?? 1) < NOTES_REV) && attempts < 45) {
         await new Promise(r => setTimeout(r, 4000));
         attempts++;
         let np = { pitch: null as { contour: number[]; hop: number } | null };
@@ -1507,8 +1606,6 @@ export class Deck {
       // no map: the DJ simply works without it
     }
   }
-
-
 
   // query-string suffix carrying the current quality opts, shared by every
   // /api/stems/* call so cache hits/misses stay consistent across them
@@ -1668,6 +1765,17 @@ export class Deck {
   }
 
   // per-stem volume (0..1+); index follows stemNames order
+  // the beat grid moved to sit on the kick drum (the drum machine recalibrates a song whose grid lands a sixteenth off)
+  setGridOffset(sec: number): void {
+    if (!Number.isFinite(sec)) return;
+    if (this.bpm > 0) {
+        const period = 60 / this.bpm;
+        this.beatGridOffset = ((sec % period) + period) % period;
+    } else {
+        this.beatGridOffset = Math.max(0, sec);
+    }
+  }
+
   setStemVol(i: number, v: number) {
     if (i < 0 || i >= this.stemVol.length) return;
     this.stopStemRamp(i);
@@ -1676,29 +1784,69 @@ export class Deck {
 
   // a stem goes to its new level over `sec` seconds (smooth curve), never with a step: what the intelligent DJ uses
   // to take stems down and bring them back. Any other change of that stem cancels the ramp.
-  rampStemVol(i: number, to: number, sec: number) {
+  // power: the two levels cross on an equal-power law (the sum of power stays constant through the change), the way two stems trade places
+  // The fade itself runs on the audio clock (one scheduled curve), so a busy page never makes it stair-step; a light timer only keeps stemVol (what the faders and the Remix read) in step with it.
+  rampStemVol(i: number, to: number, sec: number, power = false) {
     if (i < 0 || i >= this.stemVol.length) return;
     this.stopStemRamp(i);
-    const from = this.stemVol[i];
-    if (sec <= 0.06 || Math.abs(to - from) < 0.005) {
+    const g = this.stemGains[i]?.gain;
+    const from = g ? g.value : this.stemVol[i];
+    if (sec <= 0.06 || Math.abs(to - from) < 0.005 || !g) {
       this.applyStemVol(i, to, 0.012);
       return;
     }
+    const at = (k: number) => {
+      const e = 0.5 - 0.5 * Math.cos(Math.PI * k); // slow start, slow end
+      return power ? equalPower(from, to, e) : from + (to - from) * e;
+    };
+    const N = Math.max(16, Math.min(128, Math.round(sec * 60)));
+    const curve = new Float32Array(N);
+    for (let k = 0; k < N; k++) curve[k] = at(k / (N - 1));
+    const now = this.ctx.currentTime;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(from, now);
+    g.setValueCurveAtTime(curve, now, sec);
+    this.stemCurve.set(i, now + sec);
     const t0 = performance.now();
     const id = window.setInterval(() => {
       const k = Math.min(1, (performance.now() - t0) / (sec * 1000));
-      const e = 0.5 - 0.5 * Math.cos(Math.PI * k); // slow start, slow end
-      this.applyStemVol(i, from + (to - from) * e, 0.04);
-      if (k >= 1) this.stopStemRamp(i);
+      this.stemVol[i] = at(k);
+      if (k >= 1) { // finished: the curve holds its last value by itself
+        window.clearInterval(id);
+        this.stemRamps.delete(i);
+        this.stemRampTo.delete(i);
+        this.stemCurve.delete(i);
+        this.recomputeStemMakeup();
+      }
     }, 40);
     this.stemRamps.set(i, id);
+    this.stemRampTo.set(i, to);
   }
 
   private stemRamps = new Map<number, number>();
+  private stemRampTo = new Map<number, number>(); // where each ramp in progress is heading
+  private stemCurve = new Map<number, number>(); // context time at which a stem's scheduled fade ends
   private stopStemRamp(i: number) {
     const id = this.stemRamps.get(i);
     if (id !== undefined) window.clearInterval(id);
     this.stemRamps.delete(i);
+    this.stemRampTo.delete(i);
+    const end = this.stemCurve.get(i);
+    if (end !== undefined) { // stopped in the middle: hold the level reached, then whatever comes next starts from there
+      this.stemCurve.delete(i);
+      const g = this.stemGains[i]?.gain;
+      if (g && end > this.ctx.currentTime) {
+        const cur = g.value, now = this.ctx.currentTime;
+        g.cancelScheduledValues(now);
+        g.setValueAtTime(cur, now);
+        this.stemVol[i] = cur;
+      }
+    }
+  }
+
+  // the level a stem is heading to: the end of its ramp in progress, else its current level (a level read mid-fade is not the one to come back to)
+  stemSettledVol(i: number): number {
+    return this.stemRampTo.get(i) ?? this.stemVol[i] ?? 1;
   }
 
   private applyStemVol(i: number, v: number, tc: number) {
@@ -1814,8 +1962,13 @@ export class Deck {
     let power = 0;
     for (const v of this.stemVol) power += v * v;
     const makeup = power > 1e-4 ? Math.sqrt(n / power) : 1;
-    this.stemBus.gain.setTargetAtTime(Math.min(4, Math.max(1, makeup)), this.ctx.currentTime, 0.03); // ≤ +12 dB, never cut
+    const target = Math.min(this.makeupCap, Math.max(1, makeup)); // never cut
+    // the compensation rises slowly and falls fast: when the faders come back up it is already gone, so nothing comes back louder
+    this.stemBus.gain.setTargetAtTime(target, this.ctx.currentTime, target > this.stemBus.gain.value ? 0.25 : 0.1);
   }
+
+  makeupCap = 4; // ≤ +12 dB by default; the Remix lowers it to +6 dB while it directs
+  setMakeupCap(x: number) { this.makeupCap = Math.max(1, Math.min(4, x)); this.recomputeStemMakeup(); }
 
   // toggle the auto makeup gain (and reapply / reset the bus immediately)
   setStemMakeup(on: boolean) {
@@ -1832,13 +1985,13 @@ export class Deck {
     const resume = this._playing;
     if (resume) this.pause(); // captures position into pausedAt
     this.stemsActive = on;
-    if (resume) this.play();
+    if (resume) this.play(true);
   }
 
-  // stems switched off for 2 minutes give their memory back (a 4-minute song: about 85 MB per stem);
+  // stems switched off for 45 seconds give their memory back (a 4-minute song: about 85 MB per stem);
   // switching them on again reloads them from the disk cache in a few seconds (ensureStems, prepared path)
   private releaseTimer: ReturnType<typeof setTimeout> | null = null;
-  static STEM_RELEASE_MS = 120_000;
+  static STEM_RELEASE_MS = 45_000;
   private scheduleStemRelease(on: boolean) {
     if (this.releaseTimer) clearTimeout(this.releaseTimer);
     this.releaseTimer = null;
@@ -1846,12 +1999,25 @@ export class Deck {
     const gen = this.loadGen;
     this.releaseTimer = setTimeout(() => {
       this.releaseTimer = null;
-      if (gen !== this.loadGen || this.stemsActive || !this.stemReady) return;
-      this.preparedHash = this.stemHash; // the stems are on the server's disk: the fast path reloads them
-      this.stemCached = true;
-      this.stemBuffers = [];
-      this.stemStatus = "none";
+      if (gen !== this.loadGen) return;
+      this.releaseInactiveStems();
     }, Deck.STEM_RELEASE_MS);
+  }
+  // what the stems hold in memory right now, for the memory plan and the gauge
+  memState(): DeckMem {
+    const bytes = this.stemBuffers.reduce((t, b) => t + bufferBytes(b), 0);
+    return { stemsActive: this.stemsActive, stemsLoaded: this.stemReady, reloadable: !!this.stemHash, bytes };
+  }
+  // gives the stem buffers back (the memory governor, or the 2-minute timer): only stems that are off and that the
+  // server's disk can hand back; returns the megabytes freed
+  releaseInactiveStems(): number {
+    const m = this.memState();
+    if (m.stemsActive || !m.stemsLoaded || !m.reloadable) return 0;
+    this.preparedHash = this.stemHash; // the stems are on the server's disk: the fast path reloads them
+    this.stemCached = true;
+    this.stemBuffers = [];
+    this.stemStatus = "none";
+    return toMB(m.bytes);
   }
 
   // separate the loaded track into stems (count per the chosen model) via the
@@ -1894,13 +2060,7 @@ export class Deck {
       const { stems } = (await res.json()) as { hash: string; stems: string[] };
       // user may have swapped tracks or the model/quality while we were separating — bail if so
       if (this.loadGen !== gen || this.stemModel !== model) return;
-      const bufs = await Promise.all(
-        stems.map(async (n) => {
-          const r = await fetch(`/api/stems/${hash}/${n}?model=${model}${stemOpts}`);
-          if (!r.ok) throw new Error(`stem ${n}: ${r.status}`);
-          return this.ctx.decodeAudioData(await r.arrayBuffer());
-        })
-      );
+      const bufs = await this.decodeStems(stems, (n) => `/api/stems/${hash}/${n}?model=${model}${stemOpts}`, gen);
       if (this.loadGen !== gen || this.stemModel !== model) return;
       this.installStems(stems, bufs, hash);
     } catch (e) {
@@ -1927,6 +2087,15 @@ export class Deck {
   get loopRange(): [number, number] | null { return this.loopActive ? [this.loopStart, this.loopEnd] : null; }
   // post-fader output of stem i, to listen to it (e.g. the drums for a sidechain)
   stemTap(i: number): AudioNode | null { return this.stemOut[i] ?? null; }
+  // 8D of one stem: its settings, and a change of them
+  stem8D(i: number): Spatial8DOpts | null { return this.stemSpatial[i]?.opts ?? null; }
+  setStem8D(i: number, p: Partial<Spatial8DOpts>): void { this.stemSpatial[i]?.set(p); }
+  stem8DTurn(i: number): number { return this.stemSpatial[i]?.turnNow ?? 0; }
+  // every active stem in 8D at once, spread around the head (each starts at its own angle) so the mix becomes ultra-spatial
+  setAll8D(on: boolean, p: Partial<Spatial8DOpts> = {}): void {
+    const n = Math.max(1, this.stemNames.length);
+    for (let i = 0; i < n; i++) this.stemSpatial[i]?.set({ ...p, on, phase: i / n });
+  }
   // the crowd plays through the deck's fader, after its EQ and FX
   crowdInput(): AudioNode { return this.volume; }
   setAudience(k: number) {
@@ -2018,13 +2187,35 @@ export class Deck {
     this.loopStart = start;
     this.loopEnd = Math.min(start + secPerBeat * beats, this.duration);
     this.loopActive = true;
-    if (this._playing) {
-      this.stopSources();
-      this.pausedAt = start;
-      this._playing = false;
-      this.play();
-    }
+    this.goOn(wrap(rawStart, [this.loopStart, this.loopEnd]));
   }
+
+  // the playing song goes on from `at` without losing the beat
+  private goOn(at: number): void {
+    if (!this._playing) return;
+    this.stopSources();
+    this.pausedAt = at;
+    this._playing = false;
+    this.play(true);
+  }
+  // n beats further or back, in time (seconds when the tempo is unknown); inside a loop the loop goes along
+  beatJump(beats: number, seconds = 0): void {
+    if (!this.name) return;
+    if (!this.bpm) { this.seek(this.position() + seconds); return; }
+    const spb = 60 / this.bpm;
+    if (this.loopActive) { this.changeLoop({ move: beats }); return; }
+    const at = jumpTo(this.position(), beats, spb, this.duration);
+    if (this._playing && this.buffer && !this._bufferLoading && !this._streamOnly) this.goOn(at); else this.seek(at);
+  }
+  changeLoop(how: { times?: number; move?: number }): boolean {
+    if (!this.loopActive || !this.bpm) return false;
+    const next = changeLoop([this.loopStart, this.loopEnd], how, this.position(), 60 / this.bpm, this.duration);
+    if (!next) return false;
+    [this.loopStart, this.loopEnd] = next.range;
+    if (this._playing) this.goOn(next.pos); else this.pausedAt = next.pos;
+    return true;
+  }
+  get loopBeats(): number { return this.loopActive && this.bpm ? ((this.loopEnd - this.loopStart) * this.bpm) / 60 : 0; }
 
   // loop over an explicit passage [from, to] in seconds (e.g. the waveform selection)
   setLoopRange(from: number, to: number) {
@@ -2049,12 +2240,7 @@ export class Deck {
     if (!this.loopActive) return;
     const pos = this.position();
     this.loopActive = false;
-    if (this._playing) {
-      this.stopSources();
-      this.pausedAt = pos;
-      this._playing = false;
-      this.play();
-    }
+    this.goOn(pos);
   }
 
   // beat loop of n beats on ONE stem, from its current position — the other
@@ -2399,6 +2585,8 @@ export class Deck {
     this.cleanupMediaEl();
     this.fx.dispose();
     for (const r of this.stemDjFx) r?.dispose();
+    this.rack.dispose();
+    this.life.abort();
   }
 
   unload() {

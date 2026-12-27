@@ -164,14 +164,14 @@ function run() {
   }
 }
 
-export function onJamTick(engine: DJEngine, fn: JamTick): () => void {
+export function onJamTick(engine: DJEngine, fn: JamTick): void {
   const entry = { engine, fn };
   ticks.add(entry);
   if (!timer) timer = setInterval(run, 30);
-  return () => {
+  engine.lifeSignal?.addEventListener("abort", () => { // a replaced engine is no longer served, nor kept in memory
     ticks.delete(entry);
     if (ticks.size === 0 && timer) { clearInterval(timer); timer = null; }
-  };
+  }, { once: true });
 }
 
 export function selfTest(): void {

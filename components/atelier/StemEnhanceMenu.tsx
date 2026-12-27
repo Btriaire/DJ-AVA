@@ -84,13 +84,13 @@ export function StemEnhanceMenu({
     <div className="relative inline-block">
       <button
         ref={buttonRef}
-        className={`hw-btn px-2 py-1 text-[11px] font-bold ${disabled ? "opacity-50 cursor-not-allowed" : ""}`}
+        className={`hw-btn px-2`}
         style={{ ["--led" as string]: color, color } as React.CSSProperties}
         disabled={disabled}
         onClick={() => setIsOpen(!isOpen)}
         aria-expanded={isOpen}
       >
-        AMÉLIORER
+        Améliorer
         <svg viewBox="0 0 24 24" className="w-3 h-3 ml-1 inline-block">
           <path d="M6 9l6 6 6-6" stroke="currentColor" fill="none" strokeWidth="1.8" strokeLinecap="round"/>
         </svg>
@@ -105,7 +105,7 @@ export function StemEnhanceMenu({
             <div key={family.key} className="flex flex-col gap-2">
               <div className="flex items-center gap-1">
                 {getFamilyIcon(family.key)}
-                <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-neutral-500">
+                <span className="hw-cap">
                   {family.title}
                 </span>
               </div>
@@ -113,7 +113,7 @@ export function StemEnhanceMenu({
                 {family.options.map(option => (
                   <button
                     key={option.key}
-                    className="hw-well flex items-start gap-2 p-2 text-left hover:brightness-125"
+                    className="hw-btn flex items-start gap-2 p-2 text-left"
                     onClick={() => {
                       onPick(option);
                       setIsOpen(false);

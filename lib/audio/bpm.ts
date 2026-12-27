@@ -47,7 +47,27 @@ export function detectBPM(buffer: AudioBuffer): number {
       best = bpm;
     }
   }
+  // one beat is too short a ruler (119.5 and 120 fall on the same reading): measure again over 16 beats, close to what was found
+  const span = 16 * 60 * envRate, from16 = Math.round(span / (best + 1)), to16 = Math.round(span / (best - 1));
+  if (to16 * 2 < onset.length) {
+    let top = -Infinity, lag16 = span / best;
+    for (let lag = from16; lag <= to16; lag++) {
+      let score = 0;
+      for (let i = lag; i < onset.length; i++) score += onset[i] * onset[i - lag];
+      if (score > top) { top = score; lag16 = lag; }
+    }
+    if (top > 0) best = span / lag16;
+  }
   return Math.round(best * 10) / 10;
+}
+
+export function selfTest(): void {
+  for (const bpm of [92.3, 120, 127.6, 174]) {
+    const sr = 22050, d = new Float32Array(sr * 40);
+    for (let i = 0; i < d.length; i++) d[i] = Math.sin(i * 0.02) * Math.exp(-((i / sr) % (60 / bpm)) * 20);
+    const found = detectBPM({ sampleRate: sr, length: d.length, numberOfChannels: 1, getChannelData: () => d } as unknown as AudioBuffer);
+    if (Math.abs(found - bpm) > 0.11) throw new Error(`detectBPM: ${bpm} read as ${found}`);
+  }
 }
 
 // Serato-style colored waveform: per bucket we keep the overall peak plus the

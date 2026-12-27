@@ -11,14 +11,13 @@ export function DjLiveControl() {
         type="button"
         onClick={() => setDjLive({ on: !live.on })}
         aria-pressed={live.on}
-        className={`hw-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-bold ${live.on ? "hw-btn-on" : ""}`}
-        style={{ ["--led" as string]: "#fbbf24", color: live.on ? "#fbbf24" : undefined }}
+        className={`hw-btn inline-flex items-center gap-1.5 px-2.5 ${live.on ? "hw-btn-on" : ""}`}
         title="DJ intelligent : quand il est actif, il intervient sur les morceaux qui jouent (filtres, échos, réverbs, stems...), sur un set ou sur ce que tu joues à la main. Sa force règle la fréquence et l'intensité."
       >
-        DJ {live.on ? "ON" : "OFF"}
+        DJ {live.on ? "On" : "Off"}
       </button>
       <select
-        className="hw-btn px-1.5 py-1.5 text-[11px] font-bold"
+        className="hw-btn px-1.5"
         value={live.force}
         onChange={(e) => setDjLive({ force: Number(e.target.value) as 1 | 2 | 3 | 4 | 5 })}
         aria-label="Force du DJ intelligent"
@@ -29,7 +28,7 @@ export function DjLiveControl() {
         ))}
       </select>
       <select
-        className="hw-btn max-w-[150px] px-1.5 py-1.5 text-[11px] font-bold"
+        className="hw-btn max-w-[150px] px-1.5"
         value={live.genre}
         onChange={(e) => setDjLive({ genre: e.target.value as Genre })}
         aria-label="Style joué par le DJ intelligent"
@@ -42,7 +41,7 @@ export function DjLiveControl() {
       {live.on && (
         <span
           className="text-[11px] font-bold"
-          style={{ color: live.stems > 0 ? "#fbbf24" : live.stemsAvail > 0 ? "#f59e0b" : "#9ca3af" }}
+          style={{ color: live.stems > 0 ? "var(--sk-led)" : live.stemsAvail > 0 ? "var(--sk-warn)" : "var(--sk-soft)" }}
           title={
             live.stems > 0
               ? "Le morceau qui joue est joué par ses stems : le DJ les utilise (batterie, voix, basse...)"
@@ -56,14 +55,13 @@ export function DjLiveControl() {
       )}
       {live.on && (
         <span
-          className="inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-bold"
-          style={{ color: "#fbbf24", borderColor: live.action ? "#fbbf24" : "var(--prep-line, #3f3f46)", background: live.action ? "color-mix(in srgb, #fbbf24 18%, transparent)" : "transparent", transition: "all .25s" }}
+          className="hw-screen inline-flex min-h-(--sk-h) items-center gap-1.5 px-2 text-[11px] font-bold"
           title="Dernière intervention du DJ et nombre de gestes depuis qu'il est actif"
           aria-live="polite"
         >
-          <span aria-hidden className="inline-block h-2 w-2 rounded-full" style={{ background: live.action ? "#fbbf24" : "#52525b", boxShadow: live.action ? "0 0 8px #fbbf24" : "none" }} />
+          <i aria-hidden className="hw-lamp" data-on={live.action ? "" : undefined} />
           {live.action ? `DJ : ${live.action}` : "DJ à l'écoute"}
-          <span className="font-mono text-[10px] opacity-80">{`${live.moves} geste${live.moves > 1 ? "s" : ""}`}</span>
+          <span className="font-mono text-[10px]">{`${live.moves} geste${live.moves > 1 ? "s" : ""}`}</span>
         </span>
       )}
     </span>

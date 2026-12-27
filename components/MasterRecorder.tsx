@@ -70,13 +70,13 @@ export function MasterRecorder({ engine }: { engine: DJEngine }) {
     <div className="flex items-center gap-1">
       <button
         onClick={recording ? stop : start}
-        className={`hw-btn px-3 py-2 text-sm font-bold ${recording ? "hw-btn-on" : ""}`}
-        style={{ ["--led" as string]: "#ef4444", color: recording ? "#fff" : "#ef4444" }}
+        className={`hw-btn px-3 ${recording ? "hw-btn-on" : ""}`}
+        style={{ ["--led" as string]: "var(--sk-bad)" }}
         title={recording ? "Arrêter et télécharger l'enregistrement du set" : "Enregistrer la sortie master (le set complet) et le télécharger à l'arrêt"}
       >
-        {recording ? `■ STOP ${fmt(elapsed)}` : "● REC"}
+        {recording ? `■ Stop ${fmt(elapsed)}` : "● REC"}
       </button>
-      {err && <span className="text-[10px] font-bold text-red-400">{err}</span>}
+      {err && <span className="text-[10px] font-bold text-bad">{err}</span>}
     </div>
   );
 }

@@ -23,10 +23,8 @@ export function DigitalVU({ level, vertical = false }: { level: number; vertical
           width: vertical ? 6 : 3,
           height: vertical ? 3 : 6,
           borderRadius: 1,
-          background: on ? segColor : "#1a1a1a",
-          boxShadow: on ? `0 0 4px ${segColor}` : "none",
-          margin: "0.5px",
-        }}
+          background: on ? segColor : "var(--sk-group)",
+          margin: "0.5px" }}
       />
     );
   });

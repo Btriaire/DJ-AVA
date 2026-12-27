@@ -3,6 +3,9 @@
 import type { DJEngine } from "./engine";
 import type { Deck } from "./Deck";
 import { JamModule, jamChanged, type PadDef } from "./jamModules";
+import { perEngine, tickEvery } from "./perEngine";
+import { onFreeMemory } from "@/lib/memory";
+import { syncDecision, withRate, type SyncState } from "@/lib/syncPlan";
 
 export const VOICE_LOOKS: { id: string; label: string; sub: string; layers: [string, number][] }[] = [
   { id: "double", label: "Doublage", sub: "deux prises à gauche et à droite", layers: [["double", 0.9]] },
@@ -25,13 +28,13 @@ export function layerGains(looks: Set<string>, level: number): Map<string, numbe
   return g;
 }
 
-// one rendered layer, kept on the song position: restarted when the deck jumps, changes speed, or drifts
+// one rendered layer, kept on the song position. A small drift or speed change is followed by nudging the speed of the
+// running source (lib/syncPlan.ts); only a real jump restarts it, and the restart is crossfaded so it is never a click.
+const XFADE = 0.015;
 export class SyncVoice {
   readonly gain: GainNode;
-  private src: AudioBufferSourceNode | null = null;
-  private startAt = 0;
-  private offset = 0;
-  private rate = 1;
+  private cur: { src: AudioBufferSourceNode; env: GainNode } | null = null;
+  private state: SyncState | null = null;
   constructor(private ctx: AudioContext, private buffer: AudioBuffer, out: AudioNode) {
     this.gain = ctx.createGain();
     this.gain.gain.value = 0;
@@ -40,29 +43,44 @@ export class SyncVoice {
   setLevel(v: number) {
     this.gain.gain.setTargetAtTime(v, this.ctx.currentTime, 0.08);
   }
-  private played(): number {
-    return this.offset + (this.ctx.currentTime - this.startAt) * this.rate;
-  }
   sync(d: Deck) {
     if (!d.playing) return this.stop();
+    const now = this.ctx.currentTime;
     const want = d.position();
-    if (this.src && Math.abs(want - this.played()) < 0.04 && Math.abs(this.rate - d.playRate) < 0.001) return;
-    const old = this.src;
-    const s = this.ctx.createBufferSource();
-    s.buffer = this.buffer;
-    s.playbackRate.value = d.playRate;
-    s.connect(this.gain);
-    this.startAt = this.ctx.currentTime + 0.005;
-    this.offset = Math.max(0, Math.min(this.buffer.duration, want + 0.005 * d.playRate));
-    this.rate = d.playRate;
-    s.start(this.startAt, this.offset);
-    this.src = s;
-    if (old) try { old.stop(this.ctx.currentTime + 0.02); } catch { /* already stopped */ }
+    const act = syncDecision(this.cur ? this.state : null, now, want, d.playRate);
+    if (act.kind === "keep") return;
+    if (act.kind === "rate" && this.cur && this.state) {
+      this.state = withRate(this.state, now, act.rate);
+      this.cur.src.playbackRate.setValueAtTime(act.rate, now);
+      return;
+    }
+    // a jump: the new source fades in while the old one fades out
+    const at = now + 0.005;
+    const offset = Math.max(0, Math.min(this.buffer.duration, want + 0.005 * d.playRate));
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.buffer;
+    src.playbackRate.value = d.playRate;
+    const env = this.ctx.createGain();
+    env.gain.setValueAtTime(0, at);
+    env.gain.linearRampToValueAtTime(1, at + XFADE);
+    src.connect(env).connect(this.gain);
+    src.start(at, offset);
+    this.fadeOut(this.cur, at);
+    this.cur = { src, env };
+    this.state = { startAt: at, offset, rate: d.playRate };
+  }
+  private fadeOut(c: { src: AudioBufferSourceNode; env: GainNode } | null, at: number) {
+    if (!c) return;
+    c.env.gain.cancelScheduledValues(at);
+    c.env.gain.setValueAtTime(c.env.gain.value, at);
+    c.env.gain.linearRampToValueAtTime(0, at + XFADE);
+    try { c.src.stop(at + XFADE + 0.01); } catch { /* already stopped */ }
   }
   stop() {
-    if (!this.src) return;
-    try { this.src.stop(); } catch { /* already stopped */ }
-    this.src = null;
+    if (!this.cur) return;
+    this.fadeOut(this.cur, this.ctx.currentTime);
+    this.cur = null;
+    this.state = null;
   }
 }
 
@@ -89,8 +107,9 @@ export class VoiceLab extends JamModule {
 
   constructor(engine: DJEngine) {
     super(engine, "vocals");
+    onFreeMemory(() => this.buffers.clear(), engine.lifeSignal); // decoded again from the server when a voice is next needed
     this.gateModule("voicelab");
-    setInterval(() => this.tick(), 50);
+    tickEvery(engine, 50, () => this.tick());
   }
 
   private key(d: Deck): string { return d.stemHash ? `${d.stemHash}|${d.stemModel}|${d.stemOptsQS()}` : ""; }
@@ -171,27 +190,7 @@ export class VoiceLab extends JamModule {
   }
 }
 
-const cache = new WeakMap<DJEngine, VoiceLab>();
-export function voiceLab(engine: DJEngine): VoiceLab {
-  let m = cache.get(engine);
-  if (!m) {
-    const lab = new VoiceLab(engine);
-    m = lab;
-    try {
-      const saved = localStorage.getItem("djsynth.voicelab.v1");
-      if (saved) lab.restore(JSON.parse(saved));
-    } catch { /* first launch or storage blocked: the defaults stay */ }
-    cache.set(engine, lab);
-    let last = "";
-    setInterval(() => {
-      const now = JSON.stringify(lab.snapshot());
-      if (now === last) return;
-      last = now;
-      try { localStorage.setItem("djsynth.voicelab.v1", now); } catch { /* storage blocked: the settings last the session */ }
-    }, 2000);
-  }
-  return m;
-}
+export const voiceLab = perEngine((engine) => new VoiceLab(engine), "djsynth.voicelab.v1");
 
 export function voiceLabTest(): void {
   const g = layerGains(new Set(["choir", "third_up"]), 1);

@@ -1,10 +1,13 @@
 "use client";
+import { useHeldKeys } from "./heldKeys";
+import { LAMP } from "@/lib/lamp";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { askText } from "@/lib/ask";
 import { useIsClient } from "@/lib/useIsClient";
 import { Wave } from "@/lib/audio/Synth";
 import { DJEngine, encodeWav } from "@/lib/audio/engine";
 import { idbPutBlob, idbGetBlob, idbDelBlob } from "@/lib/library";
-import { Knob } from "./Knob";
+import { HwKnob as Knob } from "./hw/HwKnob";
 import { useFrameLoop } from "./frameLoop";
 import { WaveTrimmer } from "./WaveTrimmer";
 import { MidiButton } from "./MidiButton";
@@ -25,16 +28,10 @@ interface Props {
 
 const WAVES: Wave[] = ["sawtooth", "square", "triangle", "sine"];
 const WAVE_LABEL: Record<Wave, string> = {
-  sawtooth: "SAW",
-  square: "SQR",
-  triangle: "TRI",
-  sine: "SIN",
-};
-const WAVE_GLYPH: Record<Wave, string> = {
-  sawtooth: "◣",
-  square: "⊓",
-  triangle: "△",
-  sine: "∿",
+  sawtooth: "Scie",
+  square: "Carré",
+  triangle: "Triangle",
+  sine: "Sinus",
 };
 
 // One chromatic octave C4 (midi 60) .. C5 (midi 72), rendered as OP-XY pads.
@@ -60,16 +57,13 @@ const KEYMAP: Record<string, number> = {
   KeyT: 66, KeyG: 67, KeyY: 68, KeyH: 69, KeyU: 70, KeyJ: 71, KeyK: 72,
 };
 
-// OP-XY graduated encoder caps: dark -> white, left to right
-const CAP = ["#36363a", "#6f6f73", "#a6a6a8", "#ededed"];
-
 // base-midi (60..72) -> note name, for the sequencer cells & armed readout
 const NOTE_NAME = (m: number) => KEYS.find((k) => k.midi === m)?.name ?? "?";
 
 // Small oscilloscope LCD — draws the synth's live time-domain output. A simple
 // zero-crossing trigger keeps the trace from sliding so the waveform shape reads
 // clearly even while idle (it just flat-lines on the centre when silent).
-function SynthScope({ analyser, color = "#ffcc00" }: { analyser: AnalyserNode; color?: string }) {
+function SynthScope({ analyser, color = LAMP }: { analyser: AnalyserNode; color?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const bufRef = useRef<Float32Array<ArrayBuffer> | null>(null);
   useFrameLoop(ref, () => {
@@ -81,9 +75,9 @@ function SynthScope({ analyser, color = "#ffcc00" }: { analyser: AnalyserNode; c
     analyser.getFloatTimeDomainData(buf);
     const w = cv.width;
     const h = cv.height;
-    ctx.fillStyle = "#06120d";
+    ctx.fillStyle = "#0b0d0f";
     ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = "rgba(52,211,153,0.16)";
+    ctx.strokeStyle = "rgba(255,255,255,0.16)";
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, h / 2);
@@ -291,7 +285,8 @@ export function SynthPanel({ engine }: Props) {
   };
 
   const loadSampleFile = async (file: File) => {
-    const buf = await engine.ctx.decodeAudioData(await file.arrayBuffer());
+    const buf = await file.arrayBuffer().then((b) => engine.ctx.decodeAudioData(b)).catch(() => null);
+    if (!buf) { alert(`« ${file.name} » n'est pas un fichier audio lisible.`); return; }
     synth.setSample(buf, file.name.replace(/\.[^.]+$/, ""));
     setSampleName(synth.sampleName);
     setTrim([0, 1]);
@@ -315,7 +310,7 @@ export function SynthPanel({ engine }: Props) {
   const persistSample = async () => {
     const buf = synth.getTrimmedSample();
     if (!buf) return;
-    const name = (window.prompt("Nom de l'échantillon ?", sampleName || "sample") || "").trim();
+    const name = await askText("Nom de l'échantillon", sampleName || "sample");
     if (!name) return;
     const id = `ss_${Date.now()}`;
     await idbPutBlob(`synthsample__${id}`, encodeWav(buf));
@@ -440,34 +435,12 @@ export function SynthPanel({ engine }: Props) {
     setHold(false);
   };
 
-  useEffect(() => {
-    const isTyping = () => {
-      const el = document.activeElement as HTMLElement | null;
-      if (!el) return false;
-      const tag = el.tagName;
-      return tag === "INPUT" || tag === "TEXTAREA" || el.isContentEditable;
-    };
-    const kd = (e: KeyboardEvent) => {
-      if (e.repeat || isTyping()) return;
-      const m = KEYMAP[e.code];
-      if (m !== undefined) {
-        e.preventDefault();
-        press(m);
-      }
-    };
-    const ku = (e: KeyboardEvent) => {
-      if (isTyping()) return;
-      const m = KEYMAP[e.code];
-      if (m !== undefined) lift(m);
-    };
-    window.addEventListener("keydown", kd);
-    window.addEventListener("keyup", ku);
-    return () => {
-      window.removeEventListener("keydown", kd);
-      window.removeEventListener("keyup", ku);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  useHeldKeys(true, (e) => {
+    const m = KEYMAP[e.code];
+    if (m === undefined) return;
+    if (!e.repeat) press(m);
+    return () => lift(m);
+  });
 
   const isHeld = (m: number) => held.current.has(m);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -482,49 +455,45 @@ export function SynthPanel({ engine }: Props) {
   });
 
   return (
-    <div className="opxy-panel zoom-zone hw-screwed relative flex flex-col gap-2 p-2.5">
-      <span className="pointer-events-none absolute bottom-1.5 right-2.5 text-[9px] font-bold tracking-[0.25em] text-neutral-500">
-        OP·XY
-      </span>
+    <div className="zoom-zone relative flex flex-col gap-2 p-2.5">
 
       {/* ===== top row: grille · edit keys · LCD · encoders · io keys ===== */}
       <div className="flex items-stretch gap-2">
-        <div className="opxy-grille w-10 shrink-0" />
 
         <div className="relative flex shrink-0 flex-col justify-center gap-1">
           <button
             // eslint-disable-next-line react-hooks/immutability -- objet audio externe mutable, hors état React
             onClick={toggleRec}
-            className={`opxy-iconbtn ${recording ? "opxy-iconbtn-rec" : ""}`}
+            className={`hw-btn px-2 ${recording ? "hw-btn-on" : ""}`}
             title="Échantillonner le live (max 30s)"
           >
-            {recording ? <span className="text-[9px] font-bold">{recSec.toFixed(0)}</span> : "✎"}
+            {recording ? `${recSec.toFixed(0)} s` : "Capter"}
           </button>
           <button
             onClick={() => fileRef.current?.click()}
-            className="opxy-iconbtn"
+            className="hw-btn px-2"
             title="Charger un fichier audio comme sample"
           >
-            ⤓
+            Charger
           </button>
           <button
             onClick={() => setBankOpen((o) => !o)}
-            className={`opxy-iconbtn ${bankOpen ? "opxy-iconbtn-on" : ""}`}
+            className={`hw-btn px-2 ${bankOpen ? "hw-btn-on" : ""}`}
             title="Banque d'échantillons (sauver / charger)"
           >
-            ≣
+            Banque
           </button>
           <MidiButton engine={engine} />
 
           {bankOpen && (
-            <div className="absolute left-full top-0 z-30 ml-1 w-52 rounded-md border border-white/10 bg-neutral-900/95 p-1 shadow-xl backdrop-blur">
+            <div className="hw-panel absolute left-full top-0 z-30 ml-1 w-56 p-1.5">
               <button
                 onClick={persistSample}
                 disabled={!synth.sampleBuffer}
-                className="opxy-minibtn opxy-minibtn-go mb-1 w-full justify-center disabled:opacity-30"
+                className="hw-go mb-1 w-full px-2"
                 title="Sauvegarder l'échantillon courant"
               >
-                ↧ Sauver l&apos;échantillon
+                Sauver l&apos;échantillon
               </button>
               <div className="max-h-48 overflow-y-auto">
                 {bank.length === 0 && (
@@ -534,12 +503,12 @@ export function SynthPanel({ engine }: Props) {
                   <div key={s.id} className="flex items-center gap-1">
                     <button
                       onClick={() => recallSample(s)}
-                      className="flex-1 truncate rounded px-2 py-1 text-left text-[11px] text-amber-200 hover:bg-white/10"
+                      className="prep-row flex-1 truncate px-2 py-1 text-left text-[12px]"
                       title={`Charger « ${s.name} »`}
                     >
-                      ◆ {s.name}
+                      {s.name}
                     </button>
-                    <button onClick={() => removeSample(s)} className="opxy-minibtn" title="Supprimer">✕</button>
+                    <button onClick={() => removeSample(s)} className="hw-btn px-2" title="Supprimer">×</button>
                   </div>
                 ))}
               </div>
@@ -548,43 +517,43 @@ export function SynthPanel({ engine }: Props) {
         </div>
 
         {/* grayscale sequencer LCD */}
-        <div className="opxy-screen relative flex flex-1 flex-col justify-between overflow-hidden px-2 py-1">
-          <div className="flex items-center justify-between font-mono text-[9px] uppercase tracking-wider text-neutral-700">
-            <span className="font-bold text-neutral-900">{WAVE_LABEL[wave]}</span>
-            <span className="max-w-[96px] truncate font-semibold text-neutral-800" title={sampleName || "SYNTH"}>
+        <div className="hw-screen relative flex flex-1 flex-col justify-between overflow-hidden px-2 py-1">
+          <div className="flex items-center justify-between font-mono text-[11px] uppercase text-led">
+            <span className="font-bold">{WAVE_LABEL[wave]}</span>
+            <span className="max-w-[96px] truncate" title={sampleName || "SYNTH"}>
               {sampleName ? sampleName.toUpperCase() : "SYNTH"}
             </span>
             <span>{Math.round(cutoff)}Hz</span>
           </div>
           <div className="flex h-7 items-end gap-[2px]">
             {bars.map((h, i) => (
-              <div
+              <i
                 key={i}
                 className="flex-1 rounded-[1px]"
-                style={{ height: `${Math.min(100, h * 100)}%`, background: `rgba(20,22,26,${0.35 + h * 0.55})` }}
+                style={{ height: `${Math.min(100, h * 100)}%`, background: "var(--sk-led)", opacity: 0.35 + h * 0.55 }}
               />
             ))}
           </div>
-          <div className="flex items-center justify-between font-mono text-[8px] text-neutral-600">
+          <div className="flex items-center justify-between font-mono text-[10px] text-neutral-600">
             <span>oct {octave >= 0 ? `+${octave}` : octave}</span>
             <span>det {detune.toFixed(0)}c</span>
-            <span>{hold ? "HOLD" : "·"}</span>
+            <span>{hold ? "Hold" : "·"}</span>
           </div>
         </div>
 
         {/* 4 big graduated encoders — column 1..4 (top row) */}
         <div className="flex shrink-0 items-center gap-3">
-          <Knob variant="op1" capColor={CAP[0]} size={40} label="Cutoff" value={cutoff} min={80} max={12000} defaultValue={2400}
+          <Knob size={40} label="Cutoff" value={cutoff} min={80} max={12000} defaultValue={2400}
             format={(v) => `${Math.round(v)}`}
             onChange={(v) => { setCutoff(v); synth.setCutoff(v); }} />
-          <Knob variant="op1" capColor={CAP[1]} size={40} label="Reso" value={reso} min={0.5} max={20} defaultValue={6}
+          <Knob size={40} label="Reso" value={reso} min={0.5} max={20} defaultValue={6}
             format={(v) => v.toFixed(1)}
             onChange={(v) => { setReso(v); synth.setReso(v); }} />
-          <Knob variant="op1" capColor={CAP[2]} size={40} label="Attack" value={attack} min={0.001} max={1.5} defaultValue={0.01}
+          <Knob size={40} label="Attack" value={attack} min={0.001} max={1.5} defaultValue={0.01}
             format={(v) => `${(v * 1000).toFixed(0)}ms`}
             // eslint-disable-next-line react-hooks/immutability -- objet audio externe mutable, hors état React
             onChange={(v) => { setAttack(v); synth.attack = v; }} />
-          <Knob variant="op1" capColor={CAP[3]} size={40} label="Release" value={release} min={0.02} max={3} defaultValue={0.4}
+          <Knob size={40} label="Release" value={release} min={0.02} max={3} defaultValue={0.4}
             format={(v) => `${v.toFixed(2)}s`}
             // eslint-disable-next-line react-hooks/immutability -- objet audio externe mutable, hors état React
             onChange={(v) => { setRelease(v); synth.release = v; }} />
@@ -592,203 +561,179 @@ export function SynthPanel({ engine }: Props) {
       </div>
 
       {/* ===== row A: big wheels (FREQ · OSC) + scope + detune/adsr bank ===== */}
-      <div className="opxy-recess flex items-center justify-between gap-3 px-3 py-1.5">
-        <Knob variant="op1" capColor="#1f1f22" size={76} label="Fréquences" value={tune} min={-24} max={24} defaultValue={0}
+      <div className="hw-recess flex flex-wrap items-center justify-between gap-3 px-3 py-1.5">
+        <Knob size={76} label="Fréquences" value={tune} min={-24} max={24} defaultValue={0}
           format={(v) => `${v > 0 ? "+" : ""}${v.toFixed(1)} st`}
           onChange={(v) => { setTune(v); synth.setTune(v); }} />
-        <Knob variant="op1" capColor="#1f1f22" size={76} label="Oscillateur" value={WAVES.indexOf(wave)} min={0} max={3} defaultValue={0}
+        <Knob size={76} label="Oscillateur" value={WAVES.indexOf(wave)} min={0} max={3} defaultValue={0}
           format={() => WAVE_LABEL[wave]}
           onChange={(v) => { const w = WAVES[Math.max(0, Math.min(3, Math.round(v)))]; setWave(w); synth.setWave(w); }} />
         {/* small oscilloscope LCD — live synth waveform */}
-        <div className="opxy-screen relative h-[54px] w-[150px] shrink-0 overflow-hidden rounded-[4px] p-[3px]">
+        <div className="hw-screen relative h-[54px] w-[150px] shrink-0 overflow-hidden rounded p-[3px]">
           <SynthScope analyser={synth.analyser} />
-          <span className="pointer-events-none absolute bottom-[1px] right-1 font-mono text-[7px] tracking-[0.2em] text-amber-300/60">
-            SCOPE
+          <span className="pointer-events-none absolute bottom-[1px] right-1 text-[10px] text-soft">
+            Scope
           </span>
         </div>
-        <div className="flex shrink-0 items-center gap-3">
-          <Knob variant="op1" capColor={CAP[0]} size={40} label="Detune" value={detune} min={0} max={50} defaultValue={10}
+        <div className="flex flex-wrap items-center gap-3">
+          <Knob size={40} label="Detune" value={detune} min={0} max={50} defaultValue={10}
             format={(v) => `${v.toFixed(0)}c`}
             onChange={(v) => { setDetune(v); synth.setDetune(v); }} />
-          <Knob variant="op1" capColor={CAP[0]} size={40} label="Largeur" value={width} min={0} max={1} defaultValue={0.4}
+          <Knob size={40} label="Largeur" value={width} min={0} max={1} defaultValue={0.4}
             format={(v) => `${Math.round(v * 100)}`}
             onChange={(v) => { setWidth(v); synth.setWidth(v); }} />
-          <Knob variant="op1" capColor={CAP[1]} size={40} label="Decay" value={decay} min={0.02} max={2} defaultValue={0.25}
+          <Knob size={40} label="Decay" value={decay} min={0.02} max={2} defaultValue={0.25}
             format={(v) => `${v.toFixed(2)}s`}
             // eslint-disable-next-line react-hooks/immutability -- objet audio externe mutable, hors état React
             onChange={(v) => { setDecay(v); synth.decay = v; }} />
-          <Knob variant="op1" capColor={CAP[2]} size={40} label="Sustain" value={sustain} min={0} max={1} defaultValue={0.6}
+          <Knob size={40} label="Sustain" value={sustain} min={0} max={1} defaultValue={0.6}
             format={(v) => `${Math.round(v * 100)}`}
             // eslint-disable-next-line react-hooks/immutability -- objet audio externe mutable, hors état React
             onChange={(v) => { setSustain(v); synth.sustain = v; }} />
-          <Knob variant="op1" capColor={CAP[3]} size={40} label="Volume" value={vol} min={0} max={3} defaultValue={0.7}
+          <Knob size={40} label="Volume" value={vol} min={0} max={3} defaultValue={0.7}
             format={(v) => `${Math.round(v * 100)}`}
             onChange={(v) => { setVol(v); synth.setVolume(v); }} />
         </div>
       </div>
 
       {/* ===== row B: voicing buttons (waves/oct/hold) + modulation (porta/bend/lfo/env) ===== */}
-      <div className="opxy-recess flex items-center gap-1.5 px-2 py-1.5">
-        {WAVES.map((w, i) => (
+      <div className="hw-recess flex flex-wrap items-center gap-1.5 px-2 py-1.5">
+        {WAVES.map((w) => (
           <button
             key={w}
             onClick={() => { setWave(w); synth.setWave(w); }}
-            className={`opxy-tbtn ${wave === w ? "opxy-tbtn-on" : ""}`}
+            className={`hw-btn px-2.5 ${wave === w ? "hw-btn-on" : ""}`}
             title={WAVE_LABEL[w]}
           >
-            <span className="text-sm leading-none">{WAVE_GLYPH[w]}</span>
-            <span className="text-[7px] tracking-wide">{i + 1}</span>
+            {WAVE_LABEL[w]}
           </button>
         ))}
-        <button className="opxy-tbtn" onClick={() => { const o = Math.max(-2, octave - 1); setOctave(o); synth.setOctave(o); }} title="Octave −">
-          <span className="text-sm leading-none">−</span>
-          <span className="text-[7px]">OCT</span>
+        <button className="hw-btn px-2.5" onClick={() => { const o = Math.max(-2, octave - 1); setOctave(o); synth.setOctave(o); }} title="Octave −">
+          Oct −
         </button>
-        <div className="opxy-oct-readout font-mono text-xs font-bold tabular-nums text-neutral-300">
+        <div className="hw-screen px-2 py-1.5 font-mono text-xs font-bold tabular-nums text-neutral-300">
           {octave >= 0 ? `+${octave}` : octave}
         </div>
-        <button className="opxy-tbtn" onClick={() => { const o = Math.min(2, octave + 1); setOctave(o); synth.setOctave(o); }} title="Octave +">
-          <span className="text-sm leading-none">+</span>
-          <span className="text-[7px]">OCT</span>
+        <button className="hw-btn px-2.5" onClick={() => { const o = Math.min(2, octave + 1); setOctave(o); synth.setOctave(o); }} title="Octave +">
+          Oct +
         </button>
-        <button onClick={() => setHold((h) => !h)} className={`opxy-tbtn ${hold ? "opxy-tbtn-on" : ""}`} title="HOLD (latch)">
-          <span className="text-sm leading-none">⎚</span>
-          <span className="text-[7px]">HOLD</span>
+        <button onClick={() => setHold((h) => !h)} className={`hw-btn px-2.5 ${hold ? "hw-btn-on" : ""}`} title="HOLD (latch)">
+          Hold
         </button>
-        <button onClick={allOff} className="opxy-tbtn" title="Couper toutes les notes">
-          <span className="text-sm leading-none">⏻</span>
-          <span className="text-[7px]">OFF</span>
+        <button onClick={allOff} className="hw-btn px-2.5" title="Couper toutes les notes">
+          Off
         </button>
         {/* eslint-disable-next-line react-hooks/immutability -- objet audio externe mutable, hors état React */}
-        <button onClick={resetSynth} className="opxy-tbtn" title="RAZ — réinitialiser tous les réglages du synthé">
-          <span className="text-sm leading-none">⟲</span>
-          <span className="text-[7px]">RAZ</span>
+        <button onClick={resetSynth} className="hw-btn px-2.5" title="RAZ — réinitialiser tous les réglages du synthé">
+          RAZ
         </button>
         <button
           onClick={() => setAssignMode((a) => !a)}
-          className={`opxy-tbtn ${assignMode ? "opxy-tbtn-on" : ""}`}
-          style={assignMode ? { color: "#facc15" } : undefined}
-          title="ASSIGN — clique une touche pour y assigner l'échantillon chargé (re-clic = retirer)"
+          className={`hw-btn px-2.5 ${assignMode ? "hw-btn-on" : ""}`}
+          title="Assign — clique une touche pour y assigner l'échantillon chargé (re-clic = retirer)"
         >
-          <span className="text-sm leading-none">⊕</span>
-          <span className="text-[7px]">ASSIGN</span>
+          Assign
         </button>
-        <button onClick={togglePorta} className={`opxy-tbtn ${porta ? "opxy-tbtn-on" : ""}`} title="Portamento (glissando entre les notes)">
-          <span className="text-sm leading-none">⌇</span>
-          <span className="text-[7px]">PORTA</span>
+        <button onClick={togglePorta} className={`hw-btn px-2.5 ${porta ? "hw-btn-on" : ""}`} title="Portamento (glissando entre les notes)">
+          Glisse
         </button>
 
         {/* pitch-bend wheel — drag vertically, springs back to centre on release */}
         <div className="ml-1 flex flex-col items-center gap-0.5 select-none">
           <div
-            className="relative cursor-ns-resize rounded-[4px]"
-            style={{
-              width: 18,
-              height: 38,
-              background: "linear-gradient(180deg,#0c0d10,#1c1e23 50%,#0c0d10)",
-              boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.06), inset 0 6px 8px rgba(0,0,0,0.6)",
-              touchAction: "none",
-            }}
+            className="fd-hand fd-v fd-rest" data-spring
+            style={{ height: 38, "--fd-p": 0.5 + bend / 4, "--fd-n": 4 } as React.CSSProperties}
             onPointerDown={onBendDown}
             onPointerMove={onBendMove}
             onPointerUp={onBendUp}
             onPointerCancel={onBendUp}
+            role="slider" tabIndex={0} aria-label="Pitch bend" aria-valuemin={-2} aria-valuemax={2} aria-valuenow={bend} aria-valuetext={`${bend.toFixed(1)} demi-ton`}
+            onKeyDown={(e) => { const v = { ArrowUp: 2, ArrowDown: -2 }[e.key]; if (v) { e.preventDefault(); setBend(v); synth.setBend(v); } }}
+            onKeyUp={() => { setBend(0); synth.setBend(0); }}
+            onBlur={() => { setBend(0); synth.setBend(0); }}
             title="Pitch bend (±2 demi-tons, revient au centre)"
           >
-            <div
-              className="absolute left-1/2 h-2 w-[24px] -translate-x-1/2 rounded-[3px]"
-              style={{
-                top: `calc(50% - 4px - ${(bend / 2) * 13}px)`,
-                background: "linear-gradient(180deg,#4a4d55,#26282d)",
-                boxShadow: "0 1px 2px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.12)",
-              }}
-            />
+            <i className="fd-slot" /><i className="fd-cap" />
           </div>
-          <span className="text-[8px] uppercase tracking-wide text-neutral-500">Bend {bend > 0 ? `+${bend.toFixed(1)}` : bend.toFixed(1)}</span>
+          <span className="hw-cap">Bend {bend > 0 ? `+${bend.toFixed(1)}` : bend.toFixed(1)}</span>
         </div>
 
         {/* 5 identical big modulation knobs, spread to fill the row */}
-        <div className="flex flex-1 items-center justify-around gap-1">
-          <Knob variant="op1" capColor={CAP[2]} size={48} label="Vib" value={vibDepth} min={0} max={50} defaultValue={0}
+        <div className="flex flex-1 flex-wrap items-center justify-around gap-1">
+          <Knob size={48} label="Vibrato" value={vibDepth} min={0} max={50} defaultValue={0}
             format={(v) => `${v.toFixed(0)}c`}
             onChange={(v) => { setVibDepth(v); synth.setVibrato(v, vibRate); }} />
-          <Knob variant="op1" capColor={CAP[2]} size={48} label="V·Rate" value={vibRate} min={0.5} max={12} defaultValue={5}
+          <Knob size={48} label="Vib. vitesse" value={vibRate} min={0.5} max={12} defaultValue={5}
             format={(v) => `${v.toFixed(1)}Hz`}
             onChange={(v) => { setVibRate(v); synth.setVibrato(vibDepth, v); }} />
-          <Knob variant="op1" capColor={CAP[2]} size={48} label="LFO" value={lfoDepth} min={0} max={4000} defaultValue={0}
+          <Knob size={48} label="LFO" value={lfoDepth} min={0} max={4000} defaultValue={0}
             format={(v) => `${Math.round(v)}`}
             onChange={(v) => { setLfoDepth(v); synth.setLfo(v, lfoRate); }} />
-          <Knob variant="op1" capColor={CAP[2]} size={48} label="L·Rate" value={lfoRate} min={0.1} max={10} defaultValue={2}
+          <Knob size={48} label="LFO vitesse" value={lfoRate} min={0.1} max={10} defaultValue={2}
             format={(v) => `${v.toFixed(1)}Hz`}
             onChange={(v) => { setLfoRate(v); synth.setLfo(lfoDepth, v); }} />
-          <Knob variant="op1" capColor={CAP[2]} size={48} label="Env" value={envAmt} min={-4000} max={4000} defaultValue={0}
+          <Knob size={48} label="Env" value={envAmt} min={-4000} max={4000} defaultValue={0}
             format={(v) => `${v > 0 ? "+" : ""}${Math.round(v)}`}
             onChange={(v) => { setEnvAmt(v); synth.setEnvAmt(v); }} />
         </div>
       </div>
 
       {/* ===== tiny step sequencer (4 / 8 / 16 steps) ===== */}
-      <div className="opxy-recess flex flex-col gap-1.5 p-2">
+      <div className="hw-recess flex flex-col gap-1.5 p-2">
         <div className="flex items-center gap-2">
           <button
             onClick={toggleSeq}
-            className={`opxy-tbtn ${seqPlay ? "opxy-tbtn-on" : ""}`}
+            className={`hw-btn px-2.5 ${seqPlay ? "hw-btn-on" : ""}`}
             title="Lecture / Stop de la séquence"
           >
-            <span className="text-sm leading-none">{seqPlay ? "■" : "▶"}</span>
-            <span className="text-[7px]">SEQ</span>
+            {seqPlay ? "Arrêter" : "Lire"}
           </button>
           <button
             onClick={toggleSeqRec}
-            className={`opxy-tbtn ${seqRec ? "opxy-tbtn-on" : ""}`}
-            style={seqRec ? { color: "#ff5b5b" } : undefined}
+            className={`hw-btn px-2.5 ${seqRec ? "hw-btn-on" : ""}`}
+            style={{ ["--led" as string]: "var(--sk-bad)" }}
             title="Enregistrement live : joue les touches pendant la lecture pour écrire la séquence"
           >
-            <span className="text-sm leading-none">{seqRec ? "●" : "○"}</span>
-            <span className="text-[7px]">REC</span>
+            REC
           </button>
           <div className="flex gap-1">
             {[4, 8, 16].map((l) => (
               <button
                 key={l}
                 onClick={() => setSeqLength(l)}
-                className={`opxy-tbtn ${seqLen === l ? "opxy-tbtn-on" : ""}`}
+                className={`hw-btn px-2.5 ${seqLen === l ? "hw-btn-on" : ""}`}
                 title={`${l} pas`}
               >
-                <span className="text-[11px] font-bold leading-none">{l}</span>
+                {l}
               </button>
             ))}
           </div>
           <div className="ml-auto flex items-center gap-1 font-mono text-[10px] text-neutral-400">
-            <button onClick={toggleSynced} className={`opxy-minibtn ${synced ? "opxy-minibtn-go" : ""}`} title="Suit le tempo de la platine maîtresse">SYNC</button>
-            <button onClick={() => setSeqBpm(bpm - 1)} disabled={synced} className="opxy-minibtn disabled:opacity-30" title="BPM −">−</button>
+            <button onClick={toggleSynced} className={`hw-btn px-2 ${synced ? "hw-btn-on" : ""}`} title="Suit le tempo de la platine maîtresse">SYNC</button>
+            <button onClick={() => setSeqBpm(bpm - 1)} disabled={synced} className="hw-btn px-2" title="BPM −">−</button>
             <span className="w-14 text-center tabular-nums" title={synced ? "Tempo de la platine" : "Tempo propre au séquenceur"}>{liveBpm} BPM</span>
-            <button onClick={() => setSeqBpm(bpm + 1)} disabled={synced} className="opxy-minibtn disabled:opacity-30" title="BPM ＋">＋</button>
+            <button onClick={() => setSeqBpm(bpm + 1)} disabled={synced} className="hw-btn px-2" title="BPM ＋">+</button>
           </div>
-          <span className="font-mono text-[10px] text-amber-300" title="Note écrite au clic (joue une touche pour la changer)">
-            ♪ {NOTE_NAME(armed)}
+          <span className="font-mono text-[10px] text-soft" title="Note écrite au clic (joue une touche pour la changer)">
+            Note {NOTE_NAME(armed)}
           </span>
-          <button onClick={clearSeq} className="opxy-minibtn" title="Effacer la séquence">✕</button>
+          <button onClick={clearSeq} className="hw-btn px-2" title="Effacer la séquence">×</button>
         </div>
         <div className="flex gap-[3px]">
           {Array.from({ length: seqLen }, (_, i) => {
             const n = steps[i];
             const on = n !== null && n !== undefined;
-            const playing = i === seqStep;
             return (
               <button
                 key={i}
+                aria-label={`Pas ${i + 1} : ${on ? NOTE_NAME(n) : "vide"}`}
+                aria-pressed={on}
                 onClick={() => toggleStep(i)}
-                className="flex h-6 flex-1 items-center justify-center rounded-[3px] text-[8px] font-bold transition-colors"
-                style={{
-                  background: on ? "#ffcc00" : "rgba(255,255,255,0.04)",
-                  color: on ? "#06281e" : "#555",
-                  boxShadow: playing
-                    ? "0 0 0 2px #fff, 0 0 7px #ffcc00"
-                    : "inset 0 0 0 1px rgba(255,255,255,0.06)",
-                }}
+                data-beat={i % 4 === 0 || undefined}
+                data-now={i === seqStep || undefined}
+                className="hw-step flex h-8 flex-1 items-center justify-center text-[11px] font-bold"
               >
-                {on ? NOTE_NAME(n!) : i % 4 === 0 ? "·" : ""}
+                {on ? NOTE_NAME(n!) : ""}
               </button>
             );
           })}
@@ -797,33 +742,33 @@ export function SynthPanel({ engine }: Props) {
 
       {/* ===== sample editor (only when a sample is loaded) ===== */}
       {sampleName && synth.sampleBuffer && (
-        <div className="opxy-recess flex flex-col gap-1 p-2">
+        <div className="hw-recess flex flex-col gap-1 p-2">
           <div className="flex items-center justify-between text-[10px]">
-            <span className="truncate font-semibold text-amber-300">◆ {sampleName}</span>
+            <span className="truncate font-bold">{sampleName}</span>
             <span className="font-mono text-neutral-500">
               {(synth.sampleBuffer.duration * (trim[1] - trim[0])).toFixed(2)}s
             </span>
             <div className="flex gap-1">
-              <button onClick={undoEdit} disabled={!canUndo} className="opxy-minibtn disabled:opacity-30" title="Annuler la dernière édition">↶</button>
-              <button onClick={() => setTrimBoth(0, 1)} className="opxy-minibtn" title="Réinitialiser le découpage">⤺</button>
-              <button onClick={saveSample} className="opxy-minibtn opxy-minibtn-go" title="Sauvegarder le sample découpé (WAV)">⤓ WAV</button>
-              <button onClick={clearSample} className="opxy-minibtn" title="Retirer le sample">✕</button>
+              <button onClick={undoEdit} disabled={!canUndo} className="hw-btn px-2" title="Annuler la dernière édition">↶</button>
+              <button onClick={() => setTrimBoth(0, 1)} className="hw-btn px-2" title="Réinitialiser le découpage">⤺</button>
+              <button onClick={saveSample} className="hw-btn px-2 hw-btn-on" title="Sauvegarder le sample découpé (WAV)">WAV</button>
+              <button onClick={clearSample} className="hw-btn px-2" title="Retirer le sample">×</button>
             </div>
           </div>
 
           {/* graphical editing tools — act on the selected (highlighted) region */}
           <div className="flex flex-wrap items-center gap-1">
-            <button onClick={() => edit(() => synth.reverseRegion())} className="opxy-minibtn" title="Inverser la sélection">↺ Rev</button>
-            <button onClick={() => edit(() => synth.normalizeRegion())} className="opxy-minibtn" title="Normaliser (pic à 0 dB)">▲ Norm</button>
-            <button onClick={() => edit(() => synth.fadeRegion("in"))} className="opxy-minibtn" title="Fondu d'entrée">◢ In</button>
-            <button onClick={() => edit(() => synth.fadeRegion("out"))} className="opxy-minibtn" title="Fondu de sortie">◣ Out</button>
-            <button onClick={() => edit(() => synth.gainRegion(1.4))} className="opxy-minibtn" title="Amplifier (+3 dB)">＋ Gain</button>
-            <button onClick={() => edit(() => synth.gainRegion(0.7))} className="opxy-minibtn" title="Atténuer (−3 dB)">－ Gain</button>
-            <button onClick={() => edit(() => synth.cropToSelection())} className="opxy-minibtn opxy-minibtn-go" title="Rogner sur la sélection">✂ Crop</button>
+            <button onClick={() => edit(() => synth.reverseRegion())} className="hw-btn px-2" title="Inverser la sélection">Rev</button>
+            <button onClick={() => edit(() => synth.normalizeRegion())} className="hw-btn px-2" title="Normaliser (pic à 0 dB)">▲ Norm</button>
+            <button onClick={() => edit(() => synth.fadeRegion("in"))} className="hw-btn px-2" title="Fondu d'entrée">◢ In</button>
+            <button onClick={() => edit(() => synth.fadeRegion("out"))} className="hw-btn px-2" title="Fondu de sortie">◣ Out</button>
+            <button onClick={() => edit(() => synth.gainRegion(1.4))} className="hw-btn px-2" title="Amplifier (+3 dB)">＋ Gain</button>
+            <button onClick={() => edit(() => synth.gainRegion(0.7))} className="hw-btn px-2" title="Atténuer (−3 dB)">－ Gain</button>
+            <button onClick={() => edit(() => synth.cropToSelection())} className="hw-btn px-2 hw-btn-on" title="Rogner sur la sélection">Crop</button>
             <span className="mx-0.5 h-3 w-px bg-white/10" />
-            <button onClick={() => setZoom((z) => Math.max(1, z / 2))} disabled={zoom <= 1} className="opxy-minibtn disabled:opacity-30" title="Dézoomer la forme d'onde">🔍−</button>
-            <span className="w-7 text-center text-[9px] tabular-nums text-neutral-500">{zoom}×</span>
-            <button onClick={() => setZoom((z) => Math.min(8, z * 2))} disabled={zoom >= 8} className="opxy-minibtn disabled:opacity-30" title="Zoomer la forme d'onde">🔍＋</button>
+            <button onClick={() => setZoom((z) => Math.max(1, z / 2))} disabled={zoom <= 1} className="hw-btn px-2" title="Dézoomer la forme d'onde">Zoom −</button>
+            <span className="w-7 text-center text-[10px] tabular-nums text-neutral-500">{zoom}×</span>
+            <button onClick={() => setZoom((z) => Math.min(8, z * 2))} disabled={zoom >= 8} className="hw-btn px-2" title="Zoomer la forme d'onde">Zoom +</button>
           </div>
 
           {/* horizontally-scrollable waveform — widens with zoom so you can edit fine detail */}
@@ -834,7 +779,7 @@ export function SynthPanel({ engine }: Props) {
                 start={trim[0]}
                 end={trim[1]}
                 height={50}
-                color="#ffcc00"
+                color={LAMP}
                 version={editVer * 16 + zoom}
                 playheads={getPlayheads}
                 onChange={(s, e) => setTrimBoth(s, e)}
@@ -846,17 +791,17 @@ export function SynthPanel({ engine }: Props) {
 
       {/* ===== chromatic pad keyboard ===== */}
       {(assignMode || synth.keySampleNotes().length > 0) && (
-        <div className="flex items-center gap-2 px-0.5 text-[9px]">
-          <span className="font-semibold tracking-wide" style={{ color: "#facc15" }}>
-            {assignMode ? "MODE ASSIGN — clique une touche" : "MULTI-SAMPLE"}
+        <div className="flex items-center gap-2 px-0.5 text-[10px]">
+          <span className="hw-cap">
+            {assignMode ? "Assigner : clique une touche" : "Multi-sample"}
           </span>
           <span className="font-mono text-neutral-500">
             {synth.keySampleNotes().length} touche{synth.keySampleNotes().length > 1 ? "s" : ""} assignée
             {synth.keySampleNotes().length > 1 ? "s" : ""}
           </span>
           {synth.keySampleNotes().length > 0 && (
-            <button onClick={clearAllKeys} className="opxy-minibtn ml-auto" title="Retirer tous les samples par touche">
-              ✕ Tout retirer
+            <button onClick={clearAllKeys} className="hw-btn px-2 ml-auto" title="Retirer tous les samples par touche">
+              × Tout retirer
             </button>
           )}
         </div>
@@ -869,10 +814,10 @@ export function SynthPanel({ engine }: Props) {
           return (
             <button
               key={k.midi}
-              className={`opxy-pad relative flex-1 ${k.sharp ? "opxy-pad-sharp" : ""} ${isHeld(k.midi) ? "opxy-pad-on" : ""}`}
+              className={`hw-pad h-12 relative flex-1 ${k.sharp ? "brightness-75" : ""} ${isHeld(k.midi) ? "hw-pad-hit" : ""}`}
               style={
                 keyed
-                  ? { boxShadow: "inset 0 0 0 1.5px #facc15, 0 0 6px rgba(250,204,21,0.4)" }
+                  ? { boxShadow: "inset 0 0 0 1.5px var(--led)" }
                   : assignMode
                   ? { boxShadow: "inset 0 0 0 1px rgba(250,204,21,0.35)" }
                   : undefined
@@ -883,11 +828,11 @@ export function SynthPanel({ engine }: Props) {
               onPointerEnter={(e) => { if (e.buttons === 1 && !holdRef.current && !assignRef.current) down(k.midi); }}
               title={keyed ? `Sample : ${keyName}` : undefined}
             >
-              <span className="text-[9px] font-bold">{k.name}</span>
+              <span className="text-[10px] font-bold">{k.name}</span>
               {keyed && (
                 <span
                   className="pointer-events-none absolute left-1/2 top-[3px] h-1.5 w-1.5 -translate-x-1/2 rounded-full"
-                  style={{ background: "#facc15", boxShadow: "0 0 4px #facc15" }}
+                  style={{ background: "var(--sk-led)" }}
                 />
               )}
             </button>

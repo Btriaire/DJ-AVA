@@ -31,7 +31,7 @@ export function CpuMeter({ engine }: { engine: DJEngine }) {
   const displayedLoadRef = useRef<number>(0);
   const displayedPeakRef = useRef<number>(0);
   const lastUnderrunRef = useRef<number>(0);
-  const labelRef = useRef<"MESURÉ" | "ESTIMÉ" | "VEILLE">("VEILLE");
+  const labelRef = useRef<"mesuré" | "estimé" | "veille">("veille");
   const subscribedCtxRef = useRef<AudioContext | null>(null);
   const [, forceUpdate] = useState(0);
 
@@ -56,11 +56,11 @@ export function CpuMeter({ engine }: { engine: DJEngine }) {
     const isFresh = now - lastUpdate < STALE_THRESHOLD;
 
     if (!isRunning) {
-      labelRef.current = "VEILLE";
+      labelRef.current = "veille";
     } else if (renderCapacityRef.current && isFresh) {
-      labelRef.current = "MESURÉ";
+      labelRef.current = "mesuré";
     } else {
-      labelRef.current = "ESTIMÉ";
+      labelRef.current = "estimé";
     }
     forceUpdate(n => n + 1);
   };
@@ -82,95 +82,17 @@ export function CpuMeter({ engine }: { engine: DJEngine }) {
   };
 
   const draw = useCallback(() => {
-    const canvas = canvasRef.current;
-    const canvasCtx = canvasCtxRef.current;
-    if (!canvas || !canvasCtx) return;
-
-    // Background
-    canvasCtx.clearRect(0, 0, W, H);
-    canvasCtx.fillStyle = "#1a1a1a";
-    canvasCtx.fillRect(0, 0, W, H);
-
-    // Arc
-    const centerX = W / 2;
-    const centerY = H / 2;
-    const radius = 30;
-    const startAngle = -Math.PI * 0.7;
-    const endAngle = Math.PI * 0.7;
-    const arcWidth = 4;
-
-    canvasCtx.lineWidth = arcWidth;
-    canvasCtx.strokeStyle = "#333";
-    canvasCtx.beginPath();
-    canvasCtx.arc(centerX, centerY, radius, startAngle, endAngle);
-    canvasCtx.stroke();
-
-    // Zones
-    const zone1End = startAngle + (endAngle - startAngle) * 0.6;
-    const zone2End = startAngle + (endAngle - startAngle) * 0.85;
-
-    canvasCtx.strokeStyle = "#4CAF50";
-    canvasCtx.beginPath();
-    canvasCtx.arc(centerX, centerY, radius, startAngle, zone1End);
-    canvasCtx.stroke();
-
-    canvasCtx.strokeStyle = "#FFC107";
-    canvasCtx.beginPath();
-    canvasCtx.arc(centerX, centerY, radius, zone1End, zone2End);
-    canvasCtx.stroke();
-
-    canvasCtx.strokeStyle = "#F44336";
-    canvasCtx.beginPath();
-    canvasCtx.arc(centerX, centerY, radius, zone2End, endAngle);
-    canvasCtx.stroke();
-
-    // Needle
-    const loadAngle = startAngle + (endAngle - startAngle) * displayedLoadRef.current;
-    canvasCtx.strokeStyle = "#FFF";
-    canvasCtx.lineWidth = 2;
-    canvasCtx.beginPath();
-    canvasCtx.moveTo(centerX, centerY);
-    canvasCtx.lineTo(
-      centerX + radius * Math.cos(loadAngle),
-      centerY + radius * Math.sin(loadAngle)
-    );
-    canvasCtx.stroke();
-
-    // Peak marker
-    const peakAngle = startAngle + (endAngle - startAngle) * displayedPeakRef.current;
-    canvasCtx.fillStyle = "#F44336";
-    canvasCtx.beginPath();
-    canvasCtx.arc(
-      centerX + (radius + 5) * Math.cos(peakAngle),
-      centerY + (radius + 5) * Math.sin(peakAngle),
-      2,
-      0,
-      Math.PI * 2
-    );
-    canvasCtx.fill();
-
-    // Drop LED
-    if (dropLedVisibleRef.current) {
-      canvasCtx.fillStyle = "#F44336";
-      canvasCtx.beginPath();
-      canvasCtx.arc(10, 10, 5, 0, Math.PI * 2);
-      canvasCtx.fill();
-      canvasCtx.fillStyle = "#FFF";
-      canvasCtx.font = "8px Arial";
-      canvasCtx.fillText("DROP", 18, 13);
-    }
-
-    // Value
-    canvasCtx.fillStyle = "#FFF";
-    canvasCtx.font = "12px Arial";
-    canvasCtx.textAlign = "center";
-    canvasCtx.fillText(`${Math.round(displayedLoadRef.current * 100)}%`, centerX, centerY + 5);
-
-    // Label
-    canvasCtx.fillStyle = "#AAA";
-    canvasCtx.font = "8px Arial";
-    canvasCtx.textAlign = "left";
-    canvasCtx.fillText(labelRef.current, 5, H - 5);
+    const g = canvasCtxRef.current;
+    if (!g) return;
+    const cx = W / 2, cy = H - 26, r = 46, red = "oklch(0.7 0.19 25)", at = (v: number) => Math.PI * (1.2 + 0.6 * Math.min(1, v));
+    const arc = (from: number, to: number, color: string) => { g.strokeStyle = color; g.beginPath(); g.arc(cx, cy, r, at(from), at(to)); g.stroke(); };
+    const ray = (v: number, from: number, color: string) => { g.strokeStyle = color; g.beginPath(); g.moveTo(cx + from * Math.cos(at(v)), cy + from * Math.sin(at(v))); g.lineTo(cx + (r + 3) * Math.cos(at(v)), cy + (r + 3) * Math.sin(at(v))); g.stroke(); };
+    g.clearRect(0, 0, W, H);
+    g.lineWidth = 3; arc(0, 0.6, "oklch(0.86 0.14 150)"); arc(0.6, 0.85, "oklch(0.87 0.13 80)"); arc(0.85, 1, red);
+    g.lineWidth = 2; ray(displayedPeakRef.current, r - 6, red); ray(displayedLoadRef.current, 8, "oklch(0.97 0 0)");
+    g.textAlign = "center"; g.font = "700 10px Helvetica Neue, Arial"; g.fillStyle = dropLedVisibleRef.current ? "oklch(0.84 0.11 25)" : "oklch(0.88 0 0)";
+    g.fillText(dropLedVisibleRef.current ? "Coupure" : `CPU ${labelRef.current}`, cx, 12);
+    g.font = "700 14px Helvetica Neue, Arial"; g.fillStyle = "oklch(0.97 0 0)"; g.fillText(`${Math.round(displayedLoadRef.current * 100)} %`, cx, H - 5);
   }, []);
 
   useEffect(() => {
@@ -196,7 +118,10 @@ export function CpuMeter({ engine }: { engine: DJEngine }) {
     }
 
     const labelInterval = setInterval(() => updateLabel(engine, lastUpdateRef.current), LABEL_REFRESH_INTERVAL);
-    const animationFrame = requestAnimationFrame(function frame() {
+    let stopped = false;
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    let rafId = requestAnimationFrame(function frame() {
+      if (stopped) return;
       const now = Date.now();
       const isRunning = ctx.state === "running";
       const isFresh = now - lastUpdateRef.current < STALE_THRESHOLD;
@@ -224,12 +149,14 @@ export function CpuMeter({ engine }: { engine: DJEngine }) {
       displayedPeakRef.current *= PEAK_DECAY_FACTOR;
       draw();
 
-      setTimeout(() => requestAnimationFrame(frame), REFRESH_INTERVAL);
+      timeoutId = setTimeout(() => { if (!stopped) rafId = requestAnimationFrame(frame); }, REFRESH_INTERVAL);
     });
 
     return () => {
       clearInterval(labelInterval);
-      cancelAnimationFrame(animationFrame);
+      stopped = true;
+      cancelAnimationFrame(rafId);
+      if (timeoutId !== undefined) clearTimeout(timeoutId);
 
       if (renderCapacityRef.current) {
         renderCapacityRef.current.stop();
@@ -240,17 +167,16 @@ export function CpuMeter({ engine }: { engine: DJEngine }) {
 
   return (
     <div
-      className="hw-recess flex shrink-0 items-center justify-center rounded p-1"
+      className="hw-screen flex shrink-0 items-center justify-center p-1"
       title={
-        labelRef.current === "MESURÉ"
+        labelRef.current === "mesuré"
           ? "Charge CPU mesurée par l'API Web Audio"
-          : labelRef.current === "ESTIMÉ"
+          : labelRef.current === "estimé"
           ? "Charge CPU estimée par l'état des decks"
           : "Moteur audio en veille"
       }
-      style={{ width: W, height: H }}
     >
-      <canvas ref={canvasRef} />
+      <canvas ref={canvasRef} style={{ width: W, height: H }} />
     </div>
   );
 }

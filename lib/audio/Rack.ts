@@ -46,6 +46,7 @@ export interface RackParamDef {
   max: number;
   def: number;
   fmt?: (v: number) => string;
+  choices?: readonly string[]; // whole values shown as buttons instead of a knob
 }
 
 export interface RackModuleDef {
@@ -93,26 +94,36 @@ export const VOWEL_SETS: { name: string; vowels: { label: string; f: [number, nu
   ] },
   { name: "Français", vowels: [
     { label: "A", f: [750, 1300, 2500] }, { label: "È", f: [550, 1750, 2500] }, { label: "É", f: [400, 2000, 2550] },
-    { label: "I", f: [280, 2250, 2900] }, { label: "U", f: [280, 1750, 2150] }, { label: "EU", f: [380, 1500, 2300] },
-    { label: "ŒU", f: [550, 1450, 2450] }, { label: "O", f: [400, 750, 2400] }, { label: "OU", f: [300, 750, 2300] },
-    { label: "AN", f: [650, 1050, 2500] },
+    { label: "I", f: [280, 2250, 2900] }, { label: "U", f: [280, 1750, 2150] }, { label: "Eu", f: [380, 1500, 2300] },
+    { label: "Œu", f: [550, 1450, 2450] }, { label: "O", f: [400, 750, 2400] }, { label: "Ou", f: [300, 750, 2300] },
+    { label: "An", f: [650, 1050, 2500] },
   ] },
   { name: "Chœur", vowels: [
-    { label: "OU", f: [350, 800, 2700] }, { label: "OH", f: [450, 850, 2600] }, { label: "AH", f: [850, 1250, 2800] },
-    { label: "EH", f: [550, 1900, 2700] }, { label: "II", f: [300, 2300, 3100] },
+    { label: "Ou", f: [350, 800, 2700] }, { label: "Oh", f: [450, 850, 2600] }, { label: "Ah", f: [850, 1250, 2800] },
+    { label: "Eh", f: [550, 1900, 2700] }, { label: "II", f: [300, 2300, 3100] },
   ] },
   { name: "Talk-box", vowels: [
-    { label: "OU", f: [300, 750, 2300] }, { label: "WA", f: [650, 1000, 2500] }, { label: "A", f: [850, 1250, 2700] },
-    { label: "YA", f: [600, 1900, 2700] }, { label: "I", f: [300, 2250, 3000] },
+    { label: "Ou", f: [300, 750, 2300] }, { label: "Wa", f: [650, 1000, 2500] }, { label: "A", f: [850, 1250, 2700] },
+    { label: "Ya", f: [600, 1900, 2700] }, { label: "I", f: [300, 2250, 3000] },
   ] },
   { name: "Nasales", vowels: [
-    { label: "M", f: [250, 1100, 2500] }, { label: "N", f: [250, 1700, 2600] }, { label: "NG", f: [250, 1400, 2400] },
-    { label: "AN", f: [650, 1050, 2500] }, { label: "ON", f: [450, 800, 2500] },
+    { label: "M", f: [250, 1100, 2500] }, { label: "N", f: [250, 1700, 2600] }, { label: "Ng", f: [250, 1400, 2400] },
+    { label: "An", f: [650, 1050, 2500] }, { label: "On", f: [450, 800, 2500] },
   ] },
 ];
 const vowelSet = (v: number) => VOWEL_SETS[Math.max(0, Math.min(VOWEL_SETS.length - 1, Math.round(v)))];
 const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
-const SCALE_LABELS = ["CHRO", "MAJ", "MIN"];
+const choice = (key: string, label: string, choices: readonly string[], def: number): RackParamDef => ({ key, label, min: 0, max: choices.length - 1, def, choices, fmt: (v) => choices[Math.max(0, Math.min(choices.length - 1, Math.round(v)))] });
+// a frequency with the note it sings: 220 Hz = A3
+const noteOf = (f: number) => { const m = Math.round(69 + 12 * Math.log2(f / 440)); return `${NOTE_NAMES[((m % 12) + 12) % 12]}${Math.floor(m / 12) - 1} · ${Math.round(f)} Hz`; };
+const around = (zero: number) => (v: number) => { const x = Math.round(((v - zero) / (v > zero ? 1 - zero : zero)) * 100); return `${x > 0 ? "+" : ""}${x}%`; };
+// the shapes of DRIVE (see DRIVE_SHAPES)
+export const DRIVE_TYPES = ["Bande", "Lampe", "Transistor", "Fuzz"];
+// GATE patterns: x = open, . = shut, one character per step of TEMPS
+export const GATE_PATTERNS: { name: string; steps: string }[] = [
+  { name: "Droit", steps: "x" }, { name: "Trance", steps: "x.xxx.xxx.xx.xx." }, { name: "3-3-2", steps: "x..x..x." },
+  { name: "Galop", steps: "x.xx" }, { name: "Contretemps", steps: "..x." }, { name: "Breakbeat", steps: "x..x.xx.x.x..xx." },
+];
 // pitch-class sets for the auto-tune module (chromatic / major / minor)
 const AUTOTUNE_SCALES: number[][] = [
   [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
@@ -164,106 +175,120 @@ export const RACK_MODULES: RackModuleDef[] = [
         fmt: (v) => `${((2 / Math.LN2) * Math.asinh(1 / (2 * eqQ(v)))).toFixed(2)} oct`,
       },
     ],
-    flags: [{ key: "auto", label: "AUTO GAIN" }],
+    flags: [{ key: "auto", label: "Auto gain" }],
   },
   {
     id: "isolator",
-    label: "ISO VOIX",
-    title: "Isolateur de voix — garde le centre · KARAOKE retire la voix",
-    params: [{ key: "focus", label: "Focus", min: 0, max: 1, def: 0.7, fmt: pct }],
-    flags: [{ key: "karaoke", label: "KARAOKE" }],
+    label: "Iso voix",
+    title: "Isolateur de voix — garde le centre · Karaoke retire la voix, Graves y garde le kick et la basse",
+    params: [
+      { key: "focus", label: "Focus", min: 0, max: 1, def: 0.7, fmt: pct },
+      { key: "bass", label: "Graves", min: 0, max: 1, def: 0.8, fmt: pct },
+    ],
+    flags: [{ key: "karaoke", label: "Karaoke" }],
   },
   {
     id: "autotune",
-    label: "AUTO-TUNE",
-    title: "Auto-Tune — correction de hauteur monophonique (brille sur une voix seule · solo le stem VOIX)",
+    label: "Auto-tune",
+    title: "Auto-Tune — correction de hauteur monophonique (brille sur une voix seule · solo le stem Voix)",
     params: [
       { key: "amount", label: "Dose", min: 0, max: 1, def: 1, fmt: pct },
       { key: "retune", label: "Glisse", min: 0, max: 1, def: 0.2, fmt: pct },
-      { key: "key", label: "Tonalité", min: 0, max: 11, def: 0, fmt: (v) => NOTE_NAMES[((Math.round(v) % 12) + 12) % 12] },
-      { key: "scale", label: "Gamme", min: 0, max: 2, def: 0, fmt: (v) => SCALE_LABELS[Math.max(0, Math.min(2, Math.round(v)))] },
+      choice("key", "Tonalité", NOTE_NAMES, 0),
+      choice("scale", "Gamme", ["Toutes les notes", "Majeur", "Mineur"], 0),
     ],
   },
   {
     id: "comp",
-    label: "COMP",
+    label: "Comp",
     title: "Compresseur — colle et donne du punch",
     params: [
       { key: "thresh", label: "Seuil", min: -60, max: 0, def: -24, fmt: dbr },
       { key: "ratio", label: "Ratio", min: 1, max: 20, def: 4, fmt: (v) => `${v.toFixed(1)}:1` },
       { key: "gain", label: "Gain", min: 0, max: 24, def: 0, fmt: (v) => `+${Math.round(v)} dB` },
+      { key: "attack", label: "Attaque", min: 0.0005, max: 0.08, def: 0.004, fmt: (v) => `${(v * 1000).toFixed(1)} ms` },
+      { key: "release", label: "Retour", min: 0.03, max: 0.8, def: 0.18, fmt: ms },
+      { key: "keep", label: "Kick libre", min: 0, max: 1, def: 0.25, fmt: pct },
     ],
   },
   {
     id: "drive",
-    label: "DRIVE",
+    label: "Drive",
     title: "Saturation analogique — chaleur et grain",
     params: [
+      choice("type", "Type", DRIVE_TYPES, 0),
       { key: "drive", label: "Drive", min: 0, max: 1, def: 0.4, fmt: pct },
       { key: "tone", label: "Tone", min: 0, max: 1, def: 0.6, fmt: pct },
     ],
   },
   {
     id: "wavefold",
-    label: "WAVEFOLD",
+    label: "Wavefold",
     title: "Repli d'onde (Tchebychev) — harmoniques riches et métalliques",
     params: [
       { key: "fold", label: "Pli", min: 0, max: 1, def: 0.4, fmt: pct },
+      { key: "sym", label: "Asymétrie", min: 0, max: 1, def: 0, fmt: pct },
       { key: "tone", label: "Tone", min: 0, max: 1, def: 0.6, fmt: pct },
     ],
   },
   {
     id: "crush",
-    label: "CRUSH · ROBOT",
-    title: "Bitcrusher et voix robot : son lo-fi qui grésille, ou voix de robot quand ROBOT monte",
+    label: "Crush · Robot",
+    title: "Bitcrusher et voix robot : son lo-fi qui grésille, ou voix de robot quand Robot monte",
     params: [
       { key: "bits", label: "Grain", min: 1, max: 8, def: 4, fmt: (v) => `${Math.round(v)} bit` },
       { key: "down", label: "Lo-fi", min: 1, max: 32, def: 6, fmt: (v) => `${Math.round(48 / v)} kHz` },
       { key: "robot", label: "Robot", min: 0, max: 1, def: 0, fmt: pct },
       { key: "shift", label: "Décalage", min: -500, max: 500, def: 0, fmt: hzr },
       { key: "tone", label: "Médium", min: 200, max: 4000, def: 1200, fmt: hzr },
+      { key: "buzz", label: "Timbre", min: 25, max: 200, def: 70, fmt: hzr },
     ],
   },
   {
     id: "ringmod",
-    label: "RINGMOD",
+    label: "Ringmod",
     title: "Décalage de fréquence — métallique / cloche / alien",
     params: [
+      choice("mode", "Mode", ["Décalage", "Anneau"], 0),
       { key: "freq", label: "Fréq", min: -1000, max: 1000, def: 200, fmt: hzr },
       { key: "depth", label: "Dosage", min: 0, max: 1, def: 1, fmt: pct },
     ],
   },
   {
     id: "voyelle",
-    label: "VOYELLE",
+    label: "Voyelle",
     title: "Filtre de formant — fait « parler » le son : jeux de voyelles (classique, français, chœur, talk-box, nasales), taille de voix, balayage auto",
     params: [
-      { key: "set", label: "Jeu", min: 0, max: VOWEL_SETS.length - 1, def: 0, fmt: (v) => vowelSet(v).name },
+      choice("set", "Jeu", VOWEL_SETS.map((v) => v.name), 0),
       { key: "morph", label: "Voyelle", min: 0, max: 1, def: 0.3, fmt: (v) => `${Math.round(v * 100)}%` },
       { key: "size", label: "Voix", min: 0.7, max: 1.4, def: 1, fmt: (v) => (v < 0.9 ? "grave" : v > 1.12 ? "aiguë" : "normale") },
       { key: "auto", label: "Auto", min: 0, max: 6, def: 0, fmt: (v) => (v < 0.05 ? "off" : `${v.toFixed(1)} Hz`) },
       { key: "reso", label: "Réso", min: 1, max: 20, def: 8, fmt: (v) => v.toFixed(0) },
+      { key: "air", label: "Consonnes", min: 0, max: 1, def: 0.3, fmt: pct },
       divParam(0),
     ],
     sync: { key: "auto", kind: "rate" },
   },
   {
     id: "autowah",
-    label: "AUTO-WAH",
+    label: "Auto-wah",
     title: "Auto-wah — filtre qui suit le volume du son",
     params: [
       { key: "base", label: "Base", min: 50, max: 600, def: 120, fmt: hzr },
       { key: "sens", label: "Sensib.", min: -40, max: 0, def: -20, fmt: dbr },
       { key: "q", label: "Réso", min: 0.5, max: 10, def: 4, fmt: (v) => v.toFixed(1) },
+      { key: "oct", label: "Ouverture", min: 1, max: 7, def: 5, fmt: (v) => `${v.toFixed(1)} oct` },
     ],
   },
   {
     id: "resonator",
-    label: "RÉSO · PEIGNE",
-    title: "Résonateur et filtre à peigne : le son chante sur une note, ou balaie comme un jet quand MOUVEMENT monte",
+    label: "Réso · Peigne",
+    title: "Résonateur et filtre à peigne : le son chante sur une note, ou balaie comme un jet quand Mouvement monte",
     params: [
-      { key: "tune", label: "Note", min: 50, max: 1000, def: 220, fmt: hzr },
+      choice("chord", "Accord", ["Note", "Quinte", "Majeur", "Mineur", "Octave"], 0),
+      { key: "tune", label: "Note", min: 50, max: 1000, def: 220, fmt: noteOf },
       { key: "reso", label: "Réso", min: 0, max: 0.95, def: 0.8, fmt: pct },
+      { key: "damp", label: "Douceur", min: 0, max: 1, def: 0.2, fmt: pct },
       { key: "move", label: "Mouvement", min: 0, max: 1, def: 0, fmt: pct },
       { key: "rate", label: "Vitesse", min: 0.05, max: 8, def: 0.5, fmt: hz },
       divParam(0),
@@ -272,58 +297,72 @@ export const RACK_MODULES: RackModuleDef[] = [
   },
   {
     id: "gate",
-    label: "GATE",
+    label: "Gate",
     title: "Trance gate — hachage rythmique on/off, synchronisable au BPM",
     params: [
+      choice("pattern", "Motif", GATE_PATTERNS.map((p) => p.name), 0),
       { key: "rate", label: "Vitesse", min: 0.5, max: 16, def: 8, fmt: hz },
       { key: "depth", label: "Profond.", min: 0, max: 1, def: 1, fmt: pct },
+      { key: "width", label: "Longueur", min: 0.1, max: 1, def: 0.5, fmt: pct },
+      { key: "smooth", label: "Douceur", min: 0, max: 1, def: 0.05, fmt: pct },
       divParam(1),
     ],
     sync: { key: "rate", kind: "rate" },
   },
   {
     id: "glitch",
-    label: "GLITCH",
-    title: "Stutter / bégaiement — tiens REPEAT pour figer · synchronisable",
+    label: "Glitch",
+    title: "Stutter / bégaiement — Repeat fige un morceau de son en boucle · Hasard le fait tout seul de temps en temps",
     params: [
       { key: "time", label: "Temps", min: 0.02, max: 0.5, def: 0.12, fmt: ms },
       { key: "fb", label: "Retour", min: 0, max: 0.95, def: 0.4, fmt: pct },
+      { key: "chance", label: "Hasard", min: 0, max: 1, def: 0, fmt: pct },
       divParam(1),
     ],
-    flags: [{ key: "repeat", label: "REPEAT" }],
+    flags: [{ key: "repeat", label: "Repeat" }, { key: "reverse", label: "À l'envers" }],
     sync: { key: "time", kind: "time" },
   },
   {
     id: "shimmer",
-    label: "SHIMMER",
+    label: "Shimmer",
     title: "Octave shimmer — nappe éthérée à l'octave supérieure",
     params: [
       { key: "decay", label: "Taille", min: 1, max: 8, def: 4, fmt: (v) => `${v.toFixed(1)} s` },
       { key: "shimmer", label: "Shimmer", min: 0, max: 0.9, def: 0.5, fmt: pct },
+      { key: "tone", label: "Brillance", min: 0, max: 1, def: 0.7, fmt: pct },
     ],
   },
   {
     id: "delay",
-    label: "DELAY",
+    label: "Delay",
     title: "Delay / ping-pong — écho synchronisable",
     params: [
       { key: "time", label: "Temps", min: 0.02, max: 1.2, def: 0.38, fmt: ms },
       { key: "fb", label: "Retour", min: 0, max: 0.95, def: 0.55, fmt: pct },
+      { key: "tone", label: "Brillance", min: 0, max: 1, def: 0.75, fmt: pct },
+      { key: "low", label: "Coupe-bas", min: 20, max: 800, def: 120, fmt: hzr },
+      { key: "duck", label: "S'efface", min: 0, max: 1, def: 0, fmt: pct },
       divParam(3),
     ],
-    flags: [{ key: "pingpong", label: "PING" }],
+    flags: [{ key: "pingpong", label: "Ping" }],
     sync: { key: "time", kind: "time" },
   },
   {
     id: "reverb",
-    label: "REVERB",
+    label: "Reverb",
     title: "Reverb à convolution — espace et profondeur",
-    params: [{ key: "decay", label: "Taille", min: 0.3, max: 6, def: 3, fmt: (v) => `${v.toFixed(1)} s` }],
+    params: [
+      { key: "decay", label: "Taille", min: 0.3, max: 6, def: 3, fmt: (v) => `${v.toFixed(1)} s` },
+      { key: "pre", label: "Recul", min: 0, max: 0.15, def: 0.015, fmt: ms },
+      { key: "tone", label: "Brillance", min: 0, max: 1, def: 0.6, fmt: pct },
+      { key: "low", label: "Coupe-bas", min: 20, max: 800, def: 150, fmt: hzr },
+      { key: "duck", label: "S'efface", min: 0, max: 1, def: 0, fmt: pct },
+    ],
   },
   {
     id: "loudness",
-    label: "LOUDNESS · LIMITEUR",
-    title: "Plus fort et plus dense sans saturer ; CIBLE à 0 = simple limiteur de sécurité",
+    label: "Loudness · Limiteur",
+    title: "Plus fort et plus dense sans saturer ; Cible à 0 = simple limiteur de sécurité",
     params: [
       { key: "target", label: "Cible", min: 0, max: 1, def: 0.5, fmt: (v) => (v < 0.02 ? "limiteur" : `${Math.round(-14 + v * 8)} LUFS`) },
       { key: "punch", label: "Punch", min: 0, max: 1, def: 0.5, fmt: pct },
@@ -332,48 +371,54 @@ export const RACK_MODULES: RackModuleDef[] = [
   },
   {
     id: "surround",
-    label: "SURROUND",
+    label: "Surround",
     title: "Élargisseur stéréo M/S — de mono à super-large",
     params: [
       { key: "width", label: "Largeur", min: 0, max: 2, def: 1.5, fmt: (v) => `${Math.round(v * 100)}%` },
-      { key: "depth", label: "Centre", min: 0, max: 1, def: 0, fmt: pct },
+      { key: "depth", label: "Recul centre", min: 0, max: 1, def: 0, fmt: pct },
+      { key: "space", label: "Espace", min: 0, max: 1, def: 0.2, fmt: pct },
+      { key: "bass", label: "Graves centrés", min: 0, max: 300, def: 120, fmt: (v) => (v < 25 ? "off" : `< ${Math.round(v)} Hz`) },
     ],
   },
   {
     id: "exciter",
-    label: "EXCITER",
+    label: "Exciter",
     title: "Excitatrice harmonique — enrichit les hautes fréquences par saturation douce",
     params: [
       { key: "harm", label: "Harm.", min: 0, max: 1, def: 0.5, fmt: pct },
       { key: "freq", label: "Fréq", min: 2000, max: 12000, def: 4000, fmt: hzr },
+      { key: "bass", label: "Basses", min: 0, max: 1, def: 0, fmt: pct },
     ],
   },
   {
     id: "transient",
-    label: "TRANSIENT",
+    label: "Transient",
     title: "Modeleur de transitoires — renforce l'attaque et façonne le sustain",
     params: [
-      { key: "attack", label: "Attaque", min: 0, max: 1, def: 0.5, fmt: pct },
-      { key: "sustain", label: "Sustain", min: 0, max: 1, def: 0.3, fmt: pct },
+      { key: "attack", label: "Attaque", min: 0, max: 1, def: 0.5, fmt: around(0.25) },
+      { key: "sustain", label: "Sustain", min: 0, max: 1, def: 0.3, fmt: around(0.5) },
     ],
   },
   {
     id: "multiband",
-    label: "MULTI-BAND",
+    label: "Multi-band",
     title: "Compresseur 3 bandes — grave · médium · aigu indépendants",
     params: [
       { key: "lo", label: "Grave", min: 0, max: 1, def: 0.4, fmt: pct },
       { key: "mid", label: "Médium", min: 0, max: 1, def: 0.3, fmt: pct },
       { key: "hi", label: "Aigu", min: 0, max: 1, def: 0.5, fmt: pct },
+      { key: "gLo", label: "Niv. grave", min: -12, max: 12, def: 0, fmt: dbr },
+      { key: "gMid", label: "Niv. médium", min: -12, max: 12, def: 0, fmt: dbr },
+      { key: "gHi", label: "Niv. aigu", min: -12, max: 12, def: 0, fmt: dbr },
     ],
   },
   {
     id: "xymatrix",
-    label: "XY MATRIX",
+    label: "XY matrix",
     title: "Pad tactile 2D géant — assigne librement quel effet chaque axe contrôle",
     params: [
       { key: "x", label: "X", min: 0, max: 1, def: 0.5, fmt: pct },
-      { key: "y", label: "Y", min: 0, max: 1, def: 0, fmt: pct },
+      { key: "y", label: "Y", min: 0, max: 1, def: 0.8, fmt: pct },
       { key: "xTarget", label: "Effet X", min: 0, max: XY_TARGETS.length - 1, def: 0, fmt: xyTargetLabel },
       { key: "yTarget", label: "Effet Y", min: 0, max: XY_TARGETS.length - 1, def: 2, fmt: xyTargetLabel },
       { key: "xFilterType", label: "Filtre X", min: 0, max: XY_FILTER_TYPES.length - 1, def: 0, fmt: xyFilterTypeLabel },
@@ -382,12 +427,14 @@ export const RACK_MODULES: RackModuleDef[] = [
   },
   {
     id: "phaser",
-    label: "PHASER",
+    label: "Phaser",
     title: "Phaser : le son tourne et se creuse en vagues, calé sur le tempo",
     params: [
+      choice("stages", "Creux", ["2", "3", "5"], 1),
       { key: "rate", label: "Vitesse", min: 0.1, max: 8, def: 0.5, fmt: (v) => `${v.toFixed(2)} Hz` },
       { key: "depth", label: "Profondeur", min: 0, max: 1, def: 0.6, fmt: pct },
       { key: "fb", label: "Retour", min: 0, max: 0.9, def: 0.5, fmt: pct },
+      { key: "width", label: "Stéréo", min: 0, max: 1, def: 0.5, fmt: pct },
       divParam(6),
     ],
     sync: { key: "rate", kind: "rate" },
@@ -427,7 +474,17 @@ interface BuiltModule {
   onParam: (key: string, v: number) => void;
   onFlag?: (key: string, on: boolean) => void;
   eq?: EqBuilt;
+  settle?: number; // seconds before the effect sounds (its delay lines are empty): the fade waits, else the late start clicks
+  latency?: number; // seconds the effect lags the direct sound: the direct sound waits for it while the module is on
+  beat?: (beat: number | null, bpm: number) => void; // position on the beat grid
+  meter?: () => RackMeter | null;
+  live?: (on: boolean) => void;
 }
+// what a dynamics module is doing right now: gain change per band in dB, and for LOUDNESS the lift and the loudness it reaches
+export interface RackMeter { gr: number[]; up?: number; lufs?: number }
+
+// effects that keep the wave in step with the direct sound: a plain crossfade holds the level (the equal-power one adds 3 dB halfway)
+const IN_STEP = new Set<RackModuleId>(["isolator", "autotune", "comp", "drive", "wavefold", "crush", "gate", "loudness", "surround", "exciter", "transient", "multiband", "xymatrix", "phaser"]);
 
 class RackSlot {
   readonly id: RackModuleId;
@@ -436,6 +493,7 @@ class RackSlot {
   private dry: GainNode;
   private wet: GainNode;
   private built: BuiltModule | null = null;
+  private late: GainNode | null = null; // the direct sound, held back by the latency of the effect
   private ctx: AudioContext;
   on = false;
   // every module starts at 0% intensity — the "INT" fader must be raised by
@@ -461,6 +519,7 @@ class RackSlot {
     this.output = ctx.createGain();
     this.dry = ctx.createGain();
     this.wet = ctx.createGain();
+    this.wet.gain.value = 0; // a gain is born at 1: the first switch-on let a full-level click through
     this.ctx = ctx;
 
     this.input.connect(this.dry);
@@ -490,11 +549,22 @@ class RackSlot {
   // used): saves its nodes and buffers. The stored params and flags are pushed into it.
   private ensureBuilt(): BuiltModule {
     if (this.built) return this.built;
+    priming = true;
     const b = buildModule(this.ctx, this.id);
-    this.input.connect(b.fxIn);
-    b.fxOut.connect(this.wet);
     for (const [k, v] of Object.entries(this.params)) b.onParam(k, v);
     for (const [k, v] of Object.entries(this.flags)) b.onFlag?.(k, v);
+    priming = false;
+    this.input.connect(b.fxIn);
+    b.fxOut.connect(this.wet);
+    if (b.latency) {
+      const d = this.ctx.createDelay(0.1);
+      d.delayTime.value = b.latency;
+      this.late = this.ctx.createGain();
+      this.late.gain.value = 0;
+      this.input.connect(d);
+      d.connect(this.late);
+      this.late.connect(this.output);
+    }
     this.built = b;
     return b;
   }
@@ -513,33 +583,38 @@ class RackSlot {
     this.wetLive = live;
   }
 
-  // Equal-power dry/wet crossfade (constant perceived level at mix 50%), applied
+  // Dry/wet crossfade (constant perceived level at mix 50%: see IN_STEP), applied
   // through short time-constants so toggling bypass / turning MIX never clicks.
-  private refresh() {
+  private refresh(wait = 0) {
     const c = this.input.context;
-    const t = c.currentTime;
+    const t = c.currentTime + wait;
     const m = this.on ? this.mix : 0;
-    const wet = Math.sin((m * Math.PI) / 2);
-    const dry = this.on ? Math.cos((m * Math.PI) / 2) : 1;
+    const step = IN_STEP.has(this.id);
+    const wet = step ? m : Math.sin((m * Math.PI) / 2);
+    const dry = step ? 1 - m : Math.cos((m * Math.PI) / 2);
+    const late = !!this.late && this.on;
     this.wet.gain.setTargetAtTime(wet, t, 0.012);
-    this.dry.gain.setTargetAtTime(dry, t, 0.012);
+    this.dry.gain.setTargetAtTime(late ? 0 : dry, t, 0.012);
+    this.late?.gain.setTargetAtTime(late ? dry : 0, t, 0.012);
   }
   setOn(on: boolean) {
     this.on = on;
     if (on && this.mix < 0.01) this.mix = START_MIX[this.id] ?? 0.5; // switching on is always heard
     if (on) {
+      const fresh = !this.wetLive;
       this.ensureBuilt();
       // reconnect the wet branch *before* the fade so the ramp is heard
       if (this.idleTimer) { clearTimeout(this.idleTimer); this.idleTimer = null; }
       this.setWetLive(true);
-      this.refresh();
+      this.built?.live?.(true);
+      this.refresh(fresh ? this.built?.settle ?? this.built?.latency ?? 0 : 0);
     } else {
       // fade out first, then idle the effect once the wet gain has reached ~0
       this.refresh();
       if (this.idleTimer) clearTimeout(this.idleTimer);
       this.idleTimer = setTimeout(() => {
         this.idleTimer = null;
-        if (!this.on) this.setWetLive(false);
+        if (!this.on) { this.setWetLive(false); this.built?.live?.(false); }
       }, 120);
     }
   }
@@ -554,6 +629,13 @@ class RackSlot {
   setFlag(key: string, on: boolean) {
     this.flags[key] = on;
     this.built?.onFlag?.(key, on);
+  }
+
+  beat(b: number | null, bpm: number) {
+    if (this.on) this.built?.beat?.(b, bpm);
+  }
+  meter(): RackMeter | null {
+    return this.on ? this.built?.meter?.() ?? null : null;
   }
 
   eqResponse(freqs: Float32Array, out: Float32Array) {
@@ -603,7 +685,7 @@ export class Rack {
     this.output.connect(this.scope);
     this.levelBuf = new Uint8Array(new ArrayBuffer(this.scope.fftSize));
     for (const id of DEFAULT_ORDER) this.slots.set(id, new RackSlot(ctx, id));
-    for (const id of DEFAULT_ORDER) onModuleGate(id, (open) => this.setSlotOpen(id, open));
+    for (const id of DEFAULT_ORDER) onModuleGate(id, (open) => this.setSlotOpen(id, open), this.life.signal);
     this.rewire();
   }
 
@@ -765,11 +847,23 @@ export class Rack {
   }
 
   // the synced modules follow the deck tempo: polled, a tempo change re-times them
-  setClock(bpm: () => number) {
-    setInterval(() => {
+  // `beat` = position in beats on the grid (null = stopped or no grid): gate, phaser, comb and glitch fall on the beat
+  setClock(bpm: () => number, beat: () => number | null = () => null) {
+    this.beatNow = beat;
+    clearInterval(this.clockTimer);
+    this.clockTimer = setInterval(() => {
       const b = bpm();
       if (b > 0 && Math.abs(b - this.bpm) > 0.05) this.setTempo(b);
+      const p = beat();
+      for (const s of this.slots.values()) s.beat(p, this.bpm);
     }, 250);
+  }
+  private beatNow: () => number | null = () => null;
+  private clockTimer: ReturnType<typeof setInterval> | undefined;
+  private life = new AbortController();
+  dispose() { clearInterval(this.clockTimer); this.life.abort(); }
+  getMeter(id: RackModuleId): RackMeter | null {
+    return this.slots.get(id)?.meter() ?? null;
   }
   setTempo(bpm: number) {
     this.bpm = bpm;
@@ -798,7 +892,9 @@ export class Rack {
   }
   setEnabled(id: RackModuleId, on: boolean) {
     if (this.closedOn.has(id)) { this.closedOn.set(id, on); return; }
-    this.slots.get(id)?.setOn(on);
+    const s = this.slots.get(id);
+    s?.setOn(on);
+    if (on) s?.beat(this.beatNow(), this.bpm); // on the beat from the first step
   }
   setMix(id: RackModuleId, v: number) {
     this.slots.get(id)?.setMix(v);
@@ -927,19 +1023,147 @@ function ensureWorklet(c: AudioContext, url: string): Promise<void> {
 }
 const ensureAutotuneWorklet = (c: AudioContext) => ensureWorklet(c, "/autotune-worklet.js");
 
-// linear interpolation in a [x, y] table sorted by x
-function interp(t: [number, number][], x: number): number {
-  if (x <= t[0][0]) return t[0][1];
-  for (let i = 1; i < t.length; i++) if (x <= t[i][0]) return t[i - 1][1] + ((x - t[i - 1][0]) / (t[i][0] - t[i - 1][0])) * (t[i][1] - t[i - 1][1]);
-  return t[t.length - 1][1];
+// true while a module is being built: its first values are set at once (no sweep from the node defaults to the real settings)
+let priming = false;
+
+interface KernelNode { fxIn: GainNode; fxOut: GainNode; key?: GainNode; set: (k: string, v: number) => void; beat: (b: number | null, bpm: number) => void; meter: () => RackMeter | null }
+// one processor of rack-worklet.js between two gains; the sound passes straight through until it is loaded
+function kernel(c: AudioContext, name: string, opt: Record<string, unknown> = {}, sidechain = false): KernelNode {
+  const fxIn = c.createGain();
+  const fxOut = c.createGain();
+  const bridge = c.createGain();
+  const key = sidechain ? c.createGain() : undefined;
+  fxIn.connect(bridge);
+  bridge.connect(fxOut);
+  const values: Record<string, number> = {};
+  let node: AudioWorkletNode | null = null;
+  let last: RackMeter | null = null;
+  let clock: { beat: number | null; bpm: number; at: number } | null = null;
+  ensureWorklet(c, "/rack-worklet.js").then(() => {
+    node = new AudioWorkletNode(c, name, { numberOfInputs: sidechain ? 2 : 1, channelCount: 2, channelCountMode: "explicit", outputChannelCount: [2], processorOptions: { ...opt, init: values } });
+    node.port.onmessage = (e) => { last = e.data as RackMeter; };
+    if (clock) node.port.postMessage(clock);
+    fxIn.connect(node);
+    key?.connect(node, 0, 1);
+    node.connect(fxOut);
+    bridge.gain.value = 0;
+  }).catch((e) => console.error(`[rack ${name}]`, e));
+  return {
+    fxIn, fxOut, key,
+    set: (k, v) => { values[k] = v; node?.port.postMessage({ set: { [k]: v } }); },
+    beat: (beat, bpm) => { clock = { beat, bpm, at: c.currentTime }; node?.port.postMessage(clock); },
+    meter: () => last,
+  };
 }
-// drive makeup (dB) for its amount, measured on a full mix (We Are Family, -18 dB RMS)
-const DRIVE_MAKEUP_DB: [number, number][] = [[0, 0], [0.1, -0.8], [0.4, 0.8], [0.7, 9.8], [1, 10.8]];
+
+// distortion shapes of DRIVE, for a signal already multiplied by the drive amount
+export const DRIVE_SHAPES: ((u: number) => number)[] = [
+  (u) => Math.tanh(u),
+  (u) => (u > 0 ? Math.tanh(u * 0.8) / 0.8 : Math.tanh(u * 1.6) / 1.6), // the two halves bend differently: even harmonics, rounder
+  (u) => u / Math.pow(1 + Math.pow(Math.abs(u), 5), 0.2), // clean, then a hard edge
+  (u) => (u > 0 ? 1 - Math.exp(-3 * u) : -0.65 * (1 - Math.exp(4 * u))) * (1 + 0.15 * Math.sin(3 * u)),
+];
+export const driveGain = (v: number) => (1 + v * 2) * (1 + v * v * 30);
+export const foldShape = (u: number) => Math.sin((u * Math.PI) / 2);
+export const foldGain = (v: number) => 1 + 24 * Math.pow(v, 1.7);
+
+// gain that brings a shaped sound back to its level before the shaper, for a sound of `rms` with the peaky spread of music
+export function shapeMakeup(fn: (u: number) => number, gain: number, bias = 0, rms = 0.09): number {
+  let w = 0, m = 0, p = 0;
+  for (let i = -400; i <= 400; i++) {
+    const x = (i / 400) * 0.8, q = Math.exp((-Math.abs(x) * Math.SQRT2) / rms), y = fn(gain * x + bias);
+    w += q; m += q * y; p += q * y * y;
+  }
+  return rms / Math.sqrt(Math.max(1e-9, p / w - (m / w) ** 2));
+}
+
+// waveshaper whose curve covers ±range: the amount is a plain gain in front of it, so turning it glides and never clicks
+function shaperUnit(c: AudioContext, range: number) {
+  const input = c.createGain();
+  const shaper = c.createWaveShaper();
+  const output = c.createGain();
+  const offset = c.createConstantSource();
+  shaper.oversample = "4x";
+  offset.offset.value = 0;
+  offset.start();
+  offset.connect(shaper);
+  input.connect(shaper);
+  shaper.connect(output);
+  let fn = foldShape, g = 1, b = 0;
+  type At = (p: AudioParam, v: number, tc?: number) => void;
+  const level = (at: At) => at(output.gain, shapeMakeup(fn, g, b));
+  return {
+    input, output,
+    shape: (f: (u: number) => number) => { fn = f; shaper.curve = Float32Array.from({ length: 16385 }, (_, i) => f((i / 8192 - 1) * range)); },
+    gain: (v: number, at: At) => { g = v; at(input.gain, v / range); level(at); },
+    bias: (v: number, at: At) => { b = v; at(offset.offset, v / range); level(at); },
+  };
+}
+
+// room: early reflections, then a tail whose highs die first; always the same level, so SIZE is not a volume knob
+export function roomImpulse(rate: number, sec: number, tone: number, rand: () => number = Math.random): Float32Array<ArrayBuffer>[] {
+  const len = Math.max(64, Math.floor(rate * sec));
+  return [0, 1].map((ch) => {
+    const d = new Float32Array(new ArrayBuffer(len * 4)), fall = Math.pow(0.001, 1 / len), rise = rate * Math.min(0.02, sec * 0.05);
+    const open = 1500 * Math.pow(10, tone), shut = open * 0.12; // cutoff at the start and at the end of the tail
+    let env = 1, lp = 0, a = 1, e = 0;
+    for (let i = 0; i < len; i++) {
+      if (i % 64 === 0) a = 1 - Math.exp((-2 * Math.PI * open * Math.pow(shut / open, i / len)) / rate);
+      lp += ((rand() * 2 - 1) - lp) * a;
+      d[i] = lp * env * Math.min(1, i / rise);
+      env *= fall;
+    }
+    for (let k = 0; k < 7; k++) { const i = Math.floor(rate * Math.min(sec * 0.4, 0.004 + 0.0065 * k * (1 + 0.23 * ((k * 7 + ch * 3) % 5)))); d[i] += (k % 2 ? -1 : 1) * 0.9 * Math.pow(0.78, k); }
+    for (const x of d) e += x * x;
+    const g = Math.pow(10, (8.2 * tone - 10) / 20) / Math.sqrt(e); // music is mostly lows: a dark room would come out louder
+    for (let i = 0; i < len; i++) d[i] *= g;
+    return d;
+  });
+}
+function irReverb(c: AudioContext, at: (p: AudioParam, v: number, tc?: number) => void) {
+  const conv = c.createConvolver();
+  const output = c.createGain();
+  conv.normalize = false;
+  conv.connect(output);
+  const p = { decay: 3, tone: 0.6 };
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let first = true;
+  const build = () => {
+    const data = roomImpulse(c.sampleRate, p.decay, p.tone);
+    const buf = c.createBuffer(2, data[0].length, c.sampleRate);
+    data.forEach((d, i) => buf.copyToChannel(d, i));
+    conv.buffer = buf;
+  };
+  return {
+    input: conv, output,
+    set: (k: "decay" | "tone", v: number) => {
+      if (p[k] === v && !first) return;
+      p[k] = v;
+      if (first) { first = false; queueMicrotask(build); return; }
+      if (priming) return;
+      // the room is rebuilt once the knob rests, behind a short dip: swapping it under a sounding tail clicks
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        at(output.gain, 0, 0.012);
+        timer = setTimeout(() => { timer = null; build(); at(output.gain, 1, 0.012); }, 60);
+      }, 110);
+    },
+  };
+}
+
+// the 3 formants of a vowel position (0..1) in a set, scaled by the voice size
+export function formantsAt(F: [number, number, number][], morph: number, size: number): number[] {
+  const x = Math.min(0.9999, Math.max(0, morph)) * (F.length - 1), i = Math.floor(x), b = F[Math.min(F.length - 1, i + 1)];
+  return F[i].map((f, k) => (f + (b[k] - f) * (x - i)) * size);
+}
+export const sideGain = (width: number) => (width <= 1 ? width : 1 + (width - 1) * 3); // 100 % = untouched
+const SHAPER_LAG = 192; // samples a 4x oversampled WaveShaper holds the sound back in Chromium (measured by rack-bench)
+const divBeats = (v: number) => RACK_DIVS[Math.round(v)]?.beats ?? 0;
 
 // ---- per-type DSP graph builders ----
 function buildModule(c: AudioContext, id: RackModuleId): BuiltModule {
   // smooth a native AudioParam toward a value (anti-zipper)
-  const at = (p: AudioParam, v: number, tc = 0.02) => p.setTargetAtTime(v, c.currentTime, tc);
+  const at = (p: AudioParam, v: number, tc = 0.02) => { if (priming) p.value = v; else p.setTargetAtTime(v, c.currentTime, tc); };
 
   switch (id) {
     case "eq": {
@@ -985,6 +1209,7 @@ function buildModule(c: AudioContext, id: RackModuleId): BuiltModule {
       return {
         fxIn,
         fxOut,
+        latency: 0.015, // half a grain
         onParam: (k, v) => {
           if (k === "amount") {
             amount = v;
@@ -1005,232 +1230,175 @@ function buildModule(c: AudioContext, id: RackModuleId): BuiltModule {
       };
     }
     case "comp": {
-      const comp = c.createDynamicsCompressor();
-      comp.knee.value = 6;
-      comp.attack.value = 0.004;
-      comp.release.value = 0.18;
-      const makeup = c.createGain();
-      comp.connect(makeup);
-      return {
-        fxIn: comp,
-        fxOut: makeup,
-        onParam: (k, v) => {
-          if (k === "thresh") at(comp.threshold, v);
-          else if (k === "ratio") at(comp.ratio, v);
-          else if (k === "gain") at(makeup.gain, Math.pow(10, v / 20));
-        },
-      };
+      const k = kernel(c, "rack-dyn", { mode: "comp" });
+      return { ...k, onParam: (key, v) => k.set(key, v) };
     }
     case "drive": {
-      const pre = c.createGain();
-      const shaper = c.createWaveShaper();
-      shaper.oversample = "4x"; // anti-alias the saturation
+      const sh = shaperUnit(c, 100);
       const tone = c.createBiquadFilter();
       tone.type = "lowpass";
-      tone.frequency.value = 12000;
       const dc = c.createBiquadFilter();
       dc.type = "highpass";
-      dc.frequency.value = 15; // DC blocker after the asymmetric shaper
-      const makeup = c.createGain();
-      pre.connect(shaper);
-      shaper.connect(tone);
+      dc.frequency.value = 15; // DC blocker: LAMPE and FUZZ are asymmetric
+      sh.output.connect(tone);
       tone.connect(dc);
-      dc.connect(makeup);
-      const setCurve = (amount: number) => {
-        const n = 1024;
-        const curve = new Float32Array(n);
-        const k = 1 + amount * amount * 30; // drive amount -> tanh hardness, unity gain for quiet signals
-        for (let i = 0; i < n; i++) {
-          const x = (i / (n - 1)) * 2 - 1;
-          curve[i] = Math.tanh(k * x) / k;
-        }
-        shaper.curve = curve;
-      };
-      setCurve(0.4);
+      let drive = 0.4, type = -1;
       return {
-        fxIn: pre,
-        fxOut: makeup,
+        fxIn: sh.input,
+        fxOut: dc,
+        latency: SHAPER_LAG / c.sampleRate,
         onParam: (key, v) => {
-          if (key === "drive") {
-            at(pre.gain, 1 + v * 2);
-            setCurve(v);
-            at(makeup.gain, Math.pow(10, interp(DRIVE_MAKEUP_DB, v) / 20)); // level-match so bypass A/B is honest
-          } else if (key === "tone") {
-            at(tone.frequency, 600 * Math.pow(20, v)); // 600 Hz .. 12 kHz
+          if (key === "tone") at(tone.frequency, 600 * Math.pow(30, v)); // 600 Hz .. 18 kHz
+          else if (key === "drive" || key === "type") {
+            if (key === "drive") drive = v;
+            else if (Math.round(v) !== type) sh.shape(DRIVE_SHAPES[(type = Math.round(v))]);
+            sh.gain(driveGain(drive), at);
           }
         },
       };
     }
     case "wavefold": {
-      // Chebyshev polynomials = wave folding -> rich added harmonics
-      const fxIn = c.createGain();
-      const fxOut = c.createGain();
-      const pre = c.createGain();
-      pre.gain.value = 0.7; // keep input ≈in-range so Chebyshev folds cleanly (not noise)
-      const cheby = new Tone.Chebyshev({ order: 6, wet: 1 });
-      cheby.oversample = "4x";
+      // a sine folder: past the crest the wave folds back, once, twice... smoothly along the whole knob
+      const sh = shaperUnit(c, 30);
+      sh.shape(foldShape);
       const tone = c.createBiquadFilter();
       tone.type = "lowpass";
-      tone.frequency.value = 8000;
       const dc = c.createBiquadFilter();
       dc.type = "highpass";
       dc.frequency.value = 18;
-      const makeup = c.createGain();
-      makeup.gain.value = 1.3;
-      fxIn.connect(pre);
-      Tone.connect(pre, cheby);
-      Tone.connect(cheby, tone);
+      sh.output.connect(tone);
       tone.connect(dc);
-      dc.connect(makeup);
-      makeup.connect(fxOut);
       return {
-        fxIn,
-        fxOut,
+        fxIn: sh.input,
+        fxOut: dc,
+        latency: SHAPER_LAG / c.sampleRate,
         onParam: (k, v) => {
-          // cap the order: very high Chebyshev orders are mostly harsh aliasing/noise
-          if (k === "fold") cheby.order = Math.max(2, Math.round(2 + v * 14));
-          else if (k === "tone") at(tone.frequency, 600 * Math.pow(20, v));
+          if (k === "fold") sh.gain(foldGain(v), at);
+          else if (k === "sym") sh.bias(v * 0.9, at);
+          else if (k === "tone") at(tone.frequency, 600 * Math.pow(30, v));
         },
       };
     }
     case "crush": {
       const fxIn = c.createGain();
-      const quantizer = c.createWaveShaper();
+      const crushed = c.createGain();
       const plain = c.createGain();
       const robot = c.createGain();
       const shifter = new Tone.FrequencyShifter({ frequency: 0, wet: 1 });
       const band = c.createBiquadFilter();
-      const makeup = c.createGain();
-      const lp = c.createBiquadFilter();
+      const buzz = c.createGain(); // the robot: the voice is multiplied by a low buzz
+      const osc = c.createOscillator();
       const fxOut = c.createGain();
-
-      quantizer.curve = new Float32Array(1024).map((_, i) => {
-        const x = (i - 512) / 512;
-        const step = Math.pow(2, 4);
-        return Math.round(x * step) / step;
-      });
-      quantizer.oversample = "4x";
-
       band.type = "bandpass";
-      band.Q.value = 1.2;
-      at(band.frequency, 1200);
-
-      makeup.gain.value = 2.2;
-
-      lp.type = "lowpass";
-      lp.frequency.value = 16000;
-
-      fxIn.connect(quantizer);
-      // sample-rate reduction (the real lo-fi sound) once its worklet is loaded
+      band.Q.value = 0.8;
+      buzz.gain.value = 0;
+      osc.type = "triangle";
+      osc.start();
+      osc.connect(buzz.gain);
+      fxIn.connect(crushed); // bridge until the worklet is loaded
       let hold: AudioWorkletNode | null = null;
-      let down = 6;
+      const want = { bits: 5, down: 6 };
+      const push = () => { for (const k of ["bits", "down"] as const) hold?.parameters.get(k)!.setTargetAtTime(want[k], c.currentTime, 0.02); };
       ensureWorklet(c, "/crush-worklet.js").then(() => {
         hold = new AudioWorkletNode(c, "crush", { channelCount: 2, channelCountMode: "explicit", outputChannelCount: [2] });
-        hold.parameters.get("bits")!.value = 16;
-        hold.parameters.get("down")!.value = down;
-        fxIn.disconnect(quantizer);
+        for (const k of ["bits", "down"] as const) hold.parameters.get(k)!.value = want[k];
+        fxIn.disconnect(crushed);
         fxIn.connect(hold);
-        hold.connect(quantizer);
-      }).catch(() => { /* keep the plain bit crusher */ });
-      quantizer.connect(plain);
-      Tone.connect(quantizer, shifter);
+        hold.connect(crushed);
+      }).catch((e) => console.error("[rack crush]", e));
+      crushed.connect(plain);
+      Tone.connect(crushed, shifter);
       shifter.connect(band);
-      band.connect(makeup);
-      makeup.connect(robot);
-      plain.connect(lp);
-      robot.connect(lp);
-      lp.connect(fxOut);
-
+      band.connect(buzz);
+      buzz.connect(robot);
+      plain.connect(fxOut);
+      robot.connect(fxOut);
       return {
         fxIn,
         fxOut,
         onParam: (k, v) => {
-          switch (k) {
-            case "bits":
-              quantizer.curve = new Float32Array(1024).map((_, i) => {
-                const x = (i - 512) / 512;
-                const step = Math.pow(2, Math.max(1, Math.round(v)));
-                return Math.round(x * step) / step;
-              });
-              break;
-            case "down":
-              down = Math.max(1, v);
-              hold?.parameters.get("down")!.setValueAtTime(down, c.currentTime);
-              break;
-            case "robot":
-              plain.gain.value = Math.cos(v * Math.PI / 2);
-              robot.gain.value = Math.sin(v * Math.PI / 2);
-              break;
-            case "shift":
-              shifter.frequency.rampTo(v, 0.03);
-              break;
-            case "tone":
-              at(band.frequency, v);
-              break;
-          }
-        }
+          if (k === "bits") { want.bits = v + 1; push(); }
+          else if (k === "down") { want.down = Math.max(1, v); push(); }
+          else if (k === "robot") { at(plain.gain, Math.cos((v * Math.PI) / 2)); at(robot.gain, 3.4 * Math.sin((v * Math.PI) / 2)); }
+          else if (k === "shift") shifter.frequency.rampTo(v, 0.03);
+          else if (k === "tone") at(band.frequency, v);
+          else if (k === "buzz") at(osc.frequency, v);
+        },
       };
     }
     case "ringmod": {
+      // two ways to bend the frequencies: all shifted by the same amount, or multiplied by a tone (the classic ring)
       const fxIn = c.createGain();
       const fxOut = c.createGain();
+      const wet = c.createGain();
+      const dry = c.createGain();
+      const shiftOut = c.createGain();
+      const ring = c.createGain();
+      const ringOut = c.createGain();
+      const osc = c.createOscillator();
+      ring.gain.value = 0;
+      osc.start();
+      osc.connect(ring.gain);
       const shifter = new Tone.FrequencyShifter({ frequency: 200, wet: 1 });
-      const lp = c.createBiquadFilter();
-      lp.type = "lowpass";
-      lp.frequency.value = 16000;
       Tone.connect(fxIn, shifter);
-      Tone.connect(shifter, lp);
-      lp.connect(fxOut);
+      Tone.connect(shifter, shiftOut);
+      fxIn.connect(ring);
+      ring.connect(ringOut);
+      shiftOut.connect(wet);
+      ringOut.connect(wet);
+      fxIn.connect(dry);
+      wet.connect(fxOut);
+      dry.connect(fxOut);
       return {
         fxIn,
         fxOut,
         onParam: (k, v) => {
-          if (k === "freq") shifter.frequency.rampTo(v, 0.03);
-          else if (k === "depth") shifter.wet.rampTo(v, 0.03);
+          if (k === "freq") { shifter.frequency.rampTo(v, 0.03); at(osc.frequency, Math.abs(v)); }
+          else if (k === "depth") { at(wet.gain, Math.sin((v * Math.PI) / 2)); at(dry.gain, Math.cos((v * Math.PI) / 2)); }
+          else if (k === "mode") { at(shiftOut.gain, v < 0.5 ? 1 : 0); at(ringOut.gain, v < 0.5 ? 0 : 1.41); }
         },
       };
     }
     case "voyelle": {
       // 3 parallel formant bandpasses morphing across the vowels of the chosen set;
       // "size" scales every formant (lower = bigger/deeper voice), "auto" sweeps the
-      // morph back and forth on its own
+      // morph back and forth on its own, "air" lets the consonants through above the formants
       const fxIn = c.createGain();
       const fxOut = c.createGain();
+      const formants = c.createGain();
+      const air = c.createBiquadFilter();
+      const airGain = c.createGain();
+      air.type = "highpass";
+      air.frequency.value = 4500;
+      fxIn.connect(air);
+      air.connect(airGain);
+      airGain.connect(fxOut);
+      formants.connect(fxOut);
       let F = VOWEL_SETS[0].vowels.map((v) => v.f);
       let morph = 0.3;
       let size = 1;
+      let auto = 0;
+      let live = true;
       let sweep: ReturnType<typeof setInterval> | null = null;
-      fxOut.gain.value = 5.6; // makeup: parallel formant bandpasses lose a lot of level
       const bands = [0, 1, 2].map((i) => {
         const bp = c.createBiquadFilter();
         bp.type = "bandpass";
-        bp.Q.value = 8;
         const bg = c.createGain();
-        bg.gain.value = i === 0 ? 1 : i === 1 ? 0.85 : 0.6; // formant balance (F1>F2>F3)
+        bg.gain.value = i === 0 ? 1 : i === 1 ? 0.95 : 0.8; // formant balance (F1>F2>F3)
         fxIn.connect(bp);
         bp.connect(bg);
-        bg.connect(fxOut);
+        bg.connect(formants);
         return bp;
       });
-      const setMorph = (m: number) => {
-        const x = Math.min(0.9999, Math.max(0, m)) * (F.length - 1);
-        const i = Math.floor(x);
-        const f = x - i;
-        const a = F[i];
-        const b = F[Math.min(F.length - 1, i + 1)];
-        for (let k = 0; k < 3; k++) at(bands[k].frequency, Math.min(c.sampleRate / 2 - 100, (a[k] + (b[k] - a[k]) * f) * size));
-      };
-      const setAuto = (hz: number) => {
+      const setMorph = (m: number) => formantsAt(F, m, size).forEach((f, k) => at(bands[k].frequency, Math.min(c.sampleRate / 2 - 100, f)));
+      const restart = () => {
         if (sweep) clearInterval(sweep);
         sweep = null;
-        if (hz < 0.05) {
-          setMorph(morph);
-          return;
-        }
+        if (auto < 0.05 || !live) return setMorph(morph);
         const t0 = performance.now();
         // ponytail: JS timer at 30 Hz drives the sweep; an AudioParam LFO per band if it ever sounds steppy
         sweep = setInterval(() => {
-          const phase = (((performance.now() - t0) / 1000) * hz) % 1;
+          const phase = (((performance.now() - t0) / 1000) * auto) % 1;
           setMorph(phase < 0.5 ? phase * 2 : 2 - phase * 2); // triangle: first vowel → last → first
         }, 33);
       };
@@ -1238,18 +1406,15 @@ function buildModule(c: AudioContext, id: RackModuleId): BuiltModule {
       return {
         fxIn,
         fxOut,
+        live: (on) => { live = on; restart(); }, // no timer while the module is off
         onParam: (k, v) => {
-          if (k === "morph") {
-            morph = v;
-            if (!sweep) setMorph(v);
-          } else if (k === "set") {
-            F = vowelSet(v).vowels.map((x) => x.f);
-            if (!sweep) setMorph(morph);
-          } else if (k === "size") {
-            size = v;
-            if (!sweep) setMorph(morph);
-          } else if (k === "auto") setAuto(v);
-          else if (k === "reso") bands.forEach((b) => at(b.Q, v));
+          if (k === "morph") morph = v;
+          else if (k === "set") F = vowelSet(v).vowels.map((x) => x.f);
+          else if (k === "size") size = v;
+          else if (k === "air") at(airGain.gain, v * 1.6);
+          else if (k === "reso") { bands.forEach((b) => at(b.Q, v)); at(formants.gain, 2.5 * Math.pow(v / 8, 0.38)); } // narrower bands carry less: level kept
+          else if (k === "auto") { if (v !== auto) { auto = v; restart(); } return; }
+          if (!sweep) setMorph(morph);
         },
       };
     }
@@ -1265,199 +1430,134 @@ function buildModule(c: AudioContext, id: RackModuleId): BuiltModule {
         onParam: (k, v) => {
           if (k === "base") wah.baseFrequency = v;
           else if (k === "sens") wah.sensitivity = v;
-          else if (k === "q") wah.Q.rampTo(v, 0.05);
+          else if (k === "oct") wah.octaves = v;
+          else if (k === "q") { wah.Q.rampTo(v, 0.05); at(fxOut.gain, Math.pow(10, -(0.85 * v - 1.5) / 20)); } // the resonance adds level: taken back
         },
       };
     }
     case "resonator": {
-      const fxIn = c.createGain();
-      const d = c.createDelay(0.1);
-      const fb = c.createGain();
-      const lfo = c.createOscillator();
-      const lfoAmt = c.createGain();
-      const outGain = c.createGain();
-      const fxOut = c.createGain();
-
-      let base = 1 / 220;
-      let move = 0;
-      d.delayTime.value = base;
-      fb.gain.value = Math.min(0.92, 0.8);
-      outGain.gain.value = 1 - 0.8 * 0.85;
-
-      lfo.type = "sine";
-      lfo.frequency.value = 0.5;
-      lfoAmt.gain.value = 0;
-      lfo.start();
-
-      fxIn.connect(d);
-      d.connect(fb);
-      fb.connect(d);
-      d.connect(outGain);
-      outGain.connect(fxOut);
-      lfo.connect(lfoAmt);
-      lfoAmt.connect(d.delayTime);
-
-      return {
-        fxIn,
-        fxOut,
-        onParam: (k, v) => {
-          switch (k) {
-            case "tune":
-              base = 1 / Math.max(20, v);
-              at(d.delayTime, base);
-              at(lfoAmt.gain, move * base * 0.5);
-              break;
-            case "reso":
-              fb.gain.value = Math.min(0.92, v);
-              outGain.gain.value = 1 - 0.85 * v;
-              break;
-            case "move":
-              move = v;
-              at(lfoAmt.gain, move * base * 0.5);
-              break;
-            case "rate":
-              at(lfo.frequency, v);
-              break;
-          }
-        }
-      };
+      const k = kernel(c, "rack-comb");
+      return { ...k, onParam: (key, v) => k.set(key === "div" ? "beats" : key, key === "div" ? divBeats(v) : v) };
     }
     case "gate": {
-      // square-wave tremolo -> rhythmic on/off trance gate
-      const fxIn = c.createGain();
-      const fxOut = c.createGain();
-      const trem = new Tone.Tremolo({ frequency: 8, depth: 1, type: "square", spread: 0, wet: 1 }).start();
-      Tone.connect(fxIn, trem);
-      Tone.connect(trem, fxOut);
-      return {
-        fxIn,
-        fxOut,
-        onParam: (k, v) => {
-          if (k === "rate") trem.frequency.rampTo(v, 0.05);
-          else if (k === "depth") trem.depth.rampTo(v, 0.05);
-        },
-      };
+      const k = kernel(c, "rack-gate", { patterns: GATE_PATTERNS.map((p) => p.steps) });
+      return { ...k, onParam: (key, v) => k.set(key === "div" ? "beats" : key, key === "div" ? divBeats(v) : v) };
     }
     case "glitch": {
-      // very short synced feedback delay; REPEAT momentarily freezes a slice
-      const fxIn = c.createGain();
-      const fxOut = c.createGain();
-      const dl = new Tone.FeedbackDelay({ delayTime: 0.12, feedback: 0.4, wet: 1 });
-      Tone.connect(fxIn, dl);
-      Tone.connect(dl, fxOut);
-      let baseFb = 0.4;
+      const k = kernel(c, "rack-glitch");
       return {
-        fxIn,
-        fxOut,
-        onParam: (k, v) => {
-          if (k === "time") dl.delayTime.rampTo(Math.max(0.02, v), 0.02);
-          else if (k === "fb") {
-            baseFb = v;
-            dl.feedback.rampTo(v, 0.03);
-          }
-        },
-        onFlag: (k, on) => {
-          if (k === "repeat") dl.feedback.rampTo(on ? 0.97 : baseFb, 0.02);
-        },
+        ...k,
+        onParam: (key, v) => k.set(key === "div" ? "beats" : key, key === "div" ? divBeats(v) : v),
+        onFlag: (key, on) => k.set(key, on ? 1 : 0),
       };
     }
     case "shimmer": {
-      // octave-up pitch shift feeding a reverb -> ethereal rising pad
+      // the reverb of the sound itself and of its octave above; SHIMMER goes from one to the other, then feeds the octave back
       const fxIn = c.createGain();
-      const fxOut = c.createGain();
+      const plain = c.createGain();
+      const octave = c.createGain();
       const shift = new Tone.PitchShift({ pitch: 12, feedback: 0.5, wet: 1 });
-      const rev = new Tone.Reverb({ decay: 4, wet: 1 });
+      const room = irReverb(c, at);
+      fxIn.connect(plain);
+      plain.connect(room.input);
       Tone.connect(fxIn, shift);
-      shift.connect(rev);
-      Tone.connect(rev, fxOut);
+      Tone.connect(shift, octave);
+      octave.connect(room.input);
       return {
         fxIn,
-        fxOut,
+        fxOut: room.output,
         onParam: (k, v) => {
-          if (k === "decay") rev.decay = Math.max(0.1, v);
-          else if (k === "shimmer") shift.feedback.rampTo(Math.min(0.6, v), 0.05); // cap feedback so the octave doesn't build into a squeal
+          if (k === "decay" || k === "tone") room.set(k, v);
+          else if (k === "shimmer") {
+            at(plain.gain, Math.cos(Math.min(1, v * 2) * Math.PI / 2));
+            at(octave.gain, 1.1 * Math.sin(Math.min(1, v * 2) * Math.PI / 2));
+            shift.feedback.rampTo(Math.max(0, Math.min(0.6, (v - 0.3))), 0.05); // capped so the octave doesn't build into a squeal
+          }
         },
       };
     }
     case "delay": {
-      // stereo delay; ping-pong cross-feeds L<->R when enabled
-      const inGain = c.createGain();
-      const out = c.createGain();
+      // stereo delay; PING sends the sound to the left only, then each echo crosses to the other side
+      const fxIn = c.createGain();
+      fxIn.channelCount = 2;
+      fxIn.channelCountMode = "explicit";
+      fxIn.channelInterpretation = "speakers";
       const split = c.createChannelSplitter(2);
       const merge = c.createChannelMerger(2);
-      inGain.channelCount = 2;
-      inGain.channelCountMode = "explicit";
-      inGain.channelInterpretation = "speakers";
-      const dL = c.createDelay(2);
-      const dR = c.createDelay(2);
-      dL.delayTime.value = 0.38;
-      dR.delayTime.value = 0.38;
-      const fbL = c.createGain();
-      const fbR = c.createGain();
-      fbL.gain.value = 0.55;
-      fbR.gain.value = 0.55;
-      inGain.connect(split);
-      split.connect(dL, 0);
-      split.connect(dR, 1);
-      dL.connect(fbL);
-      dR.connect(fbR);
-      dL.connect(merge, 0, 0);
-      dR.connect(merge, 0, 1);
-      merge.connect(out);
+      const duck = kernel(c, "rack-duck", {}, true);
+      const side = [0, 1].map((ch) => {
+        const d = c.createDelay(2);
+        const lp = c.createBiquadFilter(); // each echo is a little darker and thinner than the one before, like a tape
+        const hp = c.createBiquadFilter();
+        lp.type = "lowpass";
+        hp.type = "highpass";
+        lp.Q.value = hp.Q.value = -3; // no bump at the cutoff: the loop can never grow
+        const straight = c.createGain(); // its own side of the input
+        const both = c.createGain(); // left only: both sides of the input, for PING
+        const same = c.createGain();
+        const cross = c.createGain();
+        cross.gain.value = both.gain.value = 0;
+        split.connect(straight, ch);
+        straight.connect(d);
+        if (!ch) { split.connect(both, 0); split.connect(both, 1); both.connect(d); }
+        d.connect(lp);
+        lp.connect(hp);
+        d.connect(merge, 0, ch);
+        hp.connect(same);
+        hp.connect(cross);
+        same.connect(d);
+        return { d, lp, hp, straight, both, same, cross };
+      });
+      side[0].cross.connect(side[1].d);
+      side[1].cross.connect(side[0].d);
+      fxIn.connect(split);
+      merge.connect(duck.fxIn);
+      fxIn.connect(duck.key!);
       let ping = false;
-      const wireFeedback = () => {
-        fbL.disconnect();
-        fbR.disconnect();
-        if (ping) {
-          fbL.connect(dR);
-          fbR.connect(dL);
-        } else {
-          fbL.connect(dL);
-          fbR.connect(dR);
+      let fb = 0.55;
+      const route = () => {
+        for (const [i, s] of side.entries()) {
+          at(s.straight.gain, ping ? 0 : 1);
+          at(s.both.gain, ping && !i ? 0.75 : 0);
+          at(s.same.gain, ping ? 0 : fb);
+          at(s.cross.gain, ping ? fb : 0);
         }
       };
-      wireFeedback();
       return {
-        fxIn: inGain,
-        fxOut: out,
+        fxIn,
+        fxOut: duck.fxOut,
         onParam: (k, v) => {
-          if (k === "time") {
-            at(dL.delayTime, v, 0.03);
-            at(dR.delayTime, v, 0.03);
-          } else if (k === "fb") {
-            at(fbL.gain, v);
-            at(fbR.gain, v);
-          }
+          if (k === "time") side.forEach((s) => at(s.d.delayTime, v, 0.03));
+          else if (k === "fb") { fb = v; route(); }
+          else if (k === "tone") side.forEach((s) => at(s.lp.frequency, 900 * Math.pow(20, v)));
+          else if (k === "low") side.forEach((s) => at(s.hp.frequency, v));
+          else if (k === "duck") duck.set("duck", v);
         },
         onFlag: (k, on) => {
-          if (k === "pingpong") {
-            ping = on;
-            wireFeedback();
-          }
+          if (k === "pingpong") { ping = on; route(); }
         },
       };
     }
     case "reverb": {
-      const conv = c.createConvolver();
-      const out = c.createGain();
-      out.gain.value = 1.4;
-      const impulse = (decay: number) => {
-        const rate = c.sampleRate;
-        const len = Math.max(1, Math.floor(rate * decay));
-        const buf = c.createBuffer(2, len, rate);
-        for (let ch = 0; ch < 2; ch++) {
-          const data = buf.getChannelData(ch);
-          for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.2);
-        }
-        return buf;
-      };
-      conv.buffer = impulse(3);
-      conv.connect(out);
+      const fxIn = c.createGain();
+      const pre = c.createDelay(0.25);
+      const hp = c.createBiquadFilter(); // the bass stays out of the room: no mud
+      hp.type = "highpass";
+      const room = irReverb(c, at);
+      const duck = kernel(c, "rack-duck", {}, true);
+      fxIn.connect(pre);
+      pre.connect(hp);
+      hp.connect(room.input);
+      room.output.connect(duck.fxIn);
+      fxIn.connect(duck.key!);
       return {
-        fxIn: conv,
-        fxOut: out,
+        fxIn,
+        fxOut: duck.fxOut,
         onParam: (k, v) => {
-          if (k === "decay") conv.buffer = impulse(v);
+          if (k === "decay" || k === "tone") room.set(k, v);
+          else if (k === "pre") at(pre.delayTime, v);
+          else if (k === "low") at(hp.frequency, v);
+          else if (k === "duck") duck.set("duck", v);
         },
       };
     }
@@ -1494,6 +1594,15 @@ function buildModule(c: AudioContext, id: RackModuleId): BuiltModule {
       sideR.connect(side);
       const bp = c.createBiquadFilter(); // high-pass: the bass and kick leave, the voice stays
       bp.type = "highpass";
+      const bass = c.createBiquadFilter(); // KARAOKE: the kick and the bass live in the centre too, the lows of the centre stay
+      bass.type = "lowpass";
+      bass.frequency.value = 160;
+      const bassGain = c.createGain();
+      bassGain.gain.value = 0;
+      let curBass = 0.8;
+      mid.connect(bass);
+      bass.connect(bassGain);
+      bassGain.connect(fxOut);
       bp.frequency.value = 310;
       bp.Q.value = 0.7;
       const bpTop = c.createBiquadFilter();
@@ -1513,10 +1622,12 @@ function buildModule(c: AudioContext, id: RackModuleId): BuiltModule {
       const apply = () => {
         if (karaoke) {
           at(keepGain.gain, 0, 0.01);
-          at(sideKill.gain, 1, 0.01);
+          at(sideKill.gain, 2, 0.01);
+          at(bassGain.gain, curBass, 0.01);
         } else {
-          at(keepGain.gain, 1.6 + curFocus * 1.2, 0.01);
+          at(keepGain.gain, 0.95 + curFocus * 0.15, 0.01);
           at(sideKill.gain, 0, 0.01);
+          at(bassGain.gain, 0, 0.01);
         }
       };
       apply();
@@ -1529,6 +1640,9 @@ function buildModule(c: AudioContext, id: RackModuleId): BuiltModule {
             at(bp.frequency, 100 + v * 300);
             at(bpTop.frequency, 9000 - v * 4000);
             apply();
+          } else if (k === "bass") {
+            curBass = v;
+            apply();
           }
         },
         onFlag: (k, on) => {
@@ -1540,53 +1654,12 @@ function buildModule(c: AudioContext, id: RackModuleId): BuiltModule {
       };
     }
     case "loudness": {
-      const fxIn = c.createGain();
-      const comp = c.createDynamicsCompressor();
-      const makeup = c.createGain();
-      const lim = c.createDynamicsCompressor();
-      const fxOut = c.createGain();
-
-      comp.knee.value = 8;
-      at(comp.threshold, -10 - 0.5 * 28);
-      at(comp.ratio, 1 + 0.5 * 11);
-      at(comp.attack, 0.003);
-      at(comp.release, 0.15);
-      makeup.gain.value = 1 + 0.5 * 1.0;
-
-      lim.knee.value = 0;
-      at(lim.ratio, 20);
-      at(lim.attack, 0.001);
-      at(lim.release, 0.06);
-      at(lim.threshold, -1);
-
-      fxIn.connect(comp);
-      comp.connect(makeup);
-      makeup.connect(lim);
-      lim.connect(fxOut);
-
-      return {
-        fxIn,
-        fxOut,
-        onParam: (k, v) => {
-          switch (k) {
-            case "target":
-              at(comp.threshold, -10 - v * 28);
-              at(comp.ratio, 1 + v * 11);
-              at(makeup.gain, 1 + v * 1.0); // switching on stays a few dB louder, not a jump
-              break;
-            case "punch":
-              at(comp.attack, 0.001 + (1 - v) * 0.05);
-              at(comp.release, 0.05 + v * 0.35);
-              break;
-            case "ceil":
-              at(lim.threshold, v);
-              break;
-          }
-        }
-      };
+      const k = kernel(c, "rack-dyn", { mode: "loud" });
+      return { ...k, latency: 0.0015, onParam: (key, v) => k.set(key, v) }; // 1.5 ms of look-ahead
     }
     case "surround": {
-      // M-S stereo widener: scale side signal to widen or narrow the stereo image
+      // M-S stereo widener. BASS keeps the lows in the middle; SPACE adds a delayed copy of the centre on one side
+      // and its opposite on the other, so it opens even a mono sound and vanishes when summed back to mono
       const fxIn = c.createGain();
       fxIn.channelCount = 2;
       fxIn.channelCountMode = "explicit";
@@ -1594,141 +1667,98 @@ function buildModule(c: AudioContext, id: RackModuleId): BuiltModule {
       const fxOut = c.createGain();
       const split = c.createChannelSplitter(2);
       const merge = c.createChannelMerger(2);
-      const lG = c.createGain();
-      const rG = c.createGain();
-      // M = (L + R) * 0.5
-      const mL = c.createGain(); mL.gain.value = 0.5;
-      const mR = c.createGain(); mR.gain.value = 0.5;
-      const mid = c.createGain();
-      // S = (L - R) * 0.5, scaled by width
-      const sL = c.createGain(); sL.gain.value = 0.5;
-      const sR = c.createGain(); sR.gain.value = -0.5;
-      const side = c.createGain(); side.gain.value = 1.5; // default: slightly wider
-      const sideNeg = c.createGain(); sideNeg.gain.value = -1;
-      // decode: L' = M + S*w, R' = M - S*w
+      const G = (v: number) => { const g = c.createGain(); g.gain.value = v; return g; };
+      const mid = G(1), sideIn = G(1), sideOut = G(1), neg = G(-1), width = G(1), lowSide = G(0), space = G(0);
+      const parts = [[0, 0.5, 0.5], [1, 0.5, -0.5]] as const;
+      for (const [ch, m, s] of parts) { const a = G(m), b = G(s); split.connect(a, ch); split.connect(b, ch); a.connect(mid); b.connect(sideIn); }
       fxIn.connect(split);
-      split.connect(lG, 0); split.connect(rG, 1);
-      lG.connect(mL); rG.connect(mR);
-      mL.connect(mid); mR.connect(mid);
-      lG.connect(sL); rG.connect(sR);
-      sL.connect(side); sR.connect(side);
-      side.connect(sideNeg);
-      mid.connect(merge, 0, 0); mid.connect(merge, 0, 1);
-      side.connect(merge, 0, 0);
-      sideNeg.connect(merge, 0, 1);
+      // low = side below the cutoff; taking it off the side leaves the rest untouched
+      const low = c.createBiquadFilter();
+      low.type = "lowpass";
+      low.Q.value = -3;
+      sideIn.connect(width);
+      sideIn.connect(low);
+      low.connect(lowSide);
+      lowSide.connect(width);
+      width.connect(sideOut);
+      const d = c.createDelay(0.05);
+      d.delayTime.value = 0.013;
+      const hp = c.createBiquadFilter();
+      hp.type = "highpass";
+      hp.frequency.value = 350;
+      mid.connect(d);
+      d.connect(hp);
+      hp.connect(space);
+      space.connect(sideOut);
+      const midOut = G(1);
+      mid.connect(midOut);
+      midOut.connect(merge, 0, 0);
+      midOut.connect(merge, 0, 1);
+      sideOut.connect(merge, 0, 0);
+      sideOut.connect(neg);
+      neg.connect(merge, 0, 1);
       merge.connect(fxOut);
       return {
         fxIn, fxOut,
+        settle: 0.016,
         onParam: (k, v) => {
-          if (k === "width") at(side.gain, v * 2);
-          else if (k === "depth") at(mid.gain, Math.max(0.01, 1 - v * 0.5));
+          if (k === "width") at(width.gain, sideGain(v));
+          else if (k === "depth") at(midOut.gain, 1 - v * 0.5);
+          else if (k === "bass") { at(low.frequency, Math.max(20, v)); at(lowSide.gain, v < 25 ? 0 : -1); }
+          else if (k === "space") at(space.gain, v * 0.6);
         },
       };
     }
     case "exciter": {
-      // harmonic exciter: high-pass signal -> soft saturation -> mix back (adds sparkle)
+      // the sound passes untouched; only the harmonics made from its top (and from its bass, for small speakers) are added
       const fxIn = c.createGain();
       const fxOut = c.createGain();
+      const through = c.createDelay(0.05); // the sound waits for its harmonics: a hit stays one hit
+      through.delayTime.value = SHAPER_LAG / c.sampleRate;
+      fxIn.connect(through);
+      through.connect(fxOut);
+      const layer = (type: BiquadFilterType, f: number, out: (n: AudioNode) => AudioNode) => {
+        const pick = c.createBiquadFilter();
+        pick.type = type;
+        pick.frequency.value = f;
+        const drive = c.createGain();
+        const shaper = c.createWaveShaper();
+        shaper.oversample = "4x";
+        shaper.curve = Float32Array.from({ length: 2048 }, (_, i) => { const x = (i / 2047) * 2 - 1; return Math.tanh(4 * x + 0.5) - Math.tanh(0.5) - x * 2.2; }); // most of the original taken off: harmonics stay
+        const gain = c.createGain();
+        gain.gain.value = 0;
+        fxIn.connect(pick);
+        pick.connect(drive);
+        drive.connect(shaper);
+        out(shaper).connect(gain);
+        gain.connect(fxOut);
+        return { pick, drive, gain };
+      };
       const hp = c.createBiquadFilter();
       hp.type = "highpass";
-      hp.frequency.value = 4000;
-      hp.Q.value = 0.7;
-      const shaper = c.createWaveShaper();
-      shaper.oversample = "4x";
-      const excGain = c.createGain();
-      excGain.gain.value = 0.4;
-      const setCurve = (amt: number) => {
-        const n = 512;
-        const curve = new Float32Array(n);
-        const k = 1 + amt * 15;
-        for (let i = 0; i < n; i++) {
-          const x = (i / (n - 1)) * 2 - 1;
-          curve[i] = Math.tanh(k * x) / Math.tanh(k);
-        }
-        shaper.curve = curve;
-      };
-      setCurve(0.5);
-      fxIn.connect(fxOut); // dry pass-through
-      fxIn.connect(hp);
-      hp.connect(shaper);
-      shaper.connect(excGain);
-      excGain.connect(fxOut);
+      const top = layer("highpass", 4000, (n) => n.connect(hp));
+      const bp = c.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.value = 220;
+      bp.Q.value = 0.6;
+      const bass = layer("lowpass", 110, (n) => n.connect(bp));
       return {
         fxIn, fxOut,
+        latency: SHAPER_LAG / c.sampleRate,
         onParam: (k, v) => {
-          if (k === "harm") { setCurve(v); at(excGain.gain, 0.1 + v * 0.9); at(fxOut.gain, 1 / (1 + 1.2 * (0.1 + v * 0.9))); } // level-matched
-          else if (k === "freq") at(hp.frequency, v);
+          if (k === "harm") { at(top.drive.gain, 1 + v * 5); at(top.gain.gain, v * 1.8); }
+          else if (k === "freq") { at(top.pick.frequency, v); at(hp.frequency, v); }
+          else if (k === "bass") { at(bass.drive.gain, 1 + v * 3); at(bass.gain.gain, v * 1.4); }
         },
       };
     }
     case "transient": {
-      // parallel fast+slow compressors: fast sharpens attacks, slow controls sustain
-      const fxIn = c.createGain();
-      const fxOut = c.createGain();
-      const transComp = c.createDynamicsCompressor();
-      transComp.threshold.value = -24;
-      transComp.knee.value = 2;
-      transComp.ratio.value = 6;
-      transComp.attack.value = 0.0005;
-      transComp.release.value = 0.08;
-      const transGain = c.createGain();
-      transGain.gain.value = 1.5;
-      const sustComp = c.createDynamicsCompressor();
-      sustComp.threshold.value = -18;
-      sustComp.knee.value = 8;
-      sustComp.ratio.value = 3;
-      sustComp.attack.value = 0.06;
-      sustComp.release.value = 0.5;
-      const sustGain = c.createGain();
-      sustGain.gain.value = 0.4;
-      fxIn.connect(transComp);
-      transComp.connect(transGain);
-      transGain.connect(fxOut);
-      fxIn.connect(sustComp);
-      sustComp.connect(sustGain);
-      sustGain.connect(fxOut);
-      let a = 1.75, su = 0.45;
-      const level = () => at(fxOut.gain, 0.95 / (a + su)); // the parallel sum is level-matched, only the balance changes
-      return {
-        fxIn, fxOut,
-        onParam: (k, v) => {
-          if (k === "attack") at(transGain.gain, (a = 0.5 + v * 2.5));
-          else if (k === "sustain") at(sustGain.gain, (su = v * 1.5));
-          level();
-        },
-      };
+      const k = kernel(c, "rack-dyn", { mode: "transient" });
+      return { ...k, onParam: (key, v) => k.set(key, v) };
     }
     case "multiband": {
-      // 3-band parallel compressor: lo (<250Hz) / mid (250–4kHz) / hi (>4kHz)
-      const fxIn = c.createGain();
-      const fxOut = c.createGain();
-      const loLp = c.createBiquadFilter(); loLp.type = "lowpass";  loLp.frequency.value = 250;
-      const midLp = c.createBiquadFilter(); midLp.type = "lowpass"; midLp.frequency.value = 4000;
-      const midHp = c.createBiquadFilter(); midHp.type = "highpass"; midHp.frequency.value = 250;
-      const hiHp = c.createBiquadFilter(); hiHp.type = "highpass"; hiHp.frequency.value = 4000;
-      const loComp = c.createDynamicsCompressor();
-      const midComp = c.createDynamicsCompressor();
-      const hiComp = c.createDynamicsCompressor();
-      for (const comp of [loComp, midComp, hiComp]) {
-        comp.threshold.value = -24;
-        comp.knee.value = 6;
-        comp.ratio.value = 4;
-        comp.attack.value = 0.008;
-        comp.release.value = 0.2;
-      }
-      fxIn.connect(loLp); loLp.connect(loComp); loComp.connect(fxOut);
-      fxIn.connect(midLp); midLp.connect(midHp); midHp.connect(midComp); midComp.connect(fxOut);
-      fxIn.connect(hiHp); hiHp.connect(hiComp); hiComp.connect(fxOut);
-      return {
-        fxIn, fxOut,
-        onParam: (k, v) => {
-          const comp = k === "lo" ? loComp : k === "mid" ? midComp : k === "hi" ? hiComp : null;
-          if (comp) {
-            at(comp.ratio, 1 + v * 14);
-            at(comp.threshold, -12 - v * 24);
-          }
-        },
-      };
+      const k = kernel(c, "rack-dyn", { mode: "multi" });
+      return { ...k, onParam: (key, v) => k.set(key, v) };
     }
     case "xymatrix": {
       // 2D touch pad, now a genuinely independent multi-effect DSP: each axis
@@ -1838,22 +1868,19 @@ function buildModule(c: AudioContext, id: RackModuleId): BuiltModule {
         return 0.5 + Math.sign(t) * Math.pow(Math.abs(t) * 2, GAMMA) / 2;
       };
 
-      // zero every gate on both axes, then re-open whichever is currently assigned
+      // open on each axis the gate of its effect, shut the others; with no axis on Mix the effects play in full
       const updateGates = () => {
-        for (const ch of [X, Y]) {
-          ch.filtGate.gain.value = 0;
-          ch.echoGate.gain.value = 0;
-          ch.crushGate.gain.value = 0;
-          ch.stutGate.gain.value = 0;
+        for (const [ch, target] of [[X, xTarget], [Y, yTarget]] as const) {
+          at(ch.filtGate.gain, target === 0 ? 1 : 0);
+          at(ch.echoGate.gain, target === 3 ? 1 : 0);
+          at(ch.crushGate.gain, target === 4 ? 1 : 0);
+          at(ch.stutGate.gain, target === 5 ? 1 : 0);
         }
-        const open = (ch: Chain, target: number) => {
-          if (target === 0) ch.filtGate.gain.value = 1;
-          else if (target === 3) ch.echoGate.gain.value = 1;
-          else if (target === 4) ch.crushGate.gain.value = 1;
-          else if (target === 5) ch.stutGate.gain.value = 1;
-        };
-        open(X, xTarget);
-        open(Y, yTarget);
+        if (xTarget !== 2 && yTarget !== 2) {
+          const added = [xTarget, yTarget].every((q) => q === 1 || q === 3); // an echo alone comes on top of the sound, it does not replace it
+          at(wetGain.gain, [xTarget, yTarget].every((q) => q === 0 || q === 4 || q === 5) ? 0.7 : 1);
+          at(dryGain.gain, added ? 1 : 0);
+        }
       };
       updateGates();
 
@@ -1910,30 +1937,8 @@ function buildModule(c: AudioContext, id: RackModuleId): BuiltModule {
       };
     }
     case "phaser": {
-      const fxIn = c.createGain();
-      const fxOut = c.createGain();
-      const ph = new Tone.Phaser({ frequency: 0.5, octaves: 3, stages: 8, Q: 6, baseFrequency: 350, wet: 1 });
-
-      Tone.connect(fxIn, ph);
-      ph.connect(fxOut);
-
-      return {
-        fxIn,
-        fxOut,
-        onParam: (k, v) => {
-          switch (k) {
-            case "rate":
-              ph.frequency.rampTo(v, 0.05);
-              break;
-            case "depth":
-              ph.octaves = 1 + v * 4;
-              break;
-            case "fb":
-              ph.Q.value = 2 + v * 14;
-              break;
-          }
-        }
-      };
+      const k = kernel(c, "rack-phaser");
+      return { ...k, onParam: (key, v) => k.set(key === "div" ? "beats" : key, key === "div" ? divBeats(v) : v) };
     }
     default:
       throw new Error(`unknown rack module: ${id}`);

@@ -51,7 +51,6 @@ export interface FxMeta {
   id: FxName;
   label: string;
   color: string;
-  glyph: string;
   title: string;
   insert: boolean;
   always: boolean;
@@ -69,9 +68,8 @@ function fmtHz(hz: number): string {
 export const FX_LIST: FxMeta[] = [
   {
     id: "echo",
-    label: "ECHO",
+    label: "Echo",
     color: "#ffcc00",
-    glyph: "⟲",
     title: "Répétitions du son calées sur le tempo",
     insert: false,
     always: false,
@@ -83,9 +81,8 @@ export const FX_LIST: FxMeta[] = [
   },
   {
     id: "reverb",
-    label: "REVERB",
+    label: "Reverb",
     color: "#60a5fa",
-    glyph: "〰",
     title: "Salle de réverbération pour donner de l'espace",
     insert: false,
     always: false,
@@ -97,9 +94,8 @@ export const FX_LIST: FxMeta[] = [
   },
   {
     id: "flanger",
-    label: "FLANGER",
+    label: "Flanger",
     color: "#34d399",
-    glyph: "✺",
     title: "Balayage métallique de type avion, calé sur le tempo",
     insert: false,
     always: false,
@@ -111,9 +107,8 @@ export const FX_LIST: FxMeta[] = [
   },
   {
     id: "phaser",
-    label: "PHASER",
+    label: "Phaser",
     color: "#fbbf24",
-    glyph: "◐",
     title: "Balayage de phase spatial et chaud, calé sur le tempo",
     insert: false,
     always: false,
@@ -125,9 +120,8 @@ export const FX_LIST: FxMeta[] = [
   },
   {
     id: "gate",
-    label: "TRANS",
+    label: "Trans",
     color: "#a3e635",
-    glyph: "▥",
     title: "Hachage rythmique du son (trance gate) calé sur le tempo",
     insert: true,
     always: false,
@@ -139,9 +133,8 @@ export const FX_LIST: FxMeta[] = [
   },
   {
     id: "roll",
-    label: "ROLL",
+    label: "Roll",
     color: "#fdba74",
-    glyph: "⟳",
     title: "Boucle les derniers temps tant que tu maintiens (loop roll)",
     insert: true,
     always: true,
@@ -153,9 +146,8 @@ export const FX_LIST: FxMeta[] = [
   },
   {
     id: "brake",
-    label: "BRAKE",
+    label: "Brake",
     color: "#f87171",
-    glyph: "⏷",
     title: "Frein vinyl : le son ralentit jusqu'à l'arrêt ; quand tu relâches il remonte de la même façon, puis reprend calé sur le temps",
     insert: true,
     always: true,
@@ -167,9 +159,8 @@ export const FX_LIST: FxMeta[] = [
   },
   {
     id: "reverse",
-    label: "REVERSE",
+    label: "Reverse",
     color: "#c084fc",
-    glyph: "⟵",
     title: "Joue à l'envers les derniers temps, en boucle tant que tu maintiens",
     insert: true,
     always: true,
@@ -181,9 +172,8 @@ export const FX_LIST: FxMeta[] = [
   },
   {
     id: "sweep",
-    label: "FILTRE",
+    label: "Filtre",
     color: "#38bdf8",
-    glyph: "≋",
     title: "Filtre DJ : à gauche il étouffe, à droite il amincit",
     insert: true,
     always: false,
@@ -192,16 +182,15 @@ export const FX_LIST: FxMeta[] = [
     p1: { label: "Position", def: 0.5, fmt: (v) => {
       if (v < 0.48) return `LP ${fmtHz(Math.round(20000 * Math.pow(80/20000, (0.5 - v)/0.5)))}`;
       if (v > 0.52) return `HP ${fmtHz(Math.round(20 * Math.pow(8000/20, (v - 0.5)/0.5)))}`;
-      return "OFF";
+      return "Off";
     }},
     p2: { label: "Réso", def: 0.3, fmt: (v) => `${Math.round(0.7 + v * 13.3)}` },
     sendGain: 1.0
   },
   {
     id: "wobble",
-    label: "WOBBLE",
+    label: "Wobble",
     color: "#fb923c",
-    glyph: "∿",
     title: "Filtre résonant qui pulse au tempo (basse wobble)",
     insert: true,
     always: false,
@@ -213,9 +202,8 @@ export const FX_LIST: FxMeta[] = [
   },
   {
     id: "pump",
-    label: "PUMP",
+    label: "Pump",
     color: "#4ade80",
-    glyph: "▼",
     title: "Effet sidechain : le son se creuse à chaque temps puis remonte",
     insert: true,
     always: false,
@@ -227,9 +215,8 @@ export const FX_LIST: FxMeta[] = [
   },
   {
     id: "pan",
-    label: "PAN",
+    label: "Pan",
     color: "#2dd4bf",
-    glyph: "⇄",
     title: "Balance gauche/droite qui oscille au tempo",
     insert: true,
     always: false,
@@ -241,9 +228,8 @@ export const FX_LIST: FxMeta[] = [
   },
   {
     id: "noise",
-    label: "RISER",
+    label: "Riser",
     color: "#e5e7eb",
-    glyph: "░",
     title: "Montée de souffle (riser) sur la division choisie, pour monter un break",
     insert: false,
     always: false,
@@ -255,9 +241,8 @@ export const FX_LIST: FxMeta[] = [
   },
   {
     id: "crush",
-    label: "CRUSH",
+    label: "Crush",
     color: "#ff6a3d",
-    glyph: "▦",
     title: "Bit-crusher : réduit la résolution pour un son lo-fi",
     insert: true,
     always: false,
@@ -269,9 +254,8 @@ export const FX_LIST: FxMeta[] = [
   },
   {
     id: "pitch",
-    label: "PITCH",
+    label: "Pitch",
     color: "#fbbf24",
-    glyph: "♯",
     title: "Transpose le son en demi-tons",
     insert: true,
     always: false,
@@ -282,9 +266,8 @@ export const FX_LIST: FxMeta[] = [
     sendGain: 1.0
   }, {
     id: "dub",
-    label: "DUB",
+    label: "Dub",
     color: "#22c55e",
-    glyph: "⇄",
     title: "Écho dub ping-pong : répétitions filtrées et saturées, calées sur le tempo",
     insert: false,
     always: false,
@@ -303,9 +286,8 @@ export const FX_LIST: FxMeta[] = [
     sendGain: 1.0
   }, {
     id: "ring",
-    label: "RING",
+    label: "Ring",
     color: "#fdba74",
-    glyph: "⊗",
     title: "Modulation en anneau : son métallique, robotique ou cloche",
     insert: true,
     always: false,
@@ -324,9 +306,8 @@ export const FX_LIST: FxMeta[] = [
     sendGain: 1.0
   }, {
     id: "tape",
-    label: "TAPE",
+    label: "Tape",
     color: "#f59e0b",
-    glyph: "⌁",
     title: "Vieux magnéto : saturation, pleurage et souffle de bande",
     insert: true,
     always: false,
@@ -345,9 +326,8 @@ export const FX_LIST: FxMeta[] = [
     sendGain: 1.0
   }, {
     id: "mash",
-    label: "MASH",
+    label: "Mash",
     color: "#f43f5e",
-    glyph: "▦",
     title: "Beat masher : hachage aléatoire du son sur une grille de 16 pas",
     insert: true,
     always: false,
@@ -366,9 +346,8 @@ export const FX_LIST: FxMeta[] = [
     sendGain: 1.0
   }, {
     id: "vowel",
-    label: "VOWEL",
+    label: "Vowel",
     color: "#a78bfa",
-    glyph: "◌",
     title: "Filtre à voyelles : le son prononce a-e-i-o-u au tempo",
     insert: true,
     always: false,
@@ -387,9 +366,8 @@ export const FX_LIST: FxMeta[] = [
     sendGain: 1.0
   }, {
     id: "scatter",
-    label: "SCATTER",
+    label: "Scatter",
     color: "#22d3ee",
-    glyph: "⁘",
     title: "Granulaire : le son éclate en grains rejoués au hasard",
     insert: false,
     always: false,
@@ -408,9 +386,8 @@ export const FX_LIST: FxMeta[] = [
     sendGain: 1.0
   }, {
     id: "build",
-    label: "BUILD",
+    label: "Build",
     color: "#f97316",
-    glyph: "⇗",
     title: "Montée : le stem est roulé de plus en plus vite (1/2 → 1/32 de temps) pendant qu'un filtre monte ; relâche pour le drop",
     insert: true,
     always: false,
@@ -429,9 +406,8 @@ export const FX_LIST: FxMeta[] = [
     sendGain: 1.0
   }, {
     id: "freeze",
-    label: "FREEZE",
+    label: "Freeze",
     color: "#7dd3fc",
-    glyph: "❄",
     title: "Gel : fige le son du stem en une nappe continue (une note de voix, un accord) pendant que le reste joue",
     insert: true,
     always: false,
@@ -450,9 +426,8 @@ export const FX_LIST: FxMeta[] = [
     sendGain: 1.0
   }, {
     id: "halftime",
-    label: "HALF",
+    label: "Half",
     color: "#84cc16",
-    glyph: "½",
     title: "Demi-tempo : le stem est rejoué à moitié vitesse dans chaque fenêtre, une octave plus bas, calé sur les temps",
     insert: true,
     always: false,
@@ -467,9 +442,8 @@ export const FX_LIST: FxMeta[] = [
     sendGain: 1.0
   }, {
     id: "double",
-    label: "DOUBLE",
+    label: "Double",
     color: "#facc15",
-    glyph: "×2",
     title: "Double vitesse : chaque fenêtre est rejouée deux fois plus vite, une octave plus haut, calée sur les temps",
     insert: true,
     always: false,
@@ -484,9 +458,8 @@ export const FX_LIST: FxMeta[] = [
     sendGain: 1.0
   }, {
     id: "rise",
-    label: "RISE",
+    label: "Rise",
     color: "#fbbf24",
-    glyph: "↗",
     title: "Montée de hauteur : le stem grimpe en continu (jusqu'à 2 octaves) sur la durée choisie, sans changer le tempo",
     insert: true,
     always: false,
@@ -505,9 +478,8 @@ export const FX_LIST: FxMeta[] = [
     sendGain: 1.0
   }, {
     id: "echoout",
-    label: "OUT",
+    label: "Out",
     color: "#38bdf8",
-    glyph: "⇥",
     title: "Sortie en écho : le stem est coupé et ses derniers instants s'envolent en échos au tempo qui s'amincissent",
     insert: true,
     always: false,
@@ -526,9 +498,8 @@ export const FX_LIST: FxMeta[] = [
     sendGain: 1.0
   }, {
     id: "wash",
-    label: "WASH",
+    label: "Wash",
     color: "#c4b5fd",
-    glyph: "≋",
     title: "Lavage : le stem se noie dans une immense réverbération pendant qu'un filtre s'ouvre ; relâche pour le retrouver",
     insert: true,
     always: false,

@@ -1,10 +1,10 @@
 "use client";
 import { useRef, type CSSProperties } from "react";
 
-const CAP = "linear-gradient(180deg, oklch(62% 0.01 240), oklch(38% 0.01 240) 48%, oklch(30% 0.01 240) 52%, oklch(46% 0.01 240))";
-const DEFAULT_COLOR = "oklch(76% 0.17 205)";
+const LEN = 17; // the cap of .dj-fader, along the groove
+const DEFAULT_COLOR = "var(--sk-led)";
 
-// horizontal console fader: lit groove, scale, metal cap, LCD readout.
+// horizontal console fader (app/faders.css) with its LCD readout.
 // Drag (shift = fine), click on the groove, wheel, arrows, double-click or Home to reset.
 export function HSlider({ label, value, min, max, step = 0.01, onChange, format, color = DEFAULT_COLOR, reset, ticks = 8, className }: {
   label: string; value: number; min: number; max: number; step?: number; onChange: (v: number) => void;
@@ -18,19 +18,20 @@ export function HSlider({ label, value, min, max, step = 0.01, onChange, format,
   const put = (v: number) => onChange(Number(snap(v).toFixed(6)));
   const at = (x: number) => {
     const r = groove.current!.getBoundingClientRect();
-    return min + Math.min(1, Math.max(0, (x - r.left) / r.width)) * span;
+    return min + Math.min(1, Math.max(0, (x - r.left - LEN / 2) / (r.width - LEN))) * span;
   };
   const text = format ? format(value) : String(value);
 
   return (
     <div className={`flex min-w-[120px] flex-col gap-0.5 ${className ?? ""}`}>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[10px] uppercase tracking-wider text-neutral-400">{label}</span>
-        <span className="rounded-sm border border-neutral-700 bg-black/70 px-1.5 py-0.5 font-mono text-[11px] tabular-nums" style={{ color, textShadow: `0 0 4px ${color}` }}>{text}</span>
+        <span className="hw-cap">{label}</span>
+        <span className="rounded-sm border border-neutral-700 bg-black/70 px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-ink">{text}</span>
       </div>
       <div
         role="slider" tabIndex={0} aria-label={label} aria-valuemin={min} aria-valuemax={max} aria-valuenow={value} aria-valuetext={text}
-        className="relative h-9 cursor-ew-resize touch-none select-none outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+        ref={groove} className={`fd-hand dj-fader ${reset === undefined ? "" : "fd-rest"}`}
+        style={{ "--fd-p": p, "--cap-ink": color, "--fd-n": ticks, "--fd-major": ticks % 2 ? 1 : 2, "--fd-rest": reset !== undefined && span > 0 ? (reset - min) / span : 0 } as CSSProperties}
         onPointerDown={(e) => {
           const el = e.currentTarget;
           el.setPointerCapture(e.pointerId);
@@ -39,7 +40,7 @@ export function HSlider({ label, value, min, max, step = 0.01, onChange, format,
           // a click on the groove jumps there; a click on the cap only starts the drag
           if (Math.abs(at(e.clientX) - value) > span * 0.06) { cur = at(e.clientX); put(cur); }
           const move = (m: PointerEvent) => {
-            const w = groove.current!.getBoundingClientRect().width || 1;
+            const w = Math.max(1, groove.current!.getBoundingClientRect().width - LEN);
             cur += ((m.clientX - last) / w) * span * (m.shiftKey ? 0.15 : 1);
             last = m.clientX;
             cur = Math.min(max, Math.max(min, cur));
@@ -60,47 +61,19 @@ export function HSlider({ label, value, min, max, step = 0.01, onChange, format,
           else if (e.key === "End") { e.preventDefault(); put(max); }
         }}
       >
-        <div ref={groove} className="absolute left-2 right-2 top-0 bottom-0">
-          {/* scale under the groove */}
-          {Array.from({ length: ticks + 1 }, (_, i) => {
-            const major = i === 0 || i === ticks || i * 2 === ticks;
-            return <span key={i} className="absolute top-[26px] w-px -translate-x-1/2 bg-neutral-500" style={{ left: `${(i / ticks) * 100}%`, height: major ? 6 : 4 }} />;
-          })}
-          {reset !== undefined && span > 0 && <span className="absolute top-[7px] h-[17px] w-px" style={{ left: `${((reset - min) / span) * 100}%`, background: color, opacity: 0.55 }} />}
-          <span className="absolute left-0 right-0 top-1/2 h-1.5 -translate-y-[calc(50%+4px)] rounded-full bg-black shadow-[inset_0_0_2px_rgba(0,0,0,1)]" />
-          <span className="absolute left-0 top-1/2 h-1.5 -translate-y-[calc(50%+4px)] rounded-full" style={{ width: `${p * 100}%`, background: color, opacity: 0.85, boxShadow: `0 0 6px ${color}` }} />
-          <span
-            className="absolute top-1/2 h-[22px] w-3.5 -translate-x-1/2 -translate-y-[calc(50%+4px)] rounded-[3px] border border-neutral-500 shadow-[0_2px_4px_rgba(0,0,0,0.7)]"
-            style={{ left: `${p * 100}%`, background: CAP }}
-          >
-            <span className="absolute bottom-1 left-1/2 top-1 w-0.5 -translate-x-1/2 rounded-full" style={{ background: color }} />
-          </span>
-        </div>
+        <i className="fd-slot" /><i className="fd-cap" />
       </div>
     </div>
   );
 }
 
-// hardware slide switch: dark groove, metal cap, LED lit in the colour when on
+// on or off: a key with its lamp
 export function ToggleSwitch({ label, checked, onChange, color = DEFAULT_COLOR, hint }: {
   label: string; checked: boolean; onChange: (v: boolean) => void; color?: string; hint?: string;
 }) {
   return (
-    <button
-      type="button" role="switch" aria-checked={checked} onClick={() => onChange(!checked)}
-      className="flex min-h-9 items-center gap-2 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-white/60"
-    >
-      <span className="relative h-5 w-10 shrink-0 rounded-full border border-neutral-600 bg-black shadow-[inset_0_0_3px_rgba(0,0,0,1)]" style={checked ? { boxShadow: `inset 0 0 3px rgba(0,0,0,1), 0 0 6px ${color}`, borderColor: color } : undefined}>
-        <span className="absolute top-1/2 h-3.5 w-3.5 -translate-y-1/2 rounded-full" style={{ left: checked ? 2 : "auto", right: checked ? "auto" : 2, background: checked ? color : "oklch(30% 0.01 240)", opacity: checked ? 0.35 : 1 }} />
-        <span
-          className="absolute top-1/2 h-4 w-4 -translate-y-1/2 rounded-[4px] border border-neutral-500 shadow-[0_2px_3px_rgba(0,0,0,0.7)] transition-[left] duration-150"
-          style={{ left: checked ? 21 : 2, background: CAP }}
-        />
-      </span>
-      <span className="flex flex-col leading-tight">
-        <span className="text-[11px] text-neutral-200">{label}</span>
-        {hint && <span className="text-[10px] text-neutral-500">{hint}</span>}
-      </span>
+    <button type="button" role="switch" aria-checked={checked} onClick={() => onChange(!checked)} className="hw-btn hw-switch" style={{ ["--led" as string]: color }}>
+      <span className="flex flex-col leading-tight">{label}{hint && <span className="text-[10px] font-normal">{hint}</span>}</span>
     </button>
   );
 }
@@ -121,17 +94,16 @@ export function Segmented<T extends string | number>({ label, value, options, on
   };
   return (
     <div className="flex flex-col gap-0.5">
-      <span className="text-[10px] uppercase tracking-wider text-neutral-400">{label}</span>
-      <div role="radiogroup" aria-label={label} className="flex min-w-0 gap-0.5 rounded-md border border-neutral-700 bg-black/60 p-0.5" onKeyDown={onKeyDown}>
+      <span className="hw-cap">{label}</span>
+      <div role="radiogroup" aria-label={label} className="prep-seg min-w-0 !flex-nowrap" onKeyDown={onKeyDown}>
         {options.map((o, i) => {
           const on = i === active;
-          const style: CSSProperties | undefined = on ? { background: `color-mix(in oklch, ${color} 22%, transparent)`, boxShadow: `inset 0 -2px 0 ${color}, 0 0 5px ${color}` } : undefined;
           return (
             <button
               key={String(o.value)} type="button" role="radio" aria-checked={on} tabIndex={on ? 0 : -1}
               ref={(el) => { refs.current[i] = el; }}
-              className={`min-h-9 min-w-0 flex-1 truncate rounded px-1 text-[11px] font-bold outline-none focus-visible:ring-2 focus-visible:ring-white/60 ${on ? "text-neutral-50" : "text-neutral-400 hover:text-neutral-100"}`}
-              style={style}
+              className="min-w-0 flex-1 truncate !px-1"
+              style={{ ["--led" as string]: color }}
               onClick={() => { if (!on) onChange(o.value); }}
             >
               {o.label}

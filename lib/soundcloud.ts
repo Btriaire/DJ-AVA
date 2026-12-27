@@ -5,7 +5,7 @@
 // PCM for live FX / synth). Full tracks stream when public; private/go+ tracks
 // may be unavailable.
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { bin, pipeMp3 } from "./youtube";
 
 export interface SCTrack {
   id: string; // SoundCloud permalink URL — used directly as the stream id
@@ -15,17 +15,7 @@ export interface SCTrack {
   artwork: string | null;
 }
 
-function bin(name: string, envKey: string): string {
-  const fromEnv = process.env[envKey];
-  if (fromEnv && existsSync(fromEnv)) return fromEnv;
-  for (const p of [`/opt/homebrew/bin/${name}`, `/usr/local/bin/${name}`, `/usr/bin/${name}`]) {
-    if (existsSync(p)) return p;
-  }
-  return name;
-}
-
 const YTDLP = bin("yt-dlp", "YT_DLP_PATH");
-const FFMPEG = bin("ffmpeg", "FFMPEG_PATH");
 
 interface RawEntry {
   id?: string | number;
@@ -42,7 +32,7 @@ interface RawEntry {
 
 function ytdlpJson(args: string[]): Promise<string> {
   return new Promise((resolve, reject) => {
-    const p = spawn(YTDLP, args, { stdio: ["ignore", "pipe", "pipe"] });
+    const p = spawn(YTDLP, args, { stdio: ["ignore", "pipe", "pipe"], timeout: 45_000 });
     let out = "";
     let err = "";
     p.stdout.on("data", (d) => (out += d));
@@ -92,42 +82,5 @@ export async function searchSoundCloud(q: string, opts: SCSearchOpts = {}): Prom
     }));
 }
 
-// Spawn yt-dlp (bestaudio) piped into ffmpeg (mp3) and expose the result as a
-// web ReadableStream. Identical pipeline to the YouTube one; yt-dlp resolves a
-// SoundCloud permalink URL natively.
-export function createScMp3Stream(url: string): ReadableStream<Uint8Array> {
-  const dl = spawn(YTDLP, ["-f", "bestaudio", "-o", "-", "--no-warnings", "--no-playlist", url], {
-    stdio: ["ignore", "pipe", "ignore"],
-  });
-  const ff = spawn(
-    FFMPEG,
-    ["-hide_banner", "-loglevel", "error", "-i", "pipe:0", "-vn", "-f", "mp3", "-b:a", "192k", "pipe:1"],
-    { stdio: ["pipe", "pipe", "ignore"] }
-  );
-  dl.stdout.pipe(ff.stdin);
-  dl.stdout.on("error", () => {});
-  ff.stdin.on("error", () => {});
-
-  const kill = () => {
-    try { dl.kill("SIGKILL"); } catch {}
-    try { ff.kill("SIGKILL"); } catch {}
-  };
-
-  return new ReadableStream<Uint8Array>({
-    start(controller) {
-      ff.stdout.on("data", (chunk: Buffer) => {
-        controller.enqueue(new Uint8Array(chunk));
-        if ((controller.desiredSize ?? 1) <= 0) ff.stdout.pause();
-      });
-      ff.stdout.on("end", () => { try { controller.close(); } catch {} });
-      ff.stdout.on("error", (e) => { try { controller.error(e); } catch {} kill(); });
-      dl.on("error", (e) => { try { controller.error(e); } catch {} kill(); });
-    },
-    pull() {
-      ff.stdout.resume();
-    },
-    cancel() {
-      kill();
-    },
-  });
-}
+// yt-dlp resolves a SoundCloud permalink by itself: same pipe as YouTube
+export const createScMp3Stream = (url: string): ReadableStream<Uint8Array> => pipeMp3(["--", url]);

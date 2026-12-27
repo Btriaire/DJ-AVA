@@ -122,7 +122,6 @@ export function dominantAccent(rgba: Uint8ClampedArray): string | null {
     const lmsM = 0.2119034982 * linR + 0.6806995451 * linG + 0.1073969566 * linB;
     const lmsS = 0.0883024619 * linR + 0.2817188376 * linG + 0.6299787005 * linB;
 
-    const labL = 0.2104542553 * Math.pow(lmsL, 1/3) + 0.7936177850 * Math.pow(lmsM, 1/3) - 0.0040720468 * Math.pow(lmsS, 1/3);
     const labA = 1.9779984951 * Math.pow(lmsL, 1/3) - 2.4285922050 * Math.pow(lmsM, 1/3) + 0.4505937099 * Math.pow(lmsS, 1/3);
     const labB = 0.0259040371 * Math.pow(lmsL, 1/3) + 0.7827717662 * Math.pow(lmsM, 1/3) - 0.8086757660 * Math.pow(lmsS, 1/3);
 

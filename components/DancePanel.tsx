@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { DJEngine } from "@/lib/audio/engine";
 import type { SfxId } from "@/lib/audio/SoundFX";
-import { Knob } from "./Knob";
+import { HwKnob as Knob } from "./hw/HwKnob";
 import { PerfPad } from "./PerfPad";
 
 type Deck = DJEngine["deckA"];
@@ -13,27 +13,27 @@ type DropStyle = "classic" | "silence" | "brake" | "echo" | "reverse" | "stutter
 const KICK_HP = 0.42;
 const STORE = "djsynth.montee.v1";
 const INGREDIENTS: { id: keyof Ingredients; label: string; title: string; stems?: boolean }[] = [
-  { id: "filter", label: "FILTRE", title: "Le filtre de la platine monte en passe-haut : le grave s'en va" },
-  { id: "riser", label: "SOUFFLE", title: "Un souffle (riser) monte en fréquence et en volume jusqu'au drop" },
-  { id: "bass", label: "BASSE", title: "Le stem basse est coupé pendant la montée et revient sur le drop", stems: true },
-  { id: "kick", label: "KICK", title: "Le kick disparaît pendant la montée (passe-haut sur le stem batterie) et revient sur le drop", stems: true },
-  { id: "roll", label: "ROULEMENT", title: "Fin de montée en roulement qui accélère : la batterie seule si les stems sont actifs, sinon tout le son" },
-  { id: "vocal", label: "VOIX", title: "La voix se répète en boucles de plus en plus courtes sur la fin de la montée", stems: true },
-  { id: "wash", label: "LAVAGE", title: "La réverbération monte jusqu'au drop puis se coupe net (sa queue continue)" },
-  { id: "gate", label: "HACHÉ", title: "Le son est haché en doubles-croches sur la deuxième moitié de la montée" },
-  { id: "cymbal", label: "CYMBALE", title: "Une cymbale inversée qui monte et finit pile sur le drop" },
-  { id: "snare", label: "CAISSE CLAIRE", title: "Un roulement de caisse claire qui accélère jusqu'au drop" },
+  { id: "filter", label: "Filtre", title: "Le filtre de la platine monte en passe-haut : le grave s'en va" },
+  { id: "riser", label: "Souffle", title: "Un souffle (riser) monte en fréquence et en volume jusqu'au drop" },
+  { id: "bass", label: "Basse", title: "Le stem basse est coupé pendant la montée et revient sur le drop", stems: true },
+  { id: "kick", label: "Kick", title: "Le kick disparaît pendant la montée (passe-haut sur le stem batterie) et revient sur le drop", stems: true },
+  { id: "roll", label: "Roulement", title: "Fin de montée en roulement qui accélère : la batterie seule si les stems sont actifs, sinon tout le son" },
+  { id: "vocal", label: "Voix", title: "La voix se répète en boucles de plus en plus courtes sur la fin de la montée", stems: true },
+  { id: "wash", label: "Lavage", title: "La réverbération monte jusqu'au drop puis se coupe net (sa queue continue)" },
+  { id: "gate", label: "Haché", title: "Le son est haché en doubles-croches sur la deuxième moitié de la montée" },
+  { id: "cymbal", label: "Cymbale", title: "Une cymbale inversée qui monte et finit pile sur le drop" },
+  { id: "snare", label: "Caisse claire", title: "Un roulement de caisse claire qui accélère jusqu'au drop" },
 ];
 const DROPS: { id: DropStyle; label: string; title: string }[] = [
-  { id: "classic", label: "CLASSIQUE", title: "Tout revient d'un coup, pile sur le temps" },
-  { id: "silence", label: "SILENCE", title: "Le dernier temps est muet : le drop frappe plus fort" },
-  { id: "brake", label: "FREIN", title: "Frein vinyle sur le dernier temps, puis le drop" },
-  { id: "echo", label: "ÉCHO", title: "Le son s'arrête et ses échos remplissent le dernier temps" },
-  { id: "reverse", label: "REVERSE", title: "Le dernier temps est rejoué à l'envers, comme un rembobinage" },
-  { id: "stutter", label: "BÉGAIEMENT", title: "Le dernier temps bégaie en doubles-croches, puis le drop" },
-  { id: "slam", label: "SLAM", title: "Le son s'étouffe sur le dernier temps puis s'ouvre d'un coup sur le drop" },
-  { id: "swap", label: "BASCULE", title: "Le drop part sur l'autre platine : crossfader d'un coup ; elle démarre à son CUE si elle est arrêtée" },
-  { id: "double", label: "DOUBLE", title: "L'autre platine part en même temps (à son CUE si elle est arrêtée), crossfader au centre" },
+  { id: "classic", label: "Classique", title: "Tout revient d'un coup, pile sur le temps" },
+  { id: "silence", label: "Silence", title: "Le dernier temps est muet : le drop frappe plus fort" },
+  { id: "brake", label: "Frein", title: "Frein vinyle sur le dernier temps, puis le drop" },
+  { id: "echo", label: "Écho", title: "Le son s'arrête et ses échos remplissent le dernier temps" },
+  { id: "reverse", label: "Reverse", title: "Le dernier temps est rejoué à l'envers, comme un rembobinage" },
+  { id: "stutter", label: "Bégaiement", title: "Le dernier temps bégaie en doubles-croches, puis le drop" },
+  { id: "slam", label: "Slam", title: "Le son s'étouffe sur le dernier temps puis s'ouvre d'un coup sur le drop" },
+  { id: "swap", label: "Bascule", title: "Le drop part sur l'autre platine : crossfader d'un coup ; elle démarre à son CUE si elle est arrêtée" },
+  { id: "double", label: "Double", title: "L'autre platine part en même temps (à son CUE si elle est arrêtée), crossfader au centre" },
 ];
 const LENGTHS = [4, 8, 16, 32] as const;
 type Len = (typeof LENGTHS)[number];
@@ -45,21 +45,21 @@ const SIDE_COLOR: Record<Side, string> = { A: "#38bdf8", B: "#f59e0b" };
 type DropFx = "none" | "impact" | Extract<SfxId, "subdrop" | "explosion" | "airhorn" | "siren" | "laser">;
 type Settings = { len: Len; ing: Ingredients; drop: DropStyle; dropFx: DropFx; autoDrop: boolean; pumpDepth: number; pumpRel: (typeof RELEASES)[number]; pumpOnDrop: boolean };
 const DROP_FX: { id: DropFx; label: string; title: string }[] = [
-  { id: "none", label: "AUCUN", title: "Pas de son ajouté sur le drop" },
-  { id: "impact", label: "IMPACT", title: "Boum de sub et souffle pile sur le drop" },
-  { id: "subdrop", label: "SUB", title: "Sub qui plonge" },
-  { id: "explosion", label: "EXPLOSION", title: "Explosion de bruit" },
-  { id: "airhorn", label: "CORNE", title: "Corne de brume" },
-  { id: "siren", label: "SIRÈNE", title: "Sirène" },
-  { id: "laser", label: "LASER", title: "Laser" },
+  { id: "none", label: "Aucun", title: "Pas de son ajouté sur le drop" },
+  { id: "impact", label: "Impact", title: "Boum de sub et souffle pile sur le drop" },
+  { id: "subdrop", label: "Sub", title: "Sub qui plonge" },
+  { id: "explosion", label: "Explosion", title: "Explosion de bruit" },
+  { id: "airhorn", label: "Corne", title: "Corne de brume" },
+  { id: "siren", label: "Sirène", title: "Sirène" },
+  { id: "laser", label: "Laser", title: "Laser" },
 ];
 const OFF_ING: Ingredients = { filter: false, riser: false, bass: false, kick: false, roll: false, vocal: false, wash: false, gate: false, cymbal: false, snare: false };
 const RECIPES: { id: string; label: string; title: string; len: Len; ing: Partial<Ingredients>; drop: DropStyle; dropFx: DropFx }[] = [
-  { id: "house", label: "HOUSE", title: "Filtre, souffle et basse coupée sur 8 temps, retour classique avec impact", len: 8, ing: { filter: true, riser: true, bass: true }, drop: "classic", dropFx: "impact" },
-  { id: "techno", label: "TECHNO", title: "Kick coupé, son haché et souffle sur 16 temps, dernier temps muet, sub", len: 16, ing: { kick: true, gate: true, riser: true }, drop: "silence", dropFx: "subdrop" },
+  { id: "house", label: "House", title: "Filtre, souffle et basse coupée sur 8 temps, retour classique avec impact", len: 8, ing: { filter: true, riser: true, bass: true }, drop: "classic", dropFx: "impact" },
+  { id: "techno", label: "Techno", title: "Kick coupé, son haché et souffle sur 16 temps, dernier temps muet, sub", len: 16, ing: { kick: true, gate: true, riser: true }, drop: "silence", dropFx: "subdrop" },
   { id: "edm", label: "EDM", title: "Filtre, souffle, roulement, caisse claire et basse coupée sur 8 temps, explosion", len: 8, ing: { filter: true, riser: true, roll: true, snare: true, bass: true }, drop: "classic", dropFx: "explosion" },
-  { id: "trance", label: "TRANCE", title: "Lavage de réverbération, souffle, filtre et cymbale sur 32 temps, slam", len: 32, ing: { wash: true, riser: true, filter: true, cymbal: true }, drop: "slam", dropFx: "impact" },
-  { id: "hiphop", label: "HIP-HOP", title: "Voix en boucle et basse coupée sur 4 temps, frein vinyle et corne", len: 4, ing: { vocal: true, bass: true }, drop: "brake", dropFx: "airhorn" },
+  { id: "trance", label: "Trance", title: "Lavage de réverbération, souffle, filtre et cymbale sur 32 temps, slam", len: 32, ing: { wash: true, riser: true, filter: true, cymbal: true }, drop: "slam", dropFx: "impact" },
+  { id: "hiphop", label: "Hip-hop", title: "Voix en boucle et basse coupée sur 4 temps, frein vinyle et corne", len: 4, ing: { vocal: true, bass: true }, drop: "brake", dropFx: "airhorn" },
 ];
 const DEFAULTS: Settings = { len: 8, ing: { filter: true, riser: true, bass: true, kick: false, roll: false, vocal: false, wash: false, gate: false, cymbal: false, snare: false }, drop: "classic", dropFx: "none", autoDrop: true, pumpDepth: 0.6, pumpRel: 0.5, pumpOnDrop: false };
 function loadSettings(): Settings {
@@ -371,34 +371,33 @@ export function DancePanel({ engine }: { engine: DJEngine }) {
       case "idle": return canBuild ? "Prêt" : "Lance la platine (tempo requis)";
       case "armed": return "Départ au prochain temps";
       case "build": return `Montée · temps ${Math.min(cfg.len, Math.floor(view.done) + 1)} / ${cfg.len}`;
-      case "pre": return "DROP au prochain temps";
-      case "top": return "En haut · appuie sur DROP";
-      case "drop": return "DROP";
+      case "pre": return "Drop au prochain temps";
+      case "top": return "En haut · appuie sur Drop";
+      case "drop": return "Drop";
       default: return "";
     }
   })();
 
   return (
-    <div className="hw-panel hw-screwed flex flex-col gap-3 p-3">
-      <div className="hw-brushed rounded-lg flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+    <div className="hw-panel flex flex-col gap-3 p-3">
+      <div className="rounded-lg flex flex-wrap items-center justify-between gap-2 px-3 py-2">
         <div>
-          <div className="text-xs font-black tracking-[0.25em]" style={{ color }}>MONTÉE & DROP</div>
           <div className="text-[10px] text-neutral-400">Monte la tension sur N temps, puis le drop retombe pile sur le temps.</div>
         </div>
         <div className="flex items-center gap-2">
           <button
-            className={`hw-btn px-2 py-1 text-[11px] font-bold ${side === "A" ? "hw-btn-on" : ""}`}
+            className={`hw-btn px-2 ${side === "A" ? "hw-btn-on" : ""}`}
             style={{ ["--led" as string]: SIDE_COLOR.A }}
             onClick={() => changeSide("A")}
           >
-            PLATINE A
+            Platine A
           </button>
           <button
-            className={`hw-btn px-2 py-1 text-[11px] font-bold ${side === "B" ? "hw-btn-on" : ""}`}
+            className={`hw-btn px-2 ${side === "B" ? "hw-btn-on" : ""}`}
             style={{ ["--led" as string]: SIDE_COLOR.B }}
             onClick={() => changeSide("B")}
           >
-            PLATINE B
+            Platine B
           </button>
           <div className="text-[10px] font-mono text-neutral-400">{view.bpm ? view.bpm.toFixed(1) : "--"} BPM</div>
           <div className="flex gap-1">
@@ -407,9 +406,8 @@ export function DancePanel({ engine }: { engine: DJEngine }) {
                 key={i}
                 className={`rounded-full ${i === 0 ? "h-2.5 w-2.5" : "h-2 w-2"}`}
                 style={{
-                  backgroundColor: view.beat === i ? color : "#26262b",
-                  boxShadow: view.beat === i ? `0 0 6px ${color}` : "none",
-                }}
+                  backgroundColor: view.beat === i ? color : "var(--sk-lane)",
+                  boxShadow: view.beat === i ? `0 0 6px ${color}` : "none" }}
               />
             ))}
           </div>
@@ -417,11 +415,11 @@ export function DancePanel({ engine }: { engine: DJEngine }) {
       </div>
 
       <div className="hw-recess p-2 flex flex-wrap items-center gap-2">
-        <div className="text-[10px] font-bold tracking-[0.2em] text-neutral-500">RECETTES</div>
+        <div className="hw-cap">Recettes</div>
         {RECIPES.map((x) => (
           <button
             key={x.id}
-            className={`hw-btn px-2 py-1 text-[11px] font-bold ${cfg.len === x.len && cfg.drop === x.drop && cfg.dropFx === x.dropFx && sameIng(cfg.ing, { ...OFF_ING, ...x.ing }) ? "hw-btn-on" : ""}`}
+            className={`hw-btn px-2 ${cfg.len === x.len && cfg.drop === x.drop && cfg.dropFx === x.dropFx && sameIng(cfg.ing, { ...OFF_ING, ...x.ing }) ? "hw-btn-on" : ""}`}
             style={{ ["--led" as string]: color }}
             disabled={running}
             title={x.title}
@@ -432,11 +430,11 @@ export function DancePanel({ engine }: { engine: DJEngine }) {
         ))}
       </div>
       <div className="hw-recess p-2 flex flex-wrap items-center gap-2">
-        <div className="text-[10px] font-bold tracking-[0.2em] text-neutral-500">LONGUEUR</div>
+        <div className="hw-cap">Longueur</div>
         {LENGTHS.map((l) => (
           <button
             key={l}
-            className={`hw-btn px-2 py-1 text-[11px] font-bold ${cfg.len === l ? "hw-btn-on" : ""}`}
+            className={`hw-btn px-2 ${cfg.len === l ? "hw-btn-on" : ""}`}
             style={{ ["--led" as string]: color }}
             disabled={running}
             onClick={() => update({ len: l })}
@@ -446,11 +444,11 @@ export function DancePanel({ engine }: { engine: DJEngine }) {
         ))}
         <div className="text-[11px]">temps</div>
         <div className="h-6 w-px bg-white/10" />
-        <div className="text-[10px] font-bold tracking-[0.2em] text-neutral-500">MONTÉE</div>
+        <div className="hw-cap">Montée</div>
         {INGREDIENTS.map(({ id, label, title, stems }) => (
           <button
             key={id}
-            className={`hw-btn px-2 py-1 text-[11px] font-bold ${cfg.ing[id] ? "hw-btn-on" : ""}`}
+            className={`hw-btn px-2 ${cfg.ing[id] ? "hw-btn-on" : ""}`}
             style={{ ["--led" as string]: color }}
             disabled={running || (stems && !deck.stemsActive)}
             title={stems && !deck.stemsActive ? "Active les stems de la platine pour cet ingrédient" : title}
@@ -462,11 +460,11 @@ export function DancePanel({ engine }: { engine: DJEngine }) {
       </div>
 
       <div className="hw-recess p-2 flex flex-wrap items-center gap-2">
-        <div className="text-[10px] font-bold tracking-[0.2em] text-neutral-500">DROP</div>
+        <div className="hw-cap">Drop</div>
         {DROPS.map(({ id, label, title }) => (
           <button
             key={id}
-            className={`hw-btn px-2 py-1 text-[11px] font-bold ${cfg.drop === id ? "hw-btn-on" : ""}`}
+            className={`hw-btn px-2 ${cfg.drop === id ? "hw-btn-on" : ""}`}
             style={{ ["--led" as string]: color }}
             disabled={running || ((id === "swap" || id === "double") && !other.audioBuffer)}
             title={(id === "swap" || id === "double") && !other.audioBuffer ? `Charge un morceau sur la platine ${side === "A" ? "B" : "A"} pour ${id === "swap" ? "basculer" : "doubler"}` : title}
@@ -477,21 +475,21 @@ export function DancePanel({ engine }: { engine: DJEngine }) {
         ))}
         <div className="h-6 w-px bg-white/10" />
         <button
-          className={`hw-btn px-2 py-1 text-[11px] font-bold ${cfg.autoDrop ? "hw-btn-on" : ""}`}
+          className={`hw-btn px-2 ${cfg.autoDrop ? "hw-btn-on" : ""}`}
           style={{ ["--led" as string]: color }}
           title="À la fin de la montée, le drop part tout seul sur le temps"
           onClick={() => flip("autoDrop")}
         >
-          DROP AUTO
+          Drop auto
         </button>
       </div>
 
       <div className="hw-recess p-2 flex flex-wrap items-center gap-2">
-        <div className="text-[10px] font-bold tracking-[0.2em] text-neutral-500">SON AU DROP</div>
+        <div className="hw-cap">Son au drop</div>
         {DROP_FX.map(({ id, label, title }) => (
           <button
             key={id}
-            className={`hw-btn px-2 py-1 text-[11px] font-bold ${cfg.dropFx === id ? "hw-btn-on" : ""}`}
+            className={`hw-btn px-2 ${cfg.dropFx === id ? "hw-btn-on" : ""}`}
             style={{ ["--led" as string]: color }}
             onClick={() => update({ dropFx: id })}
             title={title}
@@ -508,8 +506,7 @@ export function DancePanel({ engine }: { engine: DJEngine }) {
             className="h-3 flex-1 rounded-sm"
             style={{
               backgroundColor: segColor(k, cfg.len),
-              opacity: k < Math.floor(beatsShown) ? 1 : k === Math.floor(beatsShown) && running ? 0.55 : 0.1,
-            }}
+              opacity: k < Math.floor(beatsShown) ? 1 : k === Math.floor(beatsShown) && running ? 0.55 : 0.1 }}
           />
         ))}
         <div className="text-[11px] font-bold w-44 text-right" style={{ color }}>{stateText}</div>
@@ -517,7 +514,7 @@ export function DancePanel({ engine }: { engine: DJEngine }) {
 
       <div className="grid grid-cols-[2fr_1fr] gap-2">
         <PerfPad
-          label={running ? "ANNULER" : "MONTÉE"}
+          label={running ? "Annuler" : "Montée"}
           sub={running ? "tout revient" : `${cfg.len} temps`}
           color={color}
           active={running}
@@ -526,7 +523,7 @@ export function DancePanel({ engine }: { engine: DJEngine }) {
           onDown={running ? cancelBuild : startBuild}
         />
         <PerfPad
-          label="DROP"
+          label="Drop"
           sub="sur le temps"
           color="#ef4444"
           lit={phase === "top" || phase === "pre"}
@@ -538,23 +535,23 @@ export function DancePanel({ engine }: { engine: DJEngine }) {
       </div>
 
       <div className="hw-recess p-2 flex flex-wrap items-center gap-3">
-        <div className="text-[11px] font-bold">POMPE</div>
+        <div className="hw-cap">Pompe</div>
         <div className="text-[10px] text-neutral-400">Les stems (sauf la batterie) respirent sur chaque temps</div>
         <button
-          className={`hw-btn px-2 py-1 text-[11px] font-bold ${pumpOn ? "hw-btn-on" : ""}`}
+          className={`hw-btn px-2 ${pumpOn ? "hw-btn-on" : ""}`}
           style={{ ["--led" as string]: color }}
           disabled={!deck.stemsActive}
           onClick={() => setPumpOn(!pumpOn)}
         >
-          {pumpOn ? "MARCHE" : "ARRÊT"}
+          {pumpOn ? "Marche" : "Arrêt"}
         </button>
         <button
-          className={`hw-btn px-2 py-1 text-[11px] font-bold ${cfg.pumpOnDrop ? "hw-btn-on" : ""}`}
+          className={`hw-btn px-2 ${cfg.pumpOnDrop ? "hw-btn-on" : ""}`}
           style={{ ["--led" as string]: color }}
           title="La pompe s'allume toute seule sur le drop"
           onClick={() => setCfg((c) => ({ ...c, pumpOnDrop: !c.pumpOnDrop }))}
         >
-          AU DROP
+          Au drop
         </button>
         <Knob
           label="Profondeur"
@@ -565,14 +562,13 @@ export function DancePanel({ engine }: { engine: DJEngine }) {
           onChange={(v) => update({ pumpDepth: v })}
           color={color}
           size={40}
-          led
           format={(v) => `${Math.round(v * 100)}%`}
         />
-        <div className="text-[10px] font-bold tracking-[0.2em] text-neutral-500">RELÂCHE</div>
+        <div className="hw-cap">Relâche</div>
         {RELEASES.map((r) => (
           <button
             key={r}
-            className={`hw-btn px-2 py-1 text-[11px] font-bold ${cfg.pumpRel === r ? "hw-btn-on" : ""}`}
+            className={`hw-btn px-2 ${cfg.pumpRel === r ? "hw-btn-on" : ""}`}
             style={{ ["--led" as string]: color }}
             onClick={() => update({ pumpRel: r })}
           >
@@ -582,14 +578,14 @@ export function DancePanel({ engine }: { engine: DJEngine }) {
         {!deck.stemsActive && (
           deck.stemReady ? (
             <button
-              className="hw-btn px-2 py-1 text-[11px] font-bold"
+              className="hw-btn px-2"
               style={{ ["--led" as string]: color }}
               onClick={() => deck.setStemsActive(true)}
             >
-              ACTIVER LES STEMS
+              Activer les stems
             </button>
           ) : (
-            <div className="text-[10px] text-amber-300">Prépare les stems de la platine {side} pour la pompe et la basse</div>
+            <div className="text-[10px] text-warn">Prépare les stems de la platine {side} pour la pompe et la basse</div>
           )
         )}
       </div>

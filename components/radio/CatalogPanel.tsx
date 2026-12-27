@@ -11,19 +11,14 @@ export interface CatalogPanelProps {
   onToggleCollection: (label: string, genre: Genre) => void;
 }
 
-const chip = (on: boolean) => ({
-  borderColor: on ? "var(--prep-accent)" : "var(--prep-line)",
-  backgroundColor: on ? "color-mix(in srgb, var(--prep-accent) 14%, transparent)" : "transparent",
-});
-
 // Radio by style (a style brings its typical artists) or by collection (a named list of songs).
 export function CatalogPanel({ kind, chosen, locked, onToggleStyle, onToggleCollection }: CatalogPanelProps) {
   const have = new Set(chosen.map((n) => n.toLowerCase()));
   return (
-    <section className="prep-card flex flex-col gap-3 p-4">
+    <section className="hw-panel flex flex-col gap-3 p-4">
       <div>
-        <h3 className="text-[11px] font-black uppercase tracking-[0.2em] text-neutral-200">{kind === "style" ? "Styles de musique" : kind === "zen" ? "Ambiances zen" : kind === "calm" ? "Piano calme" : "Collections"}</h3>
-        <p className="text-[12px] text-neutral-400">
+        <h3 className="hw-cap">{kind === "style" ? "Styles de musique" : kind === "zen" ? "Ambiances zen" : kind === "calm" ? "Piano calme" : "Collections"}</h3>
+        <p className="text-[12px] text-neutral-200">
           {kind === "style"
             ? "Touche un style : ses artistes typiques rejoignent ta liste (tu peux en retirer ou en ajouter). Touche-le encore pour les retirer."
             : kind === "zen"
@@ -38,7 +33,7 @@ export function CatalogPanel({ kind, chosen, locked, onToggleStyle, onToggleColl
           ? STYLES.map((st) => {
               const on = st.artists.every((a) => have.has(a.toLowerCase()));
               return (
-                <button key={st.key} type="button" aria-pressed={on} disabled={locked} onClick={() => onToggleStyle(st.artists, !on, st.genre)} className="flex items-center gap-1 rounded-full border px-3 py-1 text-[11px] font-semibold" style={chip(on)} title={st.artists.join(", ")}>
+                <button key={st.key} type="button" aria-pressed={on} disabled={locked} onClick={() => onToggleStyle(st.artists, !on, st.genre)} className={`hw-btn flex items-center gap-1 px-3 ${on ? "hw-btn-on" : ""}`} title={st.artists.join(", ")}>
                   {on && <Icon name="check" size={12} />}
                   {st.label}
                 </button>
@@ -47,10 +42,10 @@ export function CatalogPanel({ kind, chosen, locked, onToggleStyle, onToggleColl
           : (kind === "zen" ? ZEN_COLLECTIONS : kind === "calm" ? CALM_COLLECTIONS : COLLECTIONS).map((c) => {
               const on = have.has(c.label.toLowerCase());
               return (
-                <button key={c.key} type="button" aria-pressed={on} disabled={locked} onClick={() => onToggleCollection(c.label, c.genre)} className="flex items-center gap-1 rounded-full border px-3 py-1 text-[11px] font-semibold" style={chip(on)} title={`${c.songs.length} titres : ${c.songs.slice(0, 3).map((x) => x.title).join(", ")}...`}>
+                <button key={c.key} type="button" aria-pressed={on} disabled={locked} onClick={() => onToggleCollection(c.label, c.genre)} className={`hw-btn flex items-center gap-1 px-3 ${on ? "hw-btn-on" : ""}`} title={`${c.songs.length} titres : ${c.songs.slice(0, 3).map((x) => x.title).join(", ")}...`}>
                   {on && <Icon name="check" size={12} />}
                   {c.label}
-                  <span className="font-mono text-[10px]">{c.songs.length}</span>
+                  <span className="font-mono text-[12px]">{c.songs.length}</span>
                 </button>
               );
             })}

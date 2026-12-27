@@ -7,7 +7,7 @@ import { onDj, type DjEvent } from "./djEvents";
 import { Fatigue, bedFloor, crowdGain, jitter, nextRise, talkDuck, variedIndex } from "./crowdBrain";
 import { SyncVoice, loadLayer } from "./voiceLab";
 import type { StemMap } from "@/lib/stemAnalysis";
-
+import { onFreeMemory } from "@/lib/memory";
 
 export type CrowdEvent = { t: number; kind: "clap" | "cheer"; v: number };
 
@@ -291,8 +291,22 @@ export function synthTest(): void {
 }
 
 // ---- the player, one per deck
-export type CrowdOpts = { venue: VenueId; claps: boolean; cheers: boolean; sing: boolean };
-export const CROWD_DEFAULTS: CrowdOpts = { venue: "salle", claps: true, cheers: true, sing: true };
+export type CrowdOpts = { venue: VenueId; claps: boolean; cheers: boolean; sing: boolean; distance: number };
+export const CROWD_DEFAULTS: CrowdOpts = { venue: "salle", claps: true, cheers: true, sing: true, distance: 0.5 };
+
+// DISTANCE: where you stand relative to the venue. 0.5 is the venue as it is; towards 1 the crowd is further (darker, more room, less direct sound,
+// every shout arrives a little late as sound does), towards 0 it is right on you.
+export function crowdDistance(v: { lowpass: number; wet: number }, distance: number): { lowpass: number; wet: number; dry: number; pre: number } {
+  const d = Number.isFinite(distance) ? Math.max(0, Math.min(1, distance)) : 0.5;
+  const x = (d - 0.5) * 2; // -1 (on top of the crowd) .. +1 (far away)
+  const wet = Math.max(0.03, Math.min(0.92, v.wet * (1 + 0.9 * x)));
+  return {
+    lowpass: Math.max(1200, Math.min(16000, v.lowpass * Math.pow(2, -1.4 * x))),
+    wet,
+    dry: Math.max(0.15, 1 - 0.5 * wet - 0.25 * Math.max(0, x)),
+    pre: 0.15 * Math.max(0, x), // seconds: the longest a shout can arrive late
+  };
+}
 
 export class VirtualCrowd {
   level = 0;
@@ -389,9 +403,10 @@ export class VirtualCrowd {
   private applyVenue(): void {
     const v = VENUES[this.opts.venue], t = this.ctx.currentTime;
     this.room.buffer = makeReverbImpulse(this.ctx, v.room);
-    this.lowpass.frequency.setTargetAtTime(v.lowpass, t, 0.05);
-    this.dry.gain.setTargetAtTime(1 - 0.5 * v.wet, t, 0.05);
-    this.wet.gain.setTargetAtTime(v.wet * 1.5, t, 0.05);
+    const law = crowdDistance(v, this.opts.distance);
+    this.lowpass.frequency.setTargetAtTime(law.lowpass, t, 0.05);
+    this.dry.gain.setTargetAtTime(law.dry, t, 0.05);
+    this.wet.gain.setTargetAtTime(law.wet * 1.5, t, 0.05);
   }
 
   // the recordings of the venue, loaded once; the bed restarts on them when they arrive
@@ -423,12 +438,25 @@ export class VirtualCrowd {
       pan.pan.value = n === 1 ? 0 : -0.7 + (1.4 * k) / (n - 1);
       g.gain.value = 1 / Math.sqrt(n);
       src.connect(g).connect(pan).connect(this.bedGain);
+      if (n > 2) {
+        // each part of the crowd swells and fades on its own slow cycle, so the whole never sounds like one loop
+        const lfo = this.ctx.createOscillator(), depth = this.ctx.createGain();
+        lfo.frequency.value = 0.04 + 0.09 * Math.random();
+        depth.gain.value = 0.35 / Math.sqrt(n);
+        lfo.connect(depth).connect(g.gain);
+        lfo.start(this.ctx.currentTime + Math.random() * 8);
+        this.bedLfos.push(lfo);
+      }
       src.start(this.ctx.currentTime, Math.random() * buf.duration);
       this.beds.push(src);
     }
   }
 
+  private bedLfos: OscillatorNode[] = [];
+
   private stopBed(): void {
+    for (const l of this.bedLfos) { try { l.stop(); } catch { /* not started */ } l.disconnect(); }
+    this.bedLfos = [];
     for (const b of this.beds) { try { b.stop(); } catch { /* not started */ } b.disconnect(); }
     this.beds = [];
   }
@@ -501,17 +529,20 @@ export class VirtualCrowd {
     if (this.opts.venue !== venue) {
       this.applyVenue();
       if (this.level > 0) this.ensureKit();
-    }
+    } else if (p.distance !== undefined) this.applyVenue();
   }
 
   private play(buf: AudioBuffer, at: number, gain: number, rate = 1, offset = 0, len?: number, fadeIn = 0.004): void {
-    const src = this.ctx.createBufferSource(), g = this.ctx.createGain();
+    const src = this.ctx.createBufferSource(), g = this.ctx.createGain(), pan = this.ctx.createStereoPanner();
     src.buffer = buf;
     src.playbackRate.value = rate;
+    // each shout comes from somewhere in the crowd (a random place) and, from afar, arrives a little late
+    pan.pan.value = (Math.random() * 2 - 1) * 0.8;
+    at += crowdDistance(VENUES[this.opts.venue], this.opts.distance).pre * Math.random();
     g.gain.setValueAtTime(0, at);
     g.gain.linearRampToValueAtTime(gain, at + fadeIn);
     if (len) g.gain.setTargetAtTime(0, at + fadeIn, len / 4);
-    src.connect(g).connect(this.venueIn);
+    src.connect(g).connect(pan).connect(this.venueIn);
     src.start(at, offset, len);
   }
 
@@ -649,11 +680,11 @@ export class VirtualCrowd {
 }
 
 // ---- real crowds: CC0 recordings from BigSoundBank (Joseph Sardin), one set per venue
-export type VenueId = "club" | "salle" | "stade" | "plein";
+export type VenueId = "club" | "salle" | "stade" | "plein" | "arene";
 export type Venue = { label: string; hint: string; beds: string[]; layers: number; applause: string; cheers: string[]; room: number; wet: number; lowpass: number };
 export const VENUES: Record<VenueId, Venue> = {
   club: {
-    label: "CLUB",
+    label: "Club",
     hint: "Petite salle, 200 personnes tout près",
     beds: ["3515"],
     layers: 1,
@@ -664,7 +695,7 @@ export const VENUES: Record<VenueId, Venue> = {
     lowpass: 12000
   },
   salle: {
-    label: "SALLE",
+    label: "Salle",
     hint: "Salle de concert, 2 000 personnes",
     beds: ["3516", "0642"],
     layers: 2,
@@ -675,7 +706,7 @@ export const VENUES: Record<VenueId, Venue> = {
     lowpass: 9000
   },
   stade: {
-    label: "STADE",
+    label: "Stade",
     hint: "Stade, 30 000 personnes, immense et lointain",
     beds: ["3515", "3516", "0642", "0825"],
     layers: 4,
@@ -685,8 +716,19 @@ export const VENUES: Record<VenueId, Venue> = {
     wet: 0.55,
     lowpass: 5000
   },
+  arene: {
+    label: "Arène",
+    hint: "Foule massive vue de loin : 80 000 personnes, toutes les voix à la fois, très grande salle",
+    beds: ["3515", "3516", "0642", "0825"],
+    layers: 8,
+    applause: "0021",
+    cheers: ["2480", "2484", "2485", "2487", "0236", "0237"],
+    room: 6.5,
+    wet: 0.7,
+    lowpass: 3600
+  },
   plein: {
-    label: "PLEIN AIR",
+    label: "Plein air",
     hint: "Festival en plein air, presque sans écho",
     beds: ["3516", "0825"],
     layers: 3,
@@ -733,6 +775,7 @@ export function normalizeRms(chs: Float32Array[], targetDb: number): void {
 }
 
 const clipCache = new Map<string, Promise<AudioBuffer | null>>();
+onFreeMemory(() => clipCache.clear()); // the clips are decoded again the next time the crowd plays them
 
 export function loadClip(ctx: BaseAudioContext, id: string, loop?: [number, number]): Promise<AudioBuffer | null> {
   const key = id + (loop ? ":loop" : "");
@@ -797,6 +840,13 @@ export function kitTest(): void {
   const a = [new Float32Array([0.5, -0.5, 0.5, -0.5])];
   normalizeRms(a, -20);
   if (Math.abs(Math.abs(a[0][0]) - 0.1) > 1e-6) throw new Error("rms");
+  // distance: the venue as it is at 0.5, darker and wetter and later when further, drier and closer when nearer
+  const base = { lowpass: 9000, wet: 0.35 }, mid = crowdDistance(base, 0.5), far = crowdDistance(base, 1), near = crowdDistance(base, 0);
+  if (mid.lowpass !== 9000 || Math.abs(mid.wet - 0.35) > 1e-9 || mid.pre !== 0) throw new Error("crowd distance middle");
+  if (!(far.lowpass < mid.lowpass && far.wet > mid.wet && far.dry < mid.dry && far.pre > 0)) throw new Error("crowd distance far");
+  if (!(near.lowpass > mid.lowpass && near.wet < mid.wet && near.pre === 0)) throw new Error("crowd distance near");
+  if (crowdDistance(base, Number.NaN).lowpass !== 9000 || crowdDistance({ lowpass: 100, wet: 5 }, 1).wet > 0.92) throw new Error("crowd distance bounds");
+  if (VENUES.arene.layers < 6 || VENUES.arene.lowpass >= VENUES.stade.lowpass || VENUES.arene.room <= VENUES.stade.room) throw new Error("the arena is the biggest, furthest venue");
   for (const v of VENUE_IDS.map((k) => VENUES[k])) if (v.layers < 1 || !v.beds.length || !v.cheers.length || v.wet < 0 || v.wet > 1) throw new Error("venue");
 }
 
@@ -858,6 +908,7 @@ export const ROAR_IDS: Record<VenueId, string[]> = {
   salle: ["fs645337", "fs455660", "fs242861"],
   stade: ["fs348978", "fs629884", "fs480725", "fs160493"],
   plein: ["fs242861", "fs455660", "fs645337"],
+  arene: ["fs348978", "fs629884", "fs480725", "fs160493", "fs242861"],
 };
 export const BUILD_ID = "fs730908";
 export type HypeKit = { hype: Hype[]; roars: Hype[]; build: Hype | null };

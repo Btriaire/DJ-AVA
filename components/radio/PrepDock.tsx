@@ -36,16 +36,16 @@ export function PrepDock({ rows, wait, canPrepare, onPrepareAll, queuedStems, on
     <section
       aria-label="Préparation de l'émission"
       aria-live="polite"
-      className="prep-card sticky top-2 z-30 flex flex-col gap-3 p-4"
-      style={{ borderColor: running ? "var(--prep-accent)" : undefined, boxShadow: running ? "0 0 0 1px var(--prep-accent), 0 12px 40px color-mix(in srgb, var(--prep-accent) 22%, transparent)" : undefined }}
+      className="hw-panel sticky top-2 z-30 flex flex-col gap-3 p-4"
+      style={{ borderColor: running ? "var(--sk-led)" : undefined, boxShadow: running ? "0 0 0 1px var(--sk-led), 0 12px 40px color-mix(in srgb, var(--sk-led) 22%, transparent)" : undefined }}
     >
       <div className="flex flex-wrap items-center gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#05070a]" style={{ background: finished ? "#34d399" : "var(--prep-accent)" }}>
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#05070a]" style={{ background: finished ? "#34d399" : "var(--sk-led)" }}>
           <Icon name={finished ? "check" : "bolt"} size={20} className={running ? "animate-pulse" : ""} />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="text-[15px] font-black text-neutral-100">{rows.length === 0 ? "Préparer l'émission" : running ? "Préparation en cours" : "Émission préparée"}</h2>
-          <p className="text-[12px] text-neutral-400">
+          <h2 className="text-[14px] font-black text-neutral-100">{rows.length === 0 ? "Préparer l'émission" : running ? "Préparation en cours" : "Émission préparée"}</h2>
+          <p className="text-[12px] text-neutral-200">
             {rows.length === 0
               ? "Télécharge les titres, fabrique la voix du DJ : l'émission démarre ensuite sans attente."
               : running
@@ -53,9 +53,9 @@ export function PrepDock({ rows, wait, canPrepare, onPrepareAll, queuedStems, on
                 : "Tout est prêt : lance le relais quand tu veux."}
           </p>
         </div>
-        {rows.length > 0 && <div className="font-mono text-3xl font-black tabular-nums" style={{ color: finished ? "#34d399" : "var(--prep-accent)" }}>{`${pct} %`}</div>}
+        {rows.length > 0 && <div className="font-mono text-3xl font-black tabular-nums" style={{ color: finished ? "#34d399" : "var(--sk-led)" }}>{`${pct} %`}</div>}
         {canPrepare && (
-          <button type="button" className="prep-btn-accent flex items-center gap-1.5 px-4 py-2 text-xs font-black" onClick={onPrepareAll}>
+          <button type="button" className="hw-go flex items-center gap-1.5 px-4" onClick={onPrepareAll}>
             <Icon name="bolt" size={14} />
             Tout préparer
           </button>
@@ -73,16 +73,16 @@ export function PrepDock({ rows, wait, canPrepare, onPrepareAll, queuedStems, on
                   <span className="text-[13px] font-bold text-neutral-100">{r.label}</span>
                   <span className="ml-auto font-mono text-[13px] font-black tabular-nums" style={{ color: col }}>{`${Math.min(r.done, r.total)} / ${r.total}`}</span>
                 </div>
-                <div className="h-3 overflow-hidden rounded-full bg-[var(--prep-line)]" role="progressbar" aria-label={r.label} aria-valuemin={0} aria-valuemax={r.total} aria-valuenow={Math.min(r.done, r.total)}>
+                <div className="h-3 overflow-hidden rounded-full bg-line" role="progressbar" aria-label={r.label} aria-valuemin={0} aria-valuemax={r.total} aria-valuenow={Math.min(r.done, r.total)}>
                   <div
                     className={`h-full rounded-full transition-[width] duration-700 ${r.state === "running" ? "animate-pulse" : ""}`}
                     style={{ width: `${Math.max(share * 100, r.state === "running" ? 4 : 0)}%`, background: col }}
                   />
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <div className="text-[11px]" style={{ color: r.state === "warn" ? "#f87171" : "#9ca3af" }}>{r.detail}</div>
+                  <div className="text-[12px]" style={{ color: r.state === "warn" ? "#f87171" : "var(--sk-soft)" }}>{r.detail}</div>
                   {r.action && (
-                    <button type="button" onClick={r.action.onClick} disabled={r.action.disabled} title={r.action.title} className="prep-btn-accent prep-tap ml-auto px-2.5 py-1 text-[11px] disabled:opacity-40">
+                    <button type="button" onClick={r.action.onClick} disabled={r.action.disabled} title={r.action.title} className="hw-go prep-tap ml-auto px-2.5">
                       {r.action.label}
                     </button>
                   )}
@@ -94,13 +94,13 @@ export function PrepDock({ rows, wait, canPrepare, onPrepareAll, queuedStems, on
       )}
 
       {wait && (
-        <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[12px] text-amber-200">
+        <div className="flex items-center gap-2 rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-[12px] text-warn">
           <Icon name="refresh" size={13} />
           {wait}
         </div>
       )}
       {queuedStems > 0 && (
-        <button type="button" className="prep-btn-ghost flex items-center gap-1.5 self-start px-3 py-1.5 text-[11px]" onClick={onCancelStems}>
+        <button type="button" className="hw-btn flex items-center gap-1.5 self-start px-3" onClick={onCancelStems}>
           <Icon name="x" size={12} />
           {`Annuler les ${queuedStems} stems en file`}
         </button>

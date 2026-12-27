@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { loadLibrary, uid, type LibTrack } from "@/lib/library";
-import { RadioHero } from "./RadioHero";
+import { OneClick } from "../OneClick";
 import {
   cancelPrep,
   enqueuePrep,
@@ -31,16 +31,17 @@ import {
   updateShow,
   wantedCount,
   DEFAULT_PREFS,
+  DURATION_CHOICES,
+  MAX_ARTISTS,
   type RadioPrefs,
   type StationsData,
 } from "@/lib/radio";
 import { ARC_LABEL, durationLabel } from "@/lib/setWizard";
-import { Icon, StatTile, stemInfoFrom } from "../prep/parts";
-import { Journey, type JourneyStep } from "../prep/Journey";
+import { Icon, Mosaic, stemInfoFrom } from "../prep/parts";
 import { AdvancedPanel } from "./AdvancedPanel";
 import { ClassicalPanel } from "./ClassicalPanel";
 import { CatalogPanel } from "./CatalogPanel";
-import { TopicBox } from "./TopicBox";
+import { IDEAS, isTopic } from "@/lib/radioPick";
 import { curatedFor } from "@/lib/styles";
 import { PrepDock, type PrepRow } from "./PrepDock";
 import { padJob, padReady, runStemsPad, subscribePadJob } from "@/lib/stemsPadPrep";
@@ -51,7 +52,10 @@ import { ArtistsPanel } from "./ArtistsPanel";
 import { StationBar } from "./StationBar";
 import { ProgramPanel } from "./ProgramPanel";
 import { RunPanel } from "./RunPanel";
+import { RadioHero } from "./RadioHero";
+import { RadioSearch } from "./RadioSearch";
 import { ShowCard } from "./ShowCard";
+import "./radio.css";
 
 const ACCENTS = [
   "#22d3ee",
@@ -68,7 +72,9 @@ export type RadioDest = "relay" | "A" | "B" | "open";
 // (lib/radio.ts), so leaving this view does not stop them.
 export default function RadioView({
   onLaunchSet,
+  onOpenSets,
 }: {
+  onOpenSets?: () => void;
   onLaunchSet?: (dest: RadioDest, playlistId: string) => void;
 }) {
   // several radios: each station has its own artists and settings; `prefs` is the one on screen
@@ -100,7 +106,7 @@ export default function RadioView({
 
   const busy = radio.phase === "search" || radio.phase === "analyze";
   // once a radio has been launched the setup folds into a one-line summary, the results take the screen
-  const [folded, setFolded] = useState(false);
+  const [folded, setFolded] = useState(false), [quick, setQuick] = useState(false);
   const setupVisible = !folded || radio.phase === "idle";
 
   // a finished radio brings its sets into view
@@ -323,20 +329,22 @@ export default function RadioView({
   };
 
   // several names typed in one go are added one after the other: each call must see the previous ones
-  const addMany = (names: string[], extra: Partial<RadioPrefs> = {}) => {
+  const addMany = (names: string[], extra: Partial<RadioPrefs> = {}, topics: ReadonlySet<string> = new Set()) => {
     const have = new Set(prefs.artists.map((a) => a.name.toLowerCase()));
     const fresh = names
       .map((n) => n.replace(/\s+/g, " ").trim().slice(0, 60))
       .filter(
         (n) => n && !have.has(n.toLowerCase()) && have.add(n.toLowerCase()),
       )
-      .slice(0, 24 - prefs.artists.length);
+      .slice(0, MAX_ARTISTS - prefs.artists.length);
+    const asked = new Set(names.map((n) => n.replace(/\s+/g, " ").trim().toLowerCase()).filter(Boolean)).size;
+    if (fresh.length >= 2 || asked > fresh.length) flash(`${fresh.length} ajouté(s)${asked > fresh.length ? ` sur ${asked} (doublons écartés${prefs.artists.length + fresh.length >= MAX_ARTISTS ? ", radio pleine" : ""})` : ""}`);
     if (fresh.length || Object.keys(extra).length)
       change({
         ...extra,
         artists: [
           ...prefs.artists,
-          ...fresh.map((name) => ({ id: uid(), name, love: 2 as const })),
+          ...fresh.map((name) => ({ id: uid(), name, love: 2 as const, ...(topics.has(name) && { topic: true }) })),
         ],
       });
   };
@@ -351,25 +359,20 @@ export default function RadioView({
     analysis: "none",
     dj: { ...prefs.dj, genre: m, force: 1, blend: m === "zen" ? "xlong" : "long", stems: "off", voice: "off" },
   });
-  // A style or a mood typed instead of an artist. A style the app knows brings its best-known songs or artists (lists
-  // made for that); any other word is searched by popularity.
-  const addTopic = (name: string) => {
-    const hit = curatedFor(name);
-    if (hit.collections.length) {
-      const kind = hit.collections[0].genre;
-      const labels = hit.collections.map((c) => c.label);
-      addMany(labels, kind === "zen" || kind === "calm" ? gentlePatch(kind) : { dj: { ...prefs.dj, genre: kind } });
-      flash(`« ${name} » : ${labels.length} liste(s) des titres les plus connus ajoutée(s)`);
-      return;
+  // What is typed: names of artists, or styles. A style the app knows brings its best-known songs or artists (lists
+  // made for that); any other one is searched by popularity. All in one change: the last one would erase the others.
+  const addWords = (words: string[]) => {
+    const names: string[] = [], topics = new Set<string>(), told: string[] = [];
+    let extra: Partial<RadioPrefs> = {};
+    for (const w of words) {
+      if (classical || !isTopic(w)) { names.push(w); continue; }
+      const hit = curatedFor(w), kind = hit.collections[0]?.genre;
+      if (kind) { names.push(...hit.collections.map((c) => c.label)); extra = kind === "zen" || kind === "calm" ? gentlePatch(kind) : { ...extra, dj: { ...prefs.dj, genre: kind } }; told.push(`« ${w} » : ${hit.collections.length} liste(s) de titres connus`); }
+      else if (hit.style) { names.push(...hit.style.artists.slice(0, 5)); extra = { ...extra, dj: { ...prefs.dj, genre: hit.style.genre } }; told.push(`« ${hit.style.label} » : ses artistes les plus connus`); }
+      else { const n = w.slice(0, 60); names.push(n); topics.add(n); }
     }
-    if (hit.style) {
-      addMany(hit.style.artists.slice(0, 5), { dj: { ...prefs.dj, genre: hit.style.genre } });
-      flash(`« ${hit.style.label} » : ses artistes les plus connus sont ajoutés`);
-      return;
-    }
-    if (prefs.artists.some((a) => a.name.toLowerCase() === name.toLowerCase()) || prefs.artists.length >= 24) return;
-    change({ artists: [...prefs.artists, { id: uid(), name: name.slice(0, 60), love: 2 as const, topic: true }] });
-    flash(`« ${name} » ajouté : la radio prendra les titres les plus écoutés pour ce style`);
+    addMany(names, extra, topics);
+    if (told.length) flash(`Ajouté. ${told.join(", ")}`);
   };
 
   // the radio looks for 2 spare songs per artist: the sets keep the best chains among them
@@ -383,6 +386,11 @@ export default function RadioView({
         lib.tracks,
         prefs.artists.map((a) => a.name),
       ),
+    [lib.tracks, prefs.artists],
+  );
+
+  const libraryAll = useMemo(
+    () => suggestArtists(lib.tracks, prefs.artists.map((a) => a.name), 500),
     [lib.tracks, prefs.artists],
   );
 
@@ -540,64 +548,6 @@ export default function RadioView({
     const n = await moreOfArtist(artistId);
     flash(n > 0 ? `${name} : ${n} titre(s) ajouté(s)` : `${name} : aucun autre titre trouvé pour l'instant`);
   };
-  const flags = [
-    prefs.artists.length > 0,
-    radio.phase !== "idle",
-    radio.phase === "done" || radio.phase === "cancelled",
-    radio.shows.length > 0,
-    dockDone,
-  ];
-  const current = flags.findIndex((f) => !f);
-  const st = (k: number): JourneyStep["state"] =>
-    flags[k] ? "done" : k === current ? "current" : "todo";
-  const steps: JourneyStep[] = [
-    {
-      key: "artists",
-      label: "Tes artistes",
-      detail: prefs.artists.length
-        ? `${prefs.artists.length} artiste(s)`
-        : "qui aimes-tu ?",
-      state: st(0),
-      onClick: () => setFolded(false),
-    },
-    {
-      key: "program",
-      label: "Programme",
-      detail: `${ARC_LABEL[prefs.arc]} · ${durationLabel(prefs.durationMin)}`,
-      state: st(1),
-      onClick: () => setFolded(false),
-    },
-    {
-      key: "run",
-      label: "Recherche et analyse",
-      detail: items.length
-        ? `${analysed}/${items.length} analysés`
-        : "YouTube, tempo, tonalité",
-      state: st(2),
-      onClick: radio.phase === "idle" ? undefined : () => scrollTo("radio-run"),
-    },
-    {
-      key: "shows",
-      label: "Émissions",
-      detail: radio.shows.length
-        ? `${radio.shows.length} set(s) composé(s)`
-        : "sets qui s'enchaînent",
-      state: st(3),
-      onClick: radio.shows.length ? () => scrollTo("radio-shows") : undefined,
-    },
-    {
-      key: "prep",
-      label: "Préparation",
-      detail: dockRows.length
-        ? dockDone
-          ? "tout est prêt"
-          : `${dockPct} % prêt`
-        : "audio, voix, stems",
-      state: st(4),
-      onClick: radio.shows.length ? () => scrollTo("radio-prep") : undefined,
-    },
-  ];
-
   const tracksOf = (ids: string[]) =>
     ids.map((id) => byId.get(id)).filter((t): t is LibTrack => !!t);
   const move = (key: string, ids: string[], i: number, dir: -1 | 1) => {
@@ -613,51 +563,30 @@ export default function RadioView({
   };
 
   return (
-    <div className="prep hw-screwed hw-panel flex flex-1 flex-col gap-4 p-4 sm:p-5">
-      <header className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
-        <div className="min-w-[220px]">
-          <h1 className="text-base font-black uppercase tracking-[0.25em] text-neutral-100">
-            Radio-AVA
-          </h1>
-          <p className="mt-0.5 max-w-xl text-[11px] text-neutral-500">
-            Donne tes artistes préférés : la radio cherche leurs titres sur
-            YouTube, analyse le tempo et la tonalité, puis compose des sets qui
-            s&apos;enchaînent bien.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2 xl:max-w-[640px] xl:flex-1">
-          <StatTile
-            label="Artistes"
-            value={String(prefs.artists.length)}
-            sub={prefs.artists.length ? "dans ta radio" : "à ajouter"}
-            color="var(--prep-accent)"
-          />
-          <StatTile
-            label="Titres trouvés"
-            value={String(items.length)}
-            sub="sur YouTube"
-            color="#a78bfa"
-          />
-          <StatTile
-            label="Analysés"
-            value={`${analysed}/${items.length}`}
-            sub="tempo et tonalité"
-            color="#34d399"
-            meter={items.length ? analysed / items.length : 0}
-          />
-          <StatTile
-            label="Émissions"
-            value={String(radio.shows.length)}
-            sub={
-              radio.shows.length ? "prêtes à jouer" : "aucune pour l'instant"
-            }
-            color="#ffcc00"
-          />
-        </div>
-      </header>
+    <div className="prep hw-panel flex flex-1 flex-col gap-4 p-4 sm:p-5">
+      <RadioHero
+        name={station.name}
+        artists={prefs.artists.length}
+        summary={`${prefs.artists.length} dans ta radio · ${ARC_LABEL[prefs.arc]} · ${durationLabel(prefs.durationMin)} · ${wantedTotal} titres à chercher, environ ${Math.max(1, Math.round(wantedTotal / 12))} min`}
+        facts={`${radio.shows.length} émission${radio.shows.length > 1 ? "s" : ""} · ${items.length} titres trouvés · ${analysed} analysés${dockRows.length ? ` · préparation ${dockDone ? "terminée" : `${dockPct} %`}` : ""}`}
+        busy={busy}
+        progress={radio.phase === "analyze" && items.length ? `${analysed} titres analysés sur ${items.length}` : "Je cherche les titres sur YouTube…"}
+        ratio={items.length ? analysed / items.length : 0}
+        shows={radio.shows.length}
+        prepDone={dockDone}
+        canSend={!!onLaunchSet}
+        setupVisible={setupVisible}
+        cover={allIds.length > 0 && <Mosaic tracks={tracksOf(allIds).slice(0, 4)} size={112} accent="var(--sk-led)" />}
+        onLaunch={(fresh) => launch(fresh)}
+        onCancel={cancelRadio}
+        onEdit={() => setFolded(false)}
+        onPlayFirst={() => { const k = radio.shows[0]?.key; if (k) send(k, "relay"); }}
+        onSeeShows={() => scrollTo("radio-shows")}
+        onPrepareAll={() => void prepareAll()}
+      />
 
-      <RadioHero tracks={lib.tracks} playlists={lib.playlists} onLaunch={onLaunchSet ? (id) => onLaunchSet("relay", id) : undefined} />
-
+      <div className="hw-panel flex flex-col gap-3 p-3.5">
+        {setupVisible && <RadioSearch composer={classical} library={libraryAll.map((x) => x.name)} locked={busy} full={prefs.artists.length >= MAX_ARTISTS} onAdd={addWords} />}
       <StationBar
         stations={book.stations.map((st) => ({
           id: st.id,
@@ -679,22 +608,20 @@ export default function RadioView({
         onDuplicate={duplicateStation}
         onDelete={deleteStation}
       />
-
-      <Journey steps={steps} />
+      </div>
 
       {setupVisible ? (
-        <div className="flex flex-col gap-4">
-          <div className="prep-card flex flex-col gap-3 p-3">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <span className="text-[10px] font-black uppercase tracking-[0.2em] text-neutral-500">
-                Type de radio
-              </span>
-              <div className="prep-seg" role="group" aria-label="Type de radio">
-                <button type="button" aria-pressed={prefs.mode === "artists"} disabled={busy} onClick={() => change({ mode: "artists", dj: normalDj(prefs.dj) })}>
+        <div className="ra-cols">
+          <div className="flex min-w-0 flex-col gap-4">
+            <section className="hw-panel flex flex-col gap-3 p-3.5" aria-label="Trouver des idées">
+              <h2 className="hw-cap">Trouver des idées</h2>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Type de radio">
+                <button type="button" className="hw-btn inline-flex items-center gap-1.5 px-3" aria-pressed={prefs.mode === "artists"} disabled={busy} onClick={() => change({ mode: "artists", dj: normalDj(prefs.dj) })}>
                   Artistes
                 </button>
                 <button
                   type="button"
+                  className="hw-btn inline-flex items-center gap-1.5 px-3"
                   aria-pressed={prefs.mode === "style"}
                   disabled={busy}
                   onClick={() => {
@@ -707,6 +634,7 @@ export default function RadioView({
                 </button>
                 <button
                   type="button"
+                  className="hw-btn inline-flex items-center gap-1.5 px-3"
                   aria-pressed={prefs.mode === "collection"}
                   disabled={busy}
                   onClick={() => {
@@ -719,6 +647,7 @@ export default function RadioView({
                 </button>
                 <button
                   type="button"
+                  className="hw-btn inline-flex items-center gap-1.5 px-3"
                   aria-pressed={prefs.mode === "zen"}
                   disabled={busy}
                   onClick={() => {
@@ -731,6 +660,7 @@ export default function RadioView({
                 </button>
                 <button
                   type="button"
+                  className="hw-btn inline-flex items-center gap-1.5 px-3"
                   aria-pressed={prefs.mode === "calm"}
                   disabled={busy}
                   onClick={() => {
@@ -743,6 +673,7 @@ export default function RadioView({
                 </button>
                 <button
                   type="button"
+                  className="hw-btn inline-flex items-center gap-1.5 px-3"
                   aria-pressed={classical}
                   disabled={busy}
                   onClick={() => {
@@ -763,117 +694,19 @@ export default function RadioView({
                   Musique classique
                 </button>
               </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <span className="text-[10px] font-black uppercase tracking-[0.2em] text-neutral-500">Création de la liste</span>
-              <div className="prep-seg" role="group" aria-label="Création de la liste">
-                <button type="button" aria-pressed={prefs.analysis === "full"} disabled={busy} onClick={() => change({ analysis: "full" })} title="Mesure le tempo et la tonalité : les sets s'enchaînent au mieux">
-                  Avec analyse
-                </button>
-                <button type="button" aria-pressed={prefs.analysis === "none"} disabled={busy} onClick={() => change({ analysis: "none" })} title="Instantané : les titres sont alternés entre artistes, sans mesurer tempo ni tonalité (tu peux analyser après)">
-                  Sans analyse
-                </button>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <span className="text-[10px] font-black uppercase tracking-[0.2em] text-neutral-500">
-                Type de titres
-              </span>
-              <div
-                className="prep-seg"
-                role="group"
-                aria-label="Type de titres"
-              >
-                {(
-                  [
-                    ["studio", "Studio"],
-                    ["live", "Live / concert"],
-                    ["instrumental", "Instrumental"],
-                    ["acapella", "Voix seule"],
-                    ["acoustic", "Acoustique"],
-                  ] as const
-                ).map(([k, label]) => (
-                  <button
-                    key={k}
-                    type="button"
-                    aria-pressed={prefs.content === k}
-                    disabled={busy}
-                    onClick={() => change({ content: k })}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <p className="text-[11px] text-neutral-500">
-              {prefs.content === "live"
-                ? "Enregistrements de concerts : plus longs, le tempo est moins régulier, l'analyse est moins sûre."
-                : prefs.content === "instrumental"
-                  ? "Versions sans chant (les karaokés sont écartés)."
-                  : prefs.content === "acapella"
-                    ? "Voix seule, sans musique : pas de tempo fiable, les enchaînements se font surtout à la tonalité."
-                    : prefs.content === "acoustic"
-                      ? "Versions acoustiques et unplugged."
-                      : "Versions studio officielles."}
-            </p>
-          </div>
-          <div
-            className={`${gentleCatalog ? "hidden" : "flex"} flex-wrap items-stretch gap-2`}
-            role="group"
-            aria-label="Ambiances rapides"
-          >
-            <span className="flex items-center px-1 text-[10px] font-black uppercase tracking-[0.2em] text-neutral-500">
-              Ambiances
-            </span>
-            {moods.map((m) => (
-              <button
-                key={m.key}
-                type="button"
-                disabled={busy}
-                onClick={() => applyMood(m)}
-                title={m.hint}
-                className="prep-btn-ghost flex flex-col items-start px-3 py-1.5 text-left disabled:opacity-40"
-              >
-                <span className="text-xs font-bold text-neutral-100">
-                  {m.label}
-                </span>
-                <span className="text-[10px] text-neutral-500">{m.hint}</span>
-              </button>
-            ))}
-          </div>
-          <div className="grid items-start gap-4 lg:grid-cols-2">
-            <div className="flex flex-col gap-4">
               {!classical && (
-                <TopicBox mode={prefs.mode as "artists" | "style" | "collection" | "zen" | "calm"} chosen={prefs.artists.map((a) => a.name)} locked={busy} onAdd={addTopic} />
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Styles à essayer">
+                  {IDEAS[prefs.mode as keyof typeof IDEAS].map((t) => <button key={t} type="button" className="hw-btn px-3" disabled={busy || prefs.artists.some((a) => a.name.toLowerCase() === t.toLowerCase())} onClick={() => addWords([t])}>{t}</button>)}
+                </div>
               )}
-              <ArtistsPanel
-                variant={classical ? "composer" : prefs.mode === "collection" || gentleCatalog ? "collection" : "artist"}
-                onRegenerate={
-                  radio.phase === "done" || radio.phase === "cancelled"
-                    ? (id) => void regen(id)
-                    : undefined
-                }
-                onMore={
-                  radio.phase === "done" || radio.phase === "cancelled"
-                    ? (id) => void more(id)
-                    : undefined
-                }
-                artists={prefs.artists}
-                suggestions={suggestions}
-                locked={busy}
-                onAdd={addMany}
-                onRemove={(id) =>
-                  change({ artists: prefs.artists.filter((a) => a.id !== id) })
-                }
-                onLove={(id, love) =>
-                  change({
-                    artists: prefs.artists.map((a) =>
-                      a.id === id ? { ...a, love } : a,
-                    ),
-                  })
-                }
-                onClear={() => change({ artists: [] })}
-              />
+              {!classical && suggestions.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Dans ta bibliothèque">
+                  <span className="mr-1 text-[13px] text-neutral-200">Chez toi</span>
+                  {suggestions.map((x) => <button key={x.name} type="button" className="hw-btn px-3" disabled={busy} onClick={() => addMany([x.name])} title={`${x.count} titre(s) dans ta bibliothèque`}>{x.name}</button>)}
+                  {libraryAll.length > suggestions.length && <button type="button" className="hw-btn px-3" disabled={busy} onClick={() => addMany(libraryAll.map((x) => x.name))} title={`Dans la limite de ${MAX_ARTISTS}`}>Tous ({libraryAll.length})</button>}
+                </div>
+              )}
+            </section>
               {(prefs.mode === "style" || prefs.mode === "collection" || gentleCatalog) && (
                 <CatalogPanel
                   kind={prefs.mode as "style" | "collection" | "zen" | "calm"}
@@ -925,71 +758,135 @@ export default function RadioView({
                   }
                 />
               )}
-            </div>
+            <section className="hw-panel flex flex-col gap-3 p-3.5" aria-label="Ambiance">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="hw-cap">{gentleCatalog ? "Durée" : "Ambiance"}</h2>
+                <label className="flex items-center gap-2 text-[13px] text-neutral-100">Durée <select className="prep-input h-9 px-2 text-[13px]" value={prefs.durationMin} disabled={busy} onChange={(e) => change({ durationMin: Number(e.target.value) })}>{DURATION_CHOICES.map((m) => <option key={m} value={m}>{durationLabel(m)}</option>)}</select></label>
+              </div>
+              {!gentleCatalog && <div className="ra-moods" role="group" aria-label="Ambiances rapides">
+                {moods.map((m) => { const on = Object.entries(m.patch).every(([k, v]) => JSON.stringify(prefs[k as keyof RadioPrefs]) === JSON.stringify(v)); return <button key={m.key} type="button" className="ra-mood hw-btn" aria-pressed={on} disabled={busy} onClick={() => applyMood(m)}><b>{m.label}</b><span>{m.hint}</span></button>; })}
+              </div>}
+            </section>
+          </div>
+          <aside>
+              <ArtistsPanel
+                variant={classical ? "composer" : prefs.mode === "collection" || gentleCatalog ? "collection" : "artist"}
+                onRegenerate={
+                  radio.phase === "done" || radio.phase === "cancelled"
+                    ? (id) => void regen(id)
+                    : undefined
+                }
+                onMore={
+                  radio.phase === "done" || radio.phase === "cancelled"
+                    ? (id) => void more(id)
+                    : undefined
+                }
+                artists={prefs.artists}
+                max={MAX_ARTISTS}
+                locked={busy}
+                onRemove={(id) =>
+                  change({ artists: prefs.artists.filter((a) => a.id !== id) })
+                }
+                onLove={(id, love) =>
+                  change({
+                    artists: prefs.artists.map((a) =>
+                      a.id === id ? { ...a, love } : a,
+                    ),
+                  })
+                }
+                onClear={() => change({ artists: [] })}
+                onTopic={(id) => change({ artists: prefs.artists.map((a) => (a.id === id ? { ...a, topic: !a.topic } : a)) })}
+              />
+          </aside>
+          <details className="hw-panel ra-all col-span-full">
+            <summary>Toutes les options<span>{`${ARC_LABEL[prefs.arc]} · ${prefs.perArtist} titres par artiste · ${({ studio: "Studio", live: "Live / concert", instrumental: "Instrumental", acapella: "Voix seule", acoustic: "Acoustique" } as const)[prefs.content]} · ${prefs.analysis === "full" ? "avec analyse" : "sans analyse"}${prefs.dj.auto ? " · DJ intelligent" : ""}`}</span></summary>
+            <div>
+              <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-2">
             <ProgramPanel
               arc={prefs.arc}
-              durationMin={prefs.durationMin}
               perArtist={prefs.perArtist}
               soloSets={prefs.soloSets}
               busy={busy}
               onArc={(arc) => change({ arc })}
-              onDuration={(durationMin) => change({ durationMin })}
               onPerArtist={(perArtist) => change({ perArtist })}
               onSolo={(soloSets) => change({ soloSets })}
             />
-          </div>
-          <AdvancedPanel prefs={prefs} busy={busy} onChange={change} />
-          {/* always in reach: the launch button follows the page */}
-          <div className="sticky bottom-3 z-20 flex flex-wrap items-center gap-3 rounded-xl border border-[var(--prep-accent)] bg-[var(--prep-surface)] p-3 shadow-[0_10px_30px_rgba(0,0,0,.6)]">
-            <div className="min-w-0 flex-1 text-[12px] text-neutral-300">
-              {prefs.artists.length === 0
-                ? "Ajoute au moins un artiste pour lancer la radio."
-                : `${prefs.artists.length} artiste(s) · ${ARC_LABEL[prefs.arc]} · ${durationLabel(prefs.durationMin)} · ${wantedTotal} titres à chercher, environ ${Math.max(1, Math.round((wantedTotal * 3.5) / 60))} min (presque instantané pour les titres déjà connus)`}
+                <section className="hw-panel flex flex-col gap-3 p-4">
+                  <h2 className="hw-cap">Recherche des titres</h2>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <span className="hw-cap">Création de la liste</span>
+              <div className="prep-seg" role="group" aria-label="Création de la liste">
+                <button type="button" aria-pressed={prefs.analysis === "full"} disabled={busy} onClick={() => change({ analysis: "full" })} title="Mesure le tempo et la tonalité : les sets s'enchaînent au mieux">
+                  Avec analyse
+                </button>
+                <button type="button" aria-pressed={prefs.analysis === "none"} disabled={busy} onClick={() => change({ analysis: "none" })} title="Instantané : les titres sont alternés entre artistes, sans mesurer tempo ni tonalité (tu peux analyser après)">
+                  Sans analyse
+                </button>
+              </div>
             </div>
-            {busy ? (
-              <button
-                type="button"
-                className="prep-btn-ghost flex items-center gap-1.5 px-4 py-2 text-xs font-bold"
-                onClick={cancelRadio}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <span className="hw-cap">
+                Type de titres
+              </span>
+              <div
+                className="prep-seg"
+                role="group"
+                aria-label="Type de titres"
               >
-                <Icon name="x" size={14} />
-                Arrêter la radio
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="prep-btn-accent flex items-center gap-2 px-5 py-2.5 text-sm font-black"
-                onClick={() => launch()}
-                disabled={prefs.artists.length === 0}
-                title="Raccourci : Cmd ou Ctrl + Entrée"
-              >
-                <Icon name="play" size={15} />
-                {radio.phase === "done" || radio.phase === "cancelled"
-                  ? "Relancer la radio"
-                  : "Lancer la radio"}
-                <kbd className="hidden rounded bg-black/30 px-1.5 py-px font-mono text-[10px] font-normal sm:inline">
-                  ⌘↵
-                </kbd>
-              </button>
-            )}
-          </div>
+                {(
+                  [
+                    ["studio", "Studio"],
+                    ["live", "Live / concert"],
+                    ["instrumental", "Instrumental"],
+                    ["acapella", "Voix seule"],
+                    ["acoustic", "Acoustique"],
+                  ] as const
+                ).map(([k, label]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    aria-pressed={prefs.content === k}
+                    disabled={busy}
+                    onClick={() => change({ content: k })}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <p className="text-[12px] text-neutral-200">
+              {prefs.content === "live"
+                ? "Enregistrements de concerts : plus longs, le tempo est moins régulier, l'analyse est moins sûre."
+                : prefs.content === "instrumental"
+                  ? "Versions sans chant (les karaokés sont écartés)."
+                  : prefs.content === "acapella"
+                    ? "Voix seule, sans musique : pas de tempo fiable, les enchaînements se font surtout à la tonalité."
+                    : prefs.content === "acoustic"
+                      ? "Versions acoustiques et unplugged."
+                      : "Versions studio officielles."}
+            </p>
+                </section>
+              </div>
+              <AdvancedPanel prefs={prefs} busy={busy} onChange={change} />
+            </div>
+          </details>
         </div>
       ) : (
         <section
-          className="prep-card flex flex-wrap items-center gap-x-3 gap-y-2 p-3"
+          className="hw-panel flex flex-wrap items-center gap-x-3 gap-y-2 p-3"
           aria-label="Résumé de la radio"
         >
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
             {prefs.artists.slice(0, 6).map((a) => (
               <span
                 key={a.id}
-                className="flex items-center gap-1 rounded-full bg-white/5 py-1 pl-2.5 pr-1 text-[11px] font-semibold text-neutral-200"
+                className="flex items-center gap-1 rounded-full bg-white/5 py-1 pl-2.5 pr-1 text-[12px] font-semibold text-neutral-200"
               >
                 {a.name}
                 {(radio.phase === "done" || radio.phase === "cancelled") && (
                   <button
                     type="button"
-                    className="flex h-5 w-5 items-center justify-center rounded-full text-neutral-400 hover:bg-white/10 hover:text-white"
+                    className="hw-flat"
                     onClick={() => void regen(a.id)}
                     aria-label={`Régénérer la liste de ${a.name}`}
                     title={`Régénérer : une nouvelle liste de titres pour ${a.name}`}
@@ -1000,40 +897,9 @@ export default function RadioView({
               </span>
             ))}
             {prefs.artists.length > 6 && (
-              <span className="text-[11px] text-neutral-500">{`+${prefs.artists.length - 6}`}</span>
+              <span className="text-[12px] text-neutral-200">{`+${prefs.artists.length - 6}`}</span>
             )}
-            <span className="text-[11px] text-neutral-500">{`${ARC_LABEL[prefs.arc]} · ${durationLabel(prefs.durationMin)} · ${prefs.perArtist} ${classical ? "pièces par compositeur" : "titres par artiste"}${prefs.content !== "studio" ? ` · ${prefs.content}` : ""}${prefs.dj.auto ? " · DJ intelligent" : ""}`}</span>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              className="prep-btn-ghost flex items-center gap-1.5 px-3 py-1.5 text-xs"
-              onClick={() => setFolded(false)}
-              disabled={busy}
-            >
-              <Icon name="edit" size={13} />
-              Modifier
-            </button>
-            <button
-              type="button"
-              className="prep-btn-ghost flex items-center gap-1.5 px-3 py-1.5 text-xs"
-              onClick={() => launch(false)}
-              disabled={busy}
-              title="Recompose avec les titres déjà connus : presque instantané"
-            >
-              <Icon name="refresh" size={13} />
-              Relancer
-            </button>
-            <button
-              type="button"
-              className="prep-btn-accent flex items-center gap-1.5 px-3 py-1.5 text-xs"
-              onClick={() => launch(true)}
-              disabled={busy}
-              title="Cherche des titres que tu n'as pas encore"
-            >
-              <Icon name="search" size={13} />
-              Nouveaux titres
-            </button>
+            <span className="text-[12px] text-neutral-200">{`${ARC_LABEL[prefs.arc]} · ${durationLabel(prefs.durationMin)} · ${prefs.perArtist} ${classical ? "pièces par compositeur" : "titres par artiste"}${prefs.content !== "studio" ? ` · ${prefs.content}` : ""}${prefs.dj.auto ? " · DJ intelligent" : ""}`}</span>
           </div>
         </section>
       )}
@@ -1050,48 +916,25 @@ export default function RadioView({
       </div>
 
       {radio.shows.length > 0 && (
-        <div id="radio-prep" className="scroll-mt-4">
-          <PrepDock
-            rows={dockRows}
-            wait={
-              waitMsg === "memory"
-                ? "Les stems attendent : la mémoire est presque pleine, ils repartent dès qu'elle se libère."
-                : waitMsg === "playback"
-                  ? "Les stems attendent : une platine joue, la séparation reprend à l'arrêt de la lecture."
-                  : null
-            }
-            canPrepare={radio.shows.some((sh) => !radio.prep[sh.key])}
-            onPrepareAll={() => void prepareAll()}
-            queuedStems={stemJobs.filter((j) => j.status === "queued").length}
-            onCancelStems={() =>
-              stemJobs
-                .filter((j) => j.status === "queued")
-                .forEach((j) => cancelPrep(j.trackId))
-            }
-          />
-        </div>
-      )}
-
-      {radio.shows.length > 0 && (
         <section
           id="radio-shows"
           className="flex scroll-mt-4 flex-col gap-3"
           aria-label="Émissions composées"
         >
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-[11px] font-black uppercase tracking-[0.2em] text-neutral-200">
+            <h2 className="hw-cap">
               Émissions
             </h2>
-            <span className="rounded-full bg-white/5 px-2 py-px font-mono text-[10px] text-neutral-400">
+            <span className="rounded bg-white/5 px-2 py-px font-mono text-[12px] text-neutral-200">
               {radio.shows.length}
             </span>
-            <span className="text-[10px] text-neutral-500">
+            <span className="text-[12px] text-neutral-200">
               chaque set enchaîne tempos et tonalités compatibles
             </span>
             <div className="ml-auto flex gap-2">
               <button
                 type="button"
-                className="prep-btn-ghost flex items-center gap-1.5 px-3 py-1.5 text-xs"
+                className="hw-btn flex items-center gap-1.5 px-3"
                 onClick={recomposeRadio}
                 disabled={radioBusy()}
                 title="Recompose les sets avec les mêmes titres, dans un autre ordre"
@@ -1101,7 +944,7 @@ export default function RadioView({
               </button>
               <button
                 type="button"
-                className="prep-btn-ghost flex items-center gap-1.5 px-3 py-1.5 text-xs"
+                className="hw-btn flex items-center gap-1.5 px-3"
                 onClick={resetRadio}
                 disabled={radioBusy()}
                 title="Efface le résultat (les titres restent dans ta bibliothèque)"
@@ -1181,21 +1024,47 @@ export default function RadioView({
         </section>
       )}
 
+      {radio.shows.length > 0 && (
+        <div id="radio-prep" className="scroll-mt-4">
+          <PrepDock
+            rows={dockRows}
+            wait={
+              waitMsg === "memory"
+                ? "Les stems attendent : la mémoire est presque pleine, ils repartent dès qu'elle se libère."
+                : waitMsg === "playback"
+                  ? "Les stems attendent : une platine joue, la séparation reprend à l'arrêt de la lecture."
+                  : null
+            }
+            canPrepare={radio.shows.some((sh) => !radio.prep[sh.key])}
+            onPrepareAll={() => void prepareAll()}
+            queuedStems={stemJobs.filter((j) => j.status === "queued").length}
+            onCancelStems={() =>
+              stemJobs
+                .filter((j) => j.status === "queued")
+                .forEach((j) => cancelPrep(j.trackId))
+            }
+          />
+        </div>
+      )}
+
       {radio.phase === "done" && radio.shows.length === 0 && (
-        <div className="prep-card px-4 py-6 text-center text-[12px] text-neutral-400">
+        <div className="hw-panel px-4 py-6 text-center text-[12px] text-neutral-200">
           Pas assez de titres analysés pour composer un set (il en faut au moins
           2). Essaie d&apos;autres artistes, ou relance la radio.
         </div>
       )}
+      <details className="hw-panel ra-all" onToggle={(e) => setQuick(e.currentTarget.open)}>
+        <summary>One click<span>un set tiré de ta bibliothèque ou du catalogue, sans rien chercher</span></summary>
+        {quick && <div><OneClick onOpenSets={() => onOpenSets?.()} /></div>}
+      </details>
       {notice && (
         <div
           role="status"
           className="fixed bottom-6 right-6 z-50 max-w-sm rounded-xl px-4 py-2.5 text-xs font-semibold text-neutral-100"
           style={{
-            background: "var(--prep-surface-2)",
-            border: "1px solid var(--prep-accent)",
-            boxShadow: "0 10px 30px rgba(0,0,0,.6)",
-          }}
+            background: "var(--sk-group)",
+            border: "1px solid var(--sk-led)",
+            boxShadow: "0 10px 30px rgba(0,0,0,.6)" }}
         >
           {notice}
         </div>

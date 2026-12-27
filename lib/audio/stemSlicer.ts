@@ -1,8 +1,10 @@
+import { tickEvery } from "./perEngine";
 import type { DJEngine } from "./engine";
 import type { Deck } from "./Deck";
 import { JamModule, jamChanged, type PadDef } from "./jamModules";
 import { nextGrid } from "./stemJam";
 import { slicePeaks } from "../drumPrep";
+import { spectrumOfBuffer, type PadSpectrumData } from "../padSpectrum";
 import { PHRASE_FRACS } from "./loopLevels";
 import { pickSlices, poolSlices, type Slice } from "./stemSlices";
 import { stemSamplePad } from "./stemSamplePad";
@@ -12,7 +14,7 @@ import { fadeOut, type ReleaseSec } from "./padRelease";
 import { getTrim, setTrim, trimKey, type Repeats, type Trim } from "./padTrim";
 
 export type SliceTag = "bass" | "other" | "guitar" | "piano";
-const PREFIX: Record<SliceTag, string> = { bass: "BAS", other: "AUT", guitar: "GUI", piano: "PNO" };
+const PREFIX: Record<SliceTag, string> = { bass: "Basse", other: "Autre", guitar: "Guitare", piano: "Piano" };
 const NAME_FR: Record<SliceTag, string> = { bass: "basse", other: "autres sons", guitar: "guitare", piano: "piano" };
 export const LIVE_PADS = 3; // pads that take LIVE captures, after the 8 found notes (and after Frein / Demi-tempo, keys unchanged)
 export const LIVE_BEATS = [1, 2, 4, 8] as const; // how many beats a LIVE capture takes
@@ -48,7 +50,7 @@ export class StemSlicer extends JamModule {
   constructor(engine: DJEngine, private tag: SliceTag) {
     super(engine, tag);
     this.gateModule(`${tag}slice`);
-    setInterval(() => this.tick(), 100);
+    tickEvery(engine, 100, () => this.tick());
   }
 
   private samplePool(d: Deck): PadSample[] | null {
@@ -315,6 +317,15 @@ export class StemSlicer extends JamModule {
     return peaks;
   }
 
+  // the spectrum of this slice, drawn behind its pad (computed once per song)
+  spectrumOf(i: number): PadSpectrumData | null {
+    const seg = this.slice(i);
+    const d = this.deck();
+    const idx = this.stem(d);
+    const buf = seg && idx >= 0 ? d.getStemBuffer(idx) : null;
+    return seg && buf ? spectrumOfBuffer(buf, seg.t, Math.min(seg.dur, 0.9) + 0.04) : null;
+  }
+
   pads(): PadDef[] {
     const pads: PadDef[] = [];
     for (let i = 0; i < 8; i++) {
@@ -351,7 +362,7 @@ export class StemSlicer extends JamModule {
       const seg = this.slice(i);
       pads.push({
         id: `live${k}`,
-        label: seg ? `LIVE ${k + 1}` : "● LIVE",
+        label: seg ? `Live ${k + 1}` : "Live",
         sub: seg ? seg.label : `prend ${this.liveBeats} temps`,
         mode: seg && this.latch ? "toggle" : "hold",
         isOn: seg && this.latch ? () => this.reps.has(i) : undefined,
@@ -421,7 +432,7 @@ function make(
   }
   cache.set(engine, mod);
   let lastSaved = JSON.stringify(mod.snapshot());
-  setInterval(() => {
+  tickEvery(engine, 2000, () => {
     const current = JSON.stringify(mod.snapshot());
     if (current !== lastSaved) {
       try {
@@ -431,7 +442,7 @@ function make(
         console.error(e);
       }
     }
-  }, 2000);
+  });
   return mod;
 }
 

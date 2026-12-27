@@ -14,30 +14,26 @@ import { SetRail, type SetRailProps } from "./SetRail";
 import { TRANSITION_LABEL } from "@/lib/transitions";
 import type { AudiusTrack } from "@/lib/audius";
 import ArtistSearch from "./ArtistSearch";
+import { ListImport } from "./ListImport";
+import type { Wanted } from "@/lib/listImport";
 import { LaunchPanel } from "./LaunchPanel";
 import "./playlist.css";
 
-export interface PlaylistTile {
-  label: string;
-  value: string;
-  sub?: string;
-  color: string;
-  meter?: number;
-}
-
 export interface PlaylistStudioProps {
-  tiles: PlaylistTile[];
   decks: DeckStripProps;
   rail: SetRailProps;
   detail: SetDetailProps;
   library: LibraryPaneProps;
   extras: ReactNode;
   journey: JourneyStep[];
+  onListFound: (t: AudiusTrack) => string; // files a found track, returns its id
+  onListMeta: (songs: { id: string; w: Wanted }[]) => void; // tempo, key and markers read in another DJ software
+  onCreateWith: (name: string, ids: string[]) => void;
   onAddFound: (t: AudiusTrack) => void; // a track found by artist, filed in the library and added to the open set
   wizard: ReactNode | null;
 }
 
-export function PlaylistStudio({ tiles, decks, rail, detail, library, extras, journey, wizard, onAddFound }: PlaylistStudioProps) {
+export function PlaylistStudio({ decks, rail, detail, library, extras, wizard, onAddFound, onListFound, onListMeta, onCreateWith }: PlaylistStudioProps) {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(() => {
     if (rail.activeId) {
       return 2;
@@ -48,7 +44,6 @@ export function PlaylistStudio({ tiles, decks, rail, detail, library, extras, jo
   const setTracks = (detail.playlist?.trackIds ?? []).map((id) => detail.tracks.find((t) => t.id === id)).filter((t): t is NonNullable<typeof t> => !!t);
   const selectedSet = detail.playlist?.id ?? null; // the set that is open
   const [editingLook, setEditingLook] = useState(false);
-  const [ambient, setAmbient] = useState<string | null>(null); // colour of the hovered set in the header
 
   const handleSetSelect = (id: string) => {
     rail.onSelect(id);
@@ -70,17 +65,17 @@ export function PlaylistStudio({ tiles, decks, rail, detail, library, extras, jo
   };
 
   const stepLabels = [
-    { num: 1, label: "Choisir un set", sub: detail.playlist?.name ?? "Aucun set sélectionné" },
-    { num: 2, label: "Ajouter des titres", sub: `${setTracks.length} titres` },
-    { num: 3, label: "Régler le mix", sub: detail.playlist ? `${TRANSITION_LABEL[detail.playlist.transitionType ?? "fade"]} ${detail.playlist.transitionSec ?? 12} s${detail.playlist.dj?.auto === false ? "" : " · DJ actif"}` : "—" },
-    { num: 4, label: "Lancer", sub: setTracks.length >= 2 ? "Prêt" : `${2 - setTracks.length} titre(s) manque(nt)` }
+    { label: "Choisir un set", sub: detail.playlist?.name ?? "Aucun set sélectionné" },
+    { label: "Ajouter des titres", sub: `${setTracks.length} titres` },
+    { label: "Régler le mix", sub: detail.playlist ? `${TRANSITION_LABEL[detail.playlist.transitionType ?? "fade"]} ${detail.playlist.transitionSec ?? 12} s${detail.playlist.dj?.auto === false ? "" : " · DJ actif"}` : "—" },
+    { label: "Lancer", sub: setTracks.length >= 2 ? "Prêt" : `${2 - setTracks.length} titre(s) manque(nt)` }
   ];
 
   const stepLockedReasons = [
     "",
-    "Sélectionnez d'abord un set",
-    "Ajoutez au moins un titre au set",
-    "Ajoutez au moins deux titres au set"
+    "Choisis d'abord un set",
+    "Ajoute au moins un titre au set",
+    "Ajoute au moins deux titres au set"
   ];
 
   const readyCount = setTracks.filter((track) => detail.stemOf(track.id).state === "done").length;
@@ -90,9 +85,14 @@ export function PlaylistStudio({ tiles, decks, rail, detail, library, extras, jo
 
   // why "Suivant" is off, said in words under the buttons
   const nextBlocked: string | null =
-    step === 1 && !selectedSet ? "Choisissez ou créez un set pour continuer" :
-    step === 2 && setTracks.length === 0 ? "Ajoutez au moins un titre (recherche d'artiste ou bibliothèque)" :
-    step === 3 && setTracks.length < 2 ? "Il faut deux titres pour enchaîner : retournez en étape 2" : null;
+    step === 1 && !selectedSet ? "Choisis ou crée un set pour continuer" :
+    step === 2 && setTracks.length === 0 ? "Ajoute au moins un titre (recherche d'artiste ou bibliothèque)" :
+    step === 3 && setTracks.length < 2 ? "Il faut deux titres pour enchaîner : retourne à l'étape 2" : null;
+
+  // from another DJ software, a file or a text: offered before a set is open too, since it can make one
+  const listImport = (
+    <ListImport tracks={detail.tracks} setName={detail.playlist?.name ?? null} onFound={onListFound} onMeta={onListMeta} onAdd={(ids) => detail.onAddTracks(ids)} onCreate={(name, ids) => { onCreateWith(name, ids); setStep(2); }} />
+  );
 
   const renderStepContent = () => {
     switch (step) {
@@ -101,7 +101,7 @@ export function PlaylistStudio({ tiles, decks, rail, detail, library, extras, jo
           <div className="flex flex-col gap-4">
             <div className="flex items-baseline gap-2.5">
               <h2 className="text-lg font-bold">Mes sets</h2>
-              <span className="rounded-full bg-white/10 px-2 py-px font-mono text-[11px] text-neutral-300">{rail.playlists.length}</span>
+              <span className="rounded bg-white/10 px-2 py-px font-mono text-[11px] text-neutral-300">{rail.playlists.length}</span>
               <p className="text-sm text-neutral-400">Ouvre un set, ou crée-en un nouveau</p>
             </div>
             <SetRail
@@ -112,6 +112,7 @@ export function PlaylistStudio({ tiles, decks, rail, detail, library, extras, jo
                 setStep(2);
               }}
             />
+            {listImport}
           </div>
         );
 
@@ -120,6 +121,7 @@ export function PlaylistStudio({ tiles, decks, rail, detail, library, extras, jo
           <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)]">
             <div className="flex min-w-0 flex-col gap-3">
               <ArtistSearch setName={detail.playlist?.name ?? null} onAdd={onAddFound} />
+              {listImport}
               <LibraryPane {...library} />
             </div>
             <div className="flex flex-col gap-2 lg:sticky lg:top-2">
@@ -136,7 +138,7 @@ export function PlaylistStudio({ tiles, decks, rail, detail, library, extras, jo
           <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
               <h2 className="text-lg font-bold">Configuration du mix</h2>
-              <p className="text-sm text-neutral-400">Réglez les enchaînements et les paramètres DJ</p>
+              <p className="text-sm text-neutral-400">Règle les enchaînements et les paramètres DJ</p>
             </div>
             <SetDetail
               {...detail}
@@ -166,22 +168,21 @@ export function PlaylistStudio({ tiles, decks, rail, detail, library, extras, jo
   };
 
   return (
-    <div className="prep hw-screwed hw-panel flex flex-1 flex-col gap-4 p-3 sm:p-5">
+    <div className="prep hw-panel flex flex-1 flex-col gap-4 p-3 sm:p-5">
       {/* Spotify-like header: the open set, its launch button, quick access to the others */}
       <AmbientHero
         level={1}
         label="Sets"
-        ambient={ambient ?? detail.playlist?.look?.color ?? undefined}
         overline={detail.playlist ? "Set ouvert" : "Tes sets"}
         title={detail.playlist?.name ?? "Sets"}
-        cover={detail.playlist ? <SetArt set={detail.playlist} tracks={setTracks} accent={setAccent(detail.playlist, 0, ["#22d3ee"])} size={112} rounded={10} /> : <Mosaic tracks={setTracks} size={112} accent="var(--prep-accent)" />}
-        subtitle={detail.playlist ? `${setTracks.length} titre(s) · ${Math.round(totalSec / 60)} min · ${bpmRange} · stems ${readyCount}/${setTracks.length}` : "Composez vos sets, réglez leurs enchaînements, lancez-les sur les platines."}
+        cover={detail.playlist ? <SetArt set={detail.playlist} tracks={setTracks} accent={setAccent(detail.playlist, 0, ["#22d3ee"])} size={112} rounded={10} /> : <Mosaic tracks={setTracks} size={112} accent="var(--sk-led)" />}
+        subtitle={detail.playlist ? `${setTracks.length} titre(s) · ${Math.round(totalSec / 60)} min · ${bpmRange} · stems ${readyCount}/${setTracks.length}` : "Compose tes sets, règle leurs enchaînements, lance-les sur les platines."}
         actions={
           selectedSet ? (
             <>
               <PlayDisc label={`Lancer ${detail.playlist?.name ?? "le set"}`} onClick={() => rail.onPlay("relay", selectedSet)} disabled={setTracks.length < 2} />
-              <span className="text-[11px] text-neutral-400">{setTracks.length >= 2 ? "Lancer en relais A et B" : "Il faut deux titres"}</span>
-              <button type="button" className="prep-btn-ghost prep-tap px-3 py-1.5 text-[12px]" aria-expanded={editingLook} onClick={() => setEditingLook((v) => !v)}>Personnaliser</button>
+              <span className="text-[13px] text-neutral-100">{setTracks.length >= 2 ? "Lancer en relais A et B" : "Il faut deux titres"}</span>
+              <button type="button" className="hw-btn prep-tap px-3" aria-expanded={editingLook} onClick={() => setEditingLook((v) => !v)}>Personnaliser</button>
             </>
           ) : undefined
         }
@@ -193,12 +194,11 @@ export function PlaylistStudio({ tiles, decks, rail, detail, library, extras, jo
             rail.onSelect(id);
             rail.onPlay("relay", id);
           }}
-          onAmbient={setAmbient}
           title="Tes autres sets"
         />}
       </AmbientHero>
       {editingLook && detail.playlist && (
-        <div className="prep-card">
+        <div className="hw-panel">
           <SetEditor
             key={detail.playlist.id}
             name={detail.playlist.name}
@@ -214,41 +214,14 @@ export function PlaylistStudio({ tiles, decks, rail, detail, library, extras, jo
       )}
 
       <div className="flex flex-col gap-4">
-        <nav aria-label="Étapes du set" className="flex items-stretch gap-1.5 overflow-x-auto pb-1">
-          {stepLabels.map((s, index) => {
-            const stepNumber = (index + 1) as 1 | 2 | 3 | 4;
-            const isActive = step === stepNumber;
-            const isCompleted = step > stepNumber;
-            const isLocked =
-              (stepNumber === 2 && !selectedSet) ||
-              (stepNumber === 3 && (!selectedSet || setTracks.length === 0)) ||
-              (stepNumber === 4 && (!selectedSet || setTracks.length < 2));
-            return (
-              <button
-                key={s.label}
-                type="button"
-                disabled={isLocked}
-                aria-current={isActive ? "step" : undefined}
-                title={isLocked ? stepLockedReasons[index] : undefined}
-                onClick={() => handleStepClick(stepNumber)}
-                className={`flex min-h-12 min-w-[132px] flex-1 items-center gap-2 rounded-lg border px-3 py-2 text-left transition ${
-                  isActive ? "border-orange-400/70 bg-orange-400/10 text-neutral-50" :
-                  isCompleted ? "border-green-500/30 bg-green-500/10 text-green-300 hover:bg-green-500/15" :
-                  isLocked ? "cursor-not-allowed border-neutral-800 bg-neutral-900/40 text-neutral-600" :
-                  "border-neutral-700 bg-neutral-800/60 text-neutral-300 hover:border-neutral-500"
-                }`}
-              >
-                <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${isActive ? "bg-orange-400 text-neutral-950" : isCompleted ? "bg-green-500/30" : "bg-neutral-700"}`}>
-                  {isCompleted ? <Icon name="check" size={13} /> : s.num}
-                </span>
-                <span className="flex min-w-0 flex-col">
-                  <span className="truncate text-xs font-bold">{s.label}</span>
-                  <span className="truncate text-[11px] opacity-70">{isLocked ? stepLockedReasons[index] : s.sub}</span>
-                </span>
-              </button>
-            );
+        <Journey
+          label="Étapes du set"
+          steps={stepLabels.map((s, index) => {
+            const n = (index + 1) as 1 | 2 | 3 | 4;
+            const locked = (n === 2 && !selectedSet) || (n === 3 && (!selectedSet || setTracks.length === 0)) || (n === 4 && (!selectedSet || setTracks.length < 2));
+            return { key: s.label, label: s.label, detail: locked ? stepLockedReasons[index] : s.sub, title: locked ? stepLockedReasons[index] : undefined, state: step === n ? "current" : step > n ? "done" : "todo", onClick: locked ? undefined : () => handleStepClick(n) };
           })}
-        </nav>
+        />
 
         <div className="flex flex-col gap-4">
           {renderStepContent()}
@@ -256,7 +229,7 @@ export function PlaylistStudio({ tiles, decks, rail, detail, library, extras, jo
 
         <div className="sticky bottom-0 z-10 -mx-3 mt-2 flex items-center gap-3 border-t border-neutral-800 bg-neutral-950/90 px-3 py-2.5 backdrop-blur sm:-mx-5 sm:px-5">
           {step > 1 && (
-            <button type="button" className="prep-btn-ghost inline-flex min-h-11 items-center gap-2 whitespace-nowrap px-4 text-xs" onClick={handleBack}>
+            <button type="button" className="hw-btn inline-flex items-center gap-2 whitespace-nowrap px-4" onClick={handleBack}>
               <Icon name="chevron" className="transform rotate-90" /> Retour
             </button>
           )}
@@ -264,7 +237,7 @@ export function PlaylistStudio({ tiles, decks, rail, detail, library, extras, jo
             {nextBlocked ?? (detail.playlist ? `${detail.playlist.name} · ${setTracks.length} titre(s)${totalSec ? ` · ${Math.round(totalSec / 60)} min` : ""}` : "")}
           </span>
           {step < 4 && (
-            <button type="button" className="prep-btn-accent ml-auto inline-flex min-h-11 items-center gap-2 whitespace-nowrap px-5 text-sm" onClick={handleNext} disabled={!!nextBlocked}>
+            <button type="button" className="hw-go ml-auto inline-flex items-center gap-2 whitespace-nowrap px-5" onClick={handleNext} disabled={!!nextBlocked}>
               Suivant : {stepLabels[step].label} <Icon name="chevron" className="transform -rotate-90" />
             </button>
           )}

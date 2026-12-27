@@ -1,6 +1,7 @@
 // The four stem modules of the Console. Each one serves one stem of the deck on air and only plays in key and in time:
 // BASS LAB (bass), VOX FX (vocals), SYNTH (the "other" stem), BEAT LAB (drums). One instance per engine, kept alive
 // across panel re-renders; nothing is scheduled while a module is idle.
+import { tickEvery } from "./perEngine";
 import type { DJEngine } from "./engine";
 import type { Deck } from "./Deck";
 import type { FXRack } from "./FXRack";
@@ -12,8 +13,10 @@ import { progression, type ProgressionName } from "./jamProgressions";
 import { SyncedSweep } from "./jamSweep";
 import { StereoChorus } from "./jamChorus";
 import { SampledInstrument } from "./sampledInstrument";
+import { kontra } from "./kontra";
 import { SampledKit } from "./sampledKit";
 import { drumKit } from "@/lib/drumKits";
+import { SEQ_PRESETS, SEQ_ROWS, type SeqRow } from "@/lib/beatPresets";
 import { compHit, voiceFor, type CompName } from "./jamComp";
 import { humanize } from "./jamHuman";
 import { instrument } from "@/lib/sampleFont";
@@ -26,8 +29,12 @@ import { harmonyNotes, type HarmonyMode } from "./jamHarmony";
 import { voiceNotes, type VoiceNote } from "./jamVoiceNotes";
 import { chordHits, cleanNotes, monoBass } from "./jamReplay";
 import { envelope, levelAt, percentile } from "./jamPrecision";
-import { onModuleGate } from "./moduleGate";
+import { moduleOpen, onModuleGate } from "./moduleGate";
 import { chordAt, chordDegreeAt, degreeChord, heardShift, voiceLead, type ChordColor, jamDeck, jamScale, jamStem, nextGrid, onJamTick, snapToScale, songToCtx, spb, type JamDeckPref, type JamRole } from "./stemJam";
+import { ModuleFx } from "./moduleFx";
+import { BassOrchestra } from "./bassOrchestra";
+import { softLaw } from "../softLaw";
+import { MACRO_DEFAULT, macroParams, type MacroKind } from "../synthMacros";
 
 export const beatIdx = (div: number) => Math.max(0, BEAT_DIVS.indexOf(div));
 // shared by the four modules: a pad or a throw starts on the next grid line of this many beats (0 = at once)
@@ -78,7 +85,7 @@ export abstract class JamModule {
   deck(): Deck { return jamDeck(this.engine, this.pref); }
   // closed in the module picker: nothing is scheduled, the output is silent, the stems it took over come back; the settings stay
   active = true;
-  protected gateModule(key: string): void { onModuleGate(key, (open) => this.setActive(open)); }
+  protected gateModule(key: string): void { onModuleGate(key, (open) => this.setActive(open), this.engine.lifeSignal); }
   setActive(open: boolean): void {
     if (open === this.active) return;
     this.active = open;
@@ -181,7 +188,13 @@ export abstract class JamModule {
   }
   // REMPLACER: the module takes the stem over: the original fades out over one bar while the module replays its part
   swapped = false;
+  bed = SOFT_BED; // DOUCE: how much of the original stays under the module (Beat Lab lets the DJ set it)
   private swapBefore: number[] = [];
+  setBed(v: number): void {
+    this.bed = Math.max(0, Math.min(0.8, v));
+    if (this.swapped && this.soft) { const d = this.deck(); this.swapStems(d).forEach((i, k) => d.rampStemVol(i, this.bedGain() * (this.swapBefore[k] ?? 1), 2 * spb(d))); }
+    jamChanged();
+  }
 
   toggleSwap() {
     const d = this.deck(), list = this.swapStems(d);
@@ -189,20 +202,22 @@ export abstract class JamModule {
     this.swapped = !this.swapped;
     if (this.swapped) {
       this.swapBefore = list.map(i => Math.max(0.2, d.stemVol[i] || 1));
-      list.forEach((i, k) => d.rampStemVol(i, this.soft ? SOFT_BED * this.swapBefore[k] : 0, (this.soft ? 8 : 4) * spb(d)));
+      list.forEach((i, k) => d.rampStemVol(i, this.bedGain() * this.swapBefore[k], (4 + 4 * Math.min(1, 2 * this.softAmount)) * spb(d)));
     } else {
-      list.forEach((i, k) => d.rampStemVol(i, this.swapBefore[k] ?? 1, this.soft ? 8 * spb(d) : 4 * spb(d)));
+      list.forEach((i, k) => d.rampStemVol(i, this.swapBefore[k] ?? 1, (4 + 4 * Math.min(1, 2 * this.softAmount)) * spb(d)));
     }
     this.onSwap(this.swapped);
     jamChanged();
   }
 
   // DOUCE: the module's sound rounded (gentle low-pass, slow glue compressor) and, with REMPLACER, the original kept underneath
-  soft = false;
+  softAmount = 0; // 0..1: how soft (see lib/softLaw.ts); 1 is the old DOUCE switch
+  get soft(): boolean { return this.softAmount > 0.001; }
   protected softCutoff = 2800; // Hz of the low-pass when DOUCE is on (each module sets its own)
   out!: GainNode;        // what route() connects to the stem
   private softTone!: BiquadFilterNode;
   private softGlue!: DynamicsCompressorNode;
+  private softInPath = false;
   private softSpace: [number, number][] = []; // reverb send and FX return of each swap stem before DOUCE
   initSoft(): void {
     this.softTone = this.engine.ctx.createBiquadFilter();
@@ -220,31 +235,39 @@ export abstract class JamModule {
     this.out = this.engine.ctx.createGain();
     this.out.gain.value = 1;
 
-    this.bus.connect(this.softTone);
     this.softTone.connect(this.softGlue);
     this.softGlue.connect(this.out);
+    this.bus.connect(this.out); // DOUCEUR at 0: the filter and the compressor are not in the path at all
   }
-  setSoft(on: boolean): void {
-    const was = this.soft;
-    this.soft = on;
-    const ctx = this.engine.ctx;
-    this.softTone.frequency.setTargetAtTime(on ? this.softCutoff : 20000, ctx.currentTime, 0.08);
-    this.softGlue.threshold.setTargetAtTime(on ? -30 : 0, ctx.currentTime, 0.08);
-    this.softGlue.ratio.setTargetAtTime(on ? 4 : 1, ctx.currentTime, 0.08);
-    this.out.gain.setTargetAtTime(on ? 0.85 : 1, ctx.currentTime, 0.08);
+  // the share of the original kept under the module when it replaces the stem (the old DOUCE keeps `bed`)
+  private bedGain(): number { return this.bed * softLaw(this.softAmount, this.softCutoff).bed; }
+  setSoft(on: boolean): void { this.setSoftAmount(on ? 0.5 : 0); } // the old switch is the middle of the knob
+  setSoftAmount(v: number): void {
+    const was = this.softAmount;
+    const a = Math.max(0, Math.min(1, Number.isFinite(v) ? v : 0));
+    this.softAmount = a;
+    const ctx = this.engine.ctx, law = softLaw(a, this.softCutoff);
+    if (law.bypass === this.softInPath) { // the path changes only when the amount leaves or reaches 0
+      this.bus.disconnect(law.bypass ? this.softTone : this.out);
+      this.bus.connect(law.bypass ? this.out : this.softTone);
+      this.softInPath = !law.bypass;
+    }
+    this.softTone.frequency.setTargetAtTime(law.cutoff, ctx.currentTime, 0.08);
+    this.softGlue.threshold.setTargetAtTime(law.threshold, ctx.currentTime, 0.08);
+    this.softGlue.ratio.setTargetAtTime(law.ratio, ctx.currentTime, 0.08);
+    this.out.gain.setTargetAtTime(law.gain, ctx.currentTime, 0.08);
 
-    // the module and the original share the deck's reverb, so they sit in the same room
-    if (on && !was) {
-      const d = this.deck();
-      const list = this.swapStems(d);
-      this.softSpace = list.map(i => [d.stemReverbSend[i] ?? 0, d.stemFxVol[i] ?? 0.4]);
-      list.forEach(i => {
-        d.setStemFxVol(i, Math.max(d.stemFxVol[i] ?? 0.4, 0.7));
-        d.setStemReverbSend(i, Math.max(d.stemReverbSend[i] ?? 0, 0.22));
+    // the module and the original share the deck's reverb, so they sit in the same room (as far as the amount says)
+    const d = this.deck();
+    const list = this.swapStems(d);
+    if (a > 0 && was <= 0) this.softSpace = list.map(i => [d.stemReverbSend[i] ?? 0, d.stemFxVol[i] ?? 0.4]);
+    if (a > 0) {
+      list.forEach((i, k) => {
+        const [rev, fxv] = this.softSpace[k] ?? [d.stemReverbSend[i] ?? 0, d.stemFxVol[i] ?? 0.4];
+        d.setStemFxVol(i, fxv + (Math.max(fxv, 0.7) - fxv) * law.space);
+        d.setStemReverbSend(i, rev + (Math.max(rev, 0.22) - rev) * law.space);
       });
-    } else if (!on && was) {
-      const d = this.deck();
-      const list = this.swapStems(d);
+    } else if (was > 0) {
       this.softSpace.forEach((saved, k) => {
         d.setStemReverbSend(list[k], saved[0]);
         d.setStemFxVol(list[k], saved[1]);
@@ -253,12 +276,9 @@ export abstract class JamModule {
     }
 
     if (this.swapped) {
-      const d = this.deck();
-      const list = this.swapStems(d);
-      list.forEach((i, k) => {
-        const before = this.swapBefore[k] ?? 1;
-        d.rampStemVol(i, on ? SOFT_BED * before : 0, 8 * spb(d));
-      });
+      // turning it on or off takes eight beats, turning the knob two
+      const beats = was > 0 && a > 0 ? 2 : 8;
+      list.forEach((i, k) => d.rampStemVol(i, this.bed * law.bed * (this.swapBefore[k] ?? 1), beats * spb(d)));
     }
     jamChanged();
   }
@@ -272,16 +292,18 @@ export abstract class JamModule {
   // the settings kept between sessions (what is playing right now is not: nothing starts by itself at the next launch)
   protected abstract keep(): string[];
   snapshot(): Record<string, unknown> {
-    const o: Record<string, unknown> = { pref: this.pref, soft: this.soft };
+    const o: Record<string, unknown> = { pref: this.pref, soft: this.soft, softAmount: this.softAmount };
     for (const k of this.keep()) o[k] = (this as unknown as Record<string, unknown>)[k];
     return o;
   }
   restore(o: Record<string, unknown> | undefined) {
     if (!o) return;
     for (const k of ["pref", ...this.keep()]) if (k in o && typeof o[k] === typeof (this as unknown as Record<string, unknown>)[k]) (this as unknown as Record<string, unknown>)[k] = o[k];
-    if (typeof o.soft === "boolean" && o.soft !== this.soft) this.setSoft(o.soft); // unchanged: no panel update (restore runs while a panel renders)
+    // unchanged: no panel update (restore runs while a panel renders); an old save only knew on and off
+    const amount = typeof o.softAmount === "number" ? o.softAmount : o.soft === true ? 0.5 : o.soft === false ? 0 : undefined; // the old switch was the middle of the knob
+    if (amount !== undefined && amount !== this.softAmount) this.setSoftAmount(amount);
   }
-  // RÀZ: every held effect off, every setting back to its default
+  // RAZ: every held effect off, every setting back to its default
   reset() {
     if (this.swapped) this.toggleSwap(); // RAZ brings the original stem back
     if (this.soft) this.setSoft(false);
@@ -299,9 +321,19 @@ export abstract class JamModule {
   private armed: number | null = null;
   slotNames(): (string | null)[] { return this.slots.map((o, i) => (o ? "ABCD"[i] : null)); }
   armedSlot(): number | null { return this.armed; }
-  saveSlot(i: number) {
+  // the whole module as a plain object, and the way back: what scenes A-D store, used too by the Remix to put things back as it found them
+  captureScene(): Record<string, unknown> {
     const o: Record<string, unknown> = {};
     for (const k of this.sceneKeys()) o[k] = JSON.parse(JSON.stringify((this as unknown as Record<string, unknown>)[k] ?? null));
+    return o;
+  }
+  applyScene(o: Record<string, unknown>): void {
+    for (const k of this.sceneKeys()) if (k in o && o[k] !== null) (this as unknown as Record<string, unknown>)[k] = JSON.parse(JSON.stringify(o[k]));
+    this.afterScene();
+    jamChanged();
+  }
+  saveSlot(i: number) {
+    const o = this.captureScene();
     this.slots[i] = o;
     saveSlots(this.role, this.slots);
     jamChanged();
@@ -387,8 +419,18 @@ export class BassLab extends JamModule {
   lineLevel = 0.8;
   lineTone = 0.3;
   lineEnv = 0.5;
+  lineSustain = 0; // 0..1: the notes of the line held up to four times longer
+  lineRelease = 0; // 0..1: up to two seconds of tail after each note
+  fxReverb = 0;
+  fxEcho = 0;
+  fxEchoTime = 0.375;
+  lfoRate = 2;
+  lfoDepth = 0;
+  reso = 0.5;
   fillEvery: FillEvery = 0; // a turnaround on the last beat of every 4th or 8th bar
   private linePump: GainNode;
+  readonly lineFx: ModuleFx;
+  readonly orchestra: BassOrchestra;
   readonly sampledBass: SampledInstrument;
   lineVoice = ""; // "" = the synth bass (its character), else a real bass id ("electric_bass_finger"...)
   private played: { start: number; end: number; midi: number }[] = []; // the line notes scheduled, in song seconds, for the lane
@@ -402,47 +444,61 @@ export class BassLab extends JamModule {
     super(engine, "bass");
     this.sub = new SubVoice(engine.ctx);
     this.sub.out.gain.value = 0;
-    this.sub.out.connect(this.bus);
+    this.sub.out.connect(this.bus); // moved behind the effects below once they exist
     this.lineSynth = new BassVoice(engine.ctx);
     this.linePump = new GainNode(engine.ctx, { gain: 1 }); // the line breathes with PUMP like the stem
-    this.lineSynth.out.connect(this.linePump).connect(this.bus);
+    this.lineFx = new ModuleFx(engine.ctx, this.bus); // reverb and echo of the line
+    this.sub.out.disconnect();
+    this.sub.out.connect(this.lineFx.input); // the effects colour the sub too, not only the line
+    this.linePump.connect(this.lineFx.input);
+    this.lineSynth.out.connect(this.linePump);
     this.sampledBass = new SampledInstrument(engine.ctx);
     this.sampledBass.out.connect(this.linePump);
+    this.orchestra = new BassOrchestra(engine.ctx);
+    this.orchestra.out.connect(this.linePump);
     this.gateModule("jambass");
     onJamTick(engine, (deck, from, to) => { if (this.active) this.tick(deck, from, to); });
   }
   setSub(v: number) { this.subLevel = v; this.sub.out.gain.value = 0.9 * v; }
-  protected keep() { return ["subOctave", "lineLevel", "lineTone", "lineEnv", "pumpDepth", "wobbleDiv", "characterName", "fillEvery", "lineVoice"]; }
+  protected keep() { return ["subOctave", "lineLevel", "lineTone", "lineEnv", "pumpDepth", "wobbleDiv", "characterName", "fillEvery", "lineVoice", "lineSustain", "lineRelease", "fxReverb", "fxEcho", "fxEchoTime", "lfoRate", "lfoDepth", "reso"]; }
   protected sceneKeys() { return [...this.keep(), "subLevel", "line", "pump", "wobble"]; }
-  protected afterScene() { this.setSub(this.subLevel); this.setLineLevel(this.lineLevel); this.setLineTone(this.lineTone); this.setLineEnv(this.lineEnv); this.setWobble(this.wobble, this.wobbleDiv); }
+  protected afterScene() { this.setSub(this.subLevel); this.setLineLevel(this.lineLevel); this.setLineTone(this.lineTone); this.setLineEnv(this.lineEnv); this.setLineSustain(this.lineSustain); this.setLineRelease(this.lineRelease); this.setReverb(this.fxReverb); this.setEcho(this.fxEcho); this.setEchoTime(this.fxEchoTime); this.setLfo(this.lfoRate, this.lfoDepth); this.setReso(this.reso); this.setWobble(this.wobble, this.wobbleDiv); }
   protected resetFields() {
     this.setSub(0); this.setWobble(0); this.subOctave = -12; this.line = "off"; this.setLineLevel(0.8); this.pump = false;
     this.setDrive(0); this.setTone(0);
+    this.setLineSustain(0); this.setLineRelease(0); this.setReverb(0); this.setEcho(0); this.setLfo(2, 0); this.setReso(0.5);
   }
   warning(): string | null {
     const n = this.deck().stemNotes;
     if (!n && this.deck().analysisPending) return "Analyse des notes du morceau en cours : la basse suit dès qu'elle est prête (quelques secondes).";
-    if (this.subLevel > 0 && !n?.bass?.length) return "Notes de basse non analysées : le SUB reste muet sur ce morceau.";
-    if (this.line === "follow" && !n?.bass?.length) return "Notes de basse non analysées : la REPRISE reste muette sur ce morceau.";
+    if (this.subLevel > 0 && !n?.bass?.length) return "Notes de basse non analysées : le Sub reste muet sur ce morceau.";
+    if (this.line === "follow" && !n?.bass?.length) return "Notes de basse non analysées : la Reprise reste muette sur ce morceau.";
     return null;
   }
   setWobble(v: number, div = this.wobbleDiv) { this.wobble = v; this.wobbleDiv = div; this.fx("wobble", v > 0.02, div, v, 0); }
   pads(): PadDef[] {
     return [
-      { id: "pump", label: "PUMP", sub: "sur les kicks", mode: "toggle", isOn: () => this.pump, run: (on) => { this.pump = on; } },
-      { id: "swap", label: "SWAP", sub: "basse remplacée", mode: "toggle", isOn: () => this.swapped, run: () => this.toggleSwap() },
-      { id: "drop", label: "DROP", sub: "plongée", mode: "hold", run: (on) => this.drop(on) },
-      { id: "r8", label: "ROLL", sub: "1/8", mode: "hold", run: (on) => this.fx("roll", on, 0.125, 1) },
-      { id: "r16", label: "ROLL", sub: "1/16", mode: "hold", run: (on) => this.fx("roll", on, 0.0625, 1) },
-      { id: "wob", label: "WOB MAX", sub: "1/8", mode: "hold", run: (on) => (on ? this.fx("wobble", true, 0.125, 1) : this.setWobble(this.wobble)) },
+      { id: "pump", label: "Pump", sub: "sur les kicks", mode: "toggle", isOn: () => this.pump, run: (on) => { this.pump = on; } },
+      { id: "swap", label: "Swap", sub: "basse remplacée", mode: "toggle", isOn: () => this.swapped, run: () => this.toggleSwap() },
+      { id: "drop", label: "Drop", sub: "plongée", mode: "hold", run: (on) => this.drop(on) },
+      { id: "r8", label: "Roll", sub: "1/8", mode: "hold", run: (on) => this.fx("roll", on, 0.125, 1) },
+      { id: "r16", label: "Roll", sub: "1/16", mode: "hold", run: (on) => this.fx("roll", on, 0.0625, 1) },
+      { id: "wob", label: "Wob max", sub: "1/8", mode: "hold", run: (on) => (on ? this.fx("wobble", true, 0.125, 1) : this.setWobble(this.wobble)) },
     ];
   }
   setLineLevel(v: number) { this.lineLevel = v; this.lineSynth.out.gain.value = 0.6 * v; }
   setLineTone(v: number) { this.lineTone = v; this.lineSynth.setTone(v); }
   // a real bass for the line (loaded on first use; the synth bass plays meanwhile or offline), "" for the synth bass
-  setLineVoice(id: string) { this.lineVoice = id; if (id) void this.sampledBass.load(id).then(() => jamChanged()); jamChanged(); }
+  setLineVoice(id: string) {
+    this.lineVoice = id;
+    if (id === "orchestra") void this.orchestra.load().then(() => jamChanged());
+    else if (id) void this.sampledBass.load(id).then(() => jamChanged());
+    this.pushHold();
+    jamChanged();
+  }
   lineVoiceStatus(): string | null {
     if (!this.lineVoice) return null;
+    if (this.lineVoice === "orchestra") return this.orchestra.status();
     const label = instrument(this.lineVoice)?.label ?? "Basse";
     if (this.sampledBass.ready()) return `${label} prête`;
     if (this.sampledBass.failed) return `${label} indisponible (réseau ?) : la basse synthé joue à sa place`;
@@ -450,15 +506,17 @@ export class BassLab extends JamModule {
   }
   // every line note goes through here: the real bass when chosen and loaded, else the synth bass
   private lineNote(midi: number, at: number, len: number, vel: number, opts: { slide?: boolean; accent?: boolean } = {}) {
-    if (this.lineVoice && this.sampledBass.current !== this.lineVoice) void this.sampledBass.load(this.lineVoice).then(() => jamChanged());
-    if (this.lineVoice && this.sampledBass.ready()) {
+    if (this.lineVoice === "orchestra") {
+      if (this.orchestra.ready()) { this.orchestra.note(midi, at, len, vel * (opts.accent ? 1.1 : 1)); return; }
+    } else if (this.lineVoice && this.sampledBass.current !== this.lineVoice) void this.sampledBass.load(this.lineVoice).then(() => jamChanged());
+    if (this.lineVoice && this.lineVoice !== "orchestra" && this.sampledBass.ready()) {
       // any instrument can play the line: below its range the note goes up an octave (a cello, a piano), held instruments hold the long notes
       const inst = instrument(this.lineVoice);
       let m = midi;
       while (inst && m < inst.lo) m += 12;
       const kind = inst?.pad && len > 0.35 ? "pad" : "pluck";
       this.sampledBass.note(m, at, len, Math.min(1, vel * (opts.accent ? 1.1 : 0.95)), kind);
-    } else this.lineSynth.note(midi, at, len, vel, opts);
+    } else this.lineSynth.note(midi, at, len * (1 + 3 * this.lineSustain) + 2 * this.lineRelease, vel, opts);
   }
   get character(): BassCharacter { return this.lineSynth.character; }
   setCharacter(c: BassCharacter) { this.lineSynth.setCharacter(c); }
@@ -479,6 +537,36 @@ export class BassLab extends JamModule {
     return { pos, beat: d.bpm ? beat : 0, notes: out };
   }
   setLineEnv(v: number) { this.lineEnv = v; this.lineSynth.setEnv(v); }
+  // SUSTAIN and RELÂCHE act on every voice of the line: the synth bass is given longer notes, the sampled ones their own hold and tail
+  setLineSustain(v: number) { this.lineSustain = Math.max(0, Math.min(1, v)); this.pushHold(); }
+  setLineRelease(v: number) { this.lineRelease = Math.max(0, Math.min(1, v)); this.pushHold(); }
+  private pushHold() {
+    this.sampledBass.hold = this.lineSustain;
+    this.sampledBass.releaseExtra = 2 * this.lineRelease;
+    this.orchestra.setSustain(this.lineSustain, 2 * this.lineRelease);
+  }
+  // the LFO of the sound: the filter of the synth bass, the pitch (vibrato) of a real instrument or the orchestra; RÉSO the resonance of the synth filter
+  setLfo(rate: number, depth: number) {
+    this.lfoRate = Math.max(0.1, Math.min(12, rate)); this.lfoDepth = Math.max(0, Math.min(1, depth));
+    this.lineSynth.lfoRate = this.lfoRate; this.lineSynth.lfoDepth = this.lfoDepth;
+    this.sampledBass.vibRate = this.lfoRate; this.sampledBass.vibDepth = this.lfoDepth;
+    this.orchestra.setVibrato(this.lfoRate, this.lfoDepth);
+  }
+  setReso(v: number) { this.reso = Math.max(0, Math.min(1, v)); this.lineSynth.reso = this.reso; }
+  // a key of the test keyboard: the note on the sound as it is set now (synth bass, real bass or orchestra), with its effects, sustain and LFO
+  previewNote(midi: number): void {
+    const d = this.deck();
+    this.route(d);
+    const at = d.ctx.currentTime + 0.01;
+    this.lineNote(midi, at, 0.7, 0.9);
+    this.played.push({ start: d.position(), end: d.position() + 0.7, midi });
+    this.hit(at);
+  }
+  // without stems the module plays into the deck's mix, so the test keyboard is never silent
+  protected routeTarget(deck: Deck) { return super.routeTarget(deck) ?? deck.crowdInput(); }
+  setReverb(v: number) { this.fxReverb = v; this.lineFx.setReverb(v); }
+  setEcho(v: number) { this.fxEcho = v; this.lineFx.setEcho(v); }
+  setEchoTime(sec: number) { this.fxEchoTime = sec; this.lineFx.setEchoTime(sec); }
   get drive(): number { const d = this.deck(); return d.stemDriveAmt[this.stem(d)] ?? 0; }
   setDrive(v: number) { const d = this.deck(); d.setStemDrive(this.stem(d), v); }
   get tone(): number { const d = this.deck(); return d.stemFilterX[this.stem(d)] ?? 0; }
@@ -576,7 +664,6 @@ export class VoxFx extends JamModule {
   chopMode: "slices" | "melody" = "slices";
   melodySlice = 0; // the slice the melody mode plays: the last one played in "slices" mode
 
-
   get level(): number { const d = this.deck(); return d.stemVol[this.stem(d)] ?? 1; }
   setLevel(v: number) { const d = this.deck(); d.setStemVol(this.stem(d), v); }
 
@@ -596,11 +683,9 @@ export class VoxFx extends JamModule {
     return `${inst.label} : se charge à la première note`;
   }
 
-
-
   warning(): string | null {
-    if (this.harmony && !this.deck().stemMap?.voice?.length && this.deck().analysisPending) return "Analyse de la voix en cours : HARMONIE chante dès qu'elle est prête (quelques secondes).";
-    return this.harmony && !this.deck().stemMap?.voice?.length ? "Mélodie de la voix non analysée : HARMONIE reste muette sur ce morceau." : null;
+    if (this.harmony && !this.deck().stemMap?.voice?.length && this.deck().analysisPending) return "Analyse de la voix en cours : Harmonie chante dès qu'elle est prête (quelques secondes).";
+    return this.harmony && !this.deck().stemMap?.voice?.length ? "Mélodie de la voix non analysée : Harmonie reste muette sur ce morceau." : null;
   }
 
   capture() {
@@ -706,23 +791,17 @@ export class VoxFx extends JamModule {
   harmonyMode: HarmonyMode = "third";
   private played: { start: number; end: number; midi: number }[] = [];
 
-
-
-
-
-
-
   pads(): PadDef[] {
     const t = (id: string, label: string, sub: string, fx: FxName, div: number | undefined, wet: number): PadDef => ({ id, label, sub, mode: "hold", run: (on) => this.fx(fx, on, div, wet) });
     return [
-      t("echo", "ÉCHO", "1/4", "echo", 0.25, 1),
-      t("dub", "DUB", "1/2", "dub", 0.5, 1),
-      t("freeze", "FREEZE", "figé", "freeze", undefined, 0.9),
-      t("gate", "GATE", "1/16", "gate", 0.0625, 1),
-      t("vowel", "VOYELLE", "wah", "vowel", undefined, 0.9),
-      t("reverse", "REVERSE", "1 temps", "reverse", 1, 1),
-      { id: "double", label: "DOUBLE", sub: "voix large", mode: "toggle", isOn: () => this.doubled, run: (on) => { this.doubled = on; this.fx("double", on, undefined, 0.7, 0); } },
-      { id: "harmony", label: "HARMONIE", sub: this.harmonyMode === "third" ? "tierce" : this.harmonyMode === "fifth" ? "quinte" : this.harmonyMode === "chord" ? "accord" : "dessous", mode: "toggle", isOn: () => this.harmony, run: (on) => { this.harmony = on; } },
+      t("echo", "Écho", "1/4", "echo", 0.25, 1),
+      t("dub", "Dub", "1/2", "dub", 0.5, 1),
+      t("freeze", "Freeze", "figé", "freeze", undefined, 0.9),
+      t("gate", "Gate", "1/16", "gate", 0.0625, 1),
+      t("vowel", "Voyelle", "wah", "vowel", undefined, 0.9),
+      t("reverse", "Reverse", "1 temps", "reverse", 1, 1),
+      { id: "double", label: "Double", sub: "voix large", mode: "toggle", isOn: () => this.doubled, run: (on) => { this.doubled = on; this.fx("double", on, undefined, 0.7, 0); } },
+      { id: "harmony", label: "Harmonie", sub: this.harmonyMode === "third" ? "tierce" : this.harmonyMode === "fifth" ? "quinte" : this.harmonyMode === "chord" ? "accord" : "dessous", mode: "toggle", isOn: () => this.harmony, run: (on) => { this.harmony = on; } },
     ];
   }
   readonly harmBus: GainNode;
@@ -741,6 +820,7 @@ export class VoxFx extends JamModule {
   }
 
   protected keep() { return ["harmonyMode", "chopBeats", "harmonyVoice", "chopMode", "harmonyLevel"]; }
+  protected sceneKeys() { return [...this.keep(), "harmony"]; } // a scene also remembers whether the harmony sings
 
   protected resetFields() {
     this.harmony = false;
@@ -918,20 +998,34 @@ export class HarmoSynth extends JamModule {
   // the sound: one of the synth patches, or a real instrument (loaded on first use, cached on disk by the app)
   setVoice(id: string) {
     this.voice = id;
+    if (id === "kontra") kontra(this.engine).follow("me"); // one player at a time
     if (id.startsWith("synth:")) this.setPatch(id.slice(6) as SynthPatch);
     else this.ensureVoice();
     jamChanged();
   }
+  // Kontra asks the Synth to play it, or gives it its own sound back
+  private ownVoice = "synth:pluck";
+  playKontra(on: boolean): void {
+    if (on === (this.voice === "kontra")) return;
+    if (on) this.ownVoice = this.voice;
+    this.setVoice(on ? "kontra" : this.ownVoice);
+  }
   private ensureVoice() {
+    if (this.voice === "kontra") { kontra(this.engine).wake(); return; }
     if (!this.voice.startsWith("inst:")) return;
     const id = this.voice.slice(5);
     if (this.sampled.current !== id) void this.sampled.load(id).then(() => jamChanged());
   }
   // who plays the notes: the real instrument once loaded, the synth meanwhile (or when it could not load)
   private player(): { note: PolySynth["note"]; chord: PolySynth["chord"] } {
+    if (this.voice === "kontra" && kontra(this.engine).canPlay) return kontra(this.engine).player;
     return this.voice.startsWith("inst:") && this.sampled.ready() ? this.sampled : this.synth;
   }
   voiceStatus(): string | null {
+    if (this.voice === "kontra") {
+      const k = kontra(this.engine);
+      return k.canPlay ? "Kontra joue : son niveau et ses instruments se règlent dans Kontra. L'écho et le balayage du Synth ne s'y appliquent pas." : !moduleOpen("kontra") ? "Ouvre le module Kontra : en attendant, le synthé joue à sa place" : k.parts.length ? "Kontra charge ses instruments : le synthé joue en attendant" : "Kontra est vide : choisis-y un instrument";
+    }
     if (!this.voice.startsWith("inst:")) return null;
     const label = instrument(this.voice.slice(5))?.label ?? "Instrument";
     if (this.sampled.ready()) return `${label} prêt`;
@@ -991,7 +1085,23 @@ export class HarmoSynth extends JamModule {
   pads(names: string[] = []): PadDef[] {
     return ["I", "II", "III", "IV", "V", "VI", "VII"].map((r, i) => ({ id: `deg${i}`, label: names[i] ?? r, sub: r, mode: "hold" as const, run: (on: boolean) => { if (on) this.hold(i); else if (this.degree === i) this.hold(null); } }));
   }
-  protected keep() { return ["shape", "rate", "octave", "color", "echo", "release", "sustain", "patchName", "arpOctaves", "gateLen", "sweepDiv", "width", "riserBars", "voice", "comp", "human"]; }
+  macro: Record<MacroKind, number> = { ...MACRO_DEFAULT }; // where the three big knobs stand (lib/synthMacros.ts)
+  // a macro sets the controls it drives, all at once; they can be touched one by one afterwards
+  setMacro(kind: MacroKind, v: number) {
+    this.macro = { ...this.macro, [kind]: Math.max(0, Math.min(1, v)) };
+    const p = macroParams(kind, v);
+    if (p.tone !== undefined) this.setTone(p.tone);
+    if (p.color !== undefined) this.set("color", p.color);
+    if (p.human !== undefined) this.set("human", p.human);
+    if (p.gateLen !== undefined) this.set("gateLen", p.gateLen);
+    if (p.rate !== undefined) this.set("rate", p.rate);
+    if (p.pumpOn !== undefined) this.set("pumpOn", p.pumpOn);
+    if (p.width !== undefined) this.setWidth(p.width);
+    if (p.echo !== undefined) this.setEcho(p.echo);
+    if (p.release !== undefined) this.set("release", p.release);
+    jamChanged();
+  }
+  protected keep() { return ["shape", "rate", "octave", "color", "echo", "release", "sustain", "patchName", "arpOctaves", "gateLen", "sweepDiv", "width", "riserBars", "voice", "comp", "human", "macro"]; }
   protected sceneKeys() { return [...this.keep(), "mode", "pumpOn", "sweepDepth"]; }
   protected afterScene() { this.setEcho(this.echo); this.setSweep(this.sweepDepth, this.sweepDiv); this.setWidth(this.width); this.ensureVoice(); }
   // the sound, kept between sessions through this field (the synth itself holds the live one)
@@ -1007,6 +1117,7 @@ export class HarmoSynth extends JamModule {
     this.loop = [-1, -1, -1, -1]; this.loopState = "off"; this.setLevel(1); this.setTone(0.55); this.setOtherLevel(1);
     this.color = "triad"; this.setEcho(0); this.release = 0; this.sustain = 0; this.pumpOn = false; this.setPatch("pluck");
     this.arpOctaves = 1; this.gateLen = 0.9; this.setSweep(0, 1); this.setWidth(0); this.riserBars = 4;
+    this.human = 0.35; this.macro = { ...MACRO_DEFAULT }; // the macros come back to where the Synth starts
   }
   warning(): string | null {
     if (this.mode !== "off" && !this.deck().stemNotes && this.deck().analysisPending) return "Analyse des accords du morceau en cours : le synthé les suit dès qu'elle est prête (quelques secondes).";
@@ -1139,32 +1250,26 @@ export class HarmoSynth extends JamModule {
 
 // ---------------- BEAT LAB ----------------
 export type HatMode = "off" | "8" | "16";
-export type SeqRow = "kick" | "snare" | "clap" | "hat" | "open" | "tom" | "perc";
-export const SEQ_ROWS: SeqRow[] = ["kick", "snare", "clap", "hat", "open", "tom", "perc"];
-export const SEQ_PRESETS: Record<"four" | "house" | "break" | "trap" | "techno" | "disco" | "funk" | "boombap" | "garage" | "dnb" | "reggaeton" | "dubstep" | "electro" | "rock" | "bossa" | "clear", Record<SeqRow, number[]>> = {
-  four: { kick: [0, 4, 8, 12], snare: [], clap: [], hat: [], open: [], tom: [], perc: [2, 6, 10, 14] },
-  house: { kick: [0, 4, 8, 12], snare: [], clap: [4, 12], hat: [0, 4, 8, 12], open: [2, 6, 10, 14], tom: [], perc: [3, 7, 11, 15] },
-  break: { kick: [0, 7, 10], snare: [4, 12], clap: [], hat: [0, 2, 4, 6, 8, 10, 12, 14], open: [15], tom: [14, 15], perc: [] },
-  trap: { kick: [0, 11], snare: [], clap: [8], hat: [0, 2, 4, 5, 6, 8, 10, 12, 13, 14, 15], open: [], tom: [], perc: [6, 14] },
-  techno: { kick: [0, 4, 8, 12], snare: [], clap: [4, 12], hat: [0, 1, 3, 4, 5, 7, 8, 9, 11, 12, 13, 15], open: [2, 6, 10, 14], tom: [], perc: [7, 15] },
-  disco: { kick: [0, 4, 8, 12], snare: [4, 12], clap: [], hat: [0, 1, 3, 4, 5, 7, 8, 9, 11, 12, 13, 15], open: [2, 6, 10, 14], tom: [], perc: [] },
-  funk: { kick: [0, 3, 7, 10], snare: [4, 12], clap: [], hat: [0, 2, 4, 6, 8, 10, 12, 14], open: [15], tom: [], perc: [] },
-  boombap: { kick: [0, 3, 10], snare: [4, 12], clap: [], hat: [0, 2, 4, 6, 8, 10, 12, 14], open: [], tom: [], perc: [14] },
-  garage: { kick: [0, 9], snare: [4, 12], clap: [], hat: [2, 6, 10, 14], open: [], tom: [], perc: [3, 11] },
-  dnb: { kick: [0, 10], snare: [4, 12], clap: [], hat: [0, 2, 4, 6, 8, 10, 12, 14], open: [], tom: [], perc: [] },
-  reggaeton: { kick: [0, 4, 8, 12], snare: [3, 6, 11, 14], clap: [], hat: [0, 2, 4, 6, 8, 10, 12, 14], open: [], tom: [], perc: [] },
-  dubstep: { kick: [0, 7], snare: [8], clap: [], hat: [0, 2, 4, 6, 8, 10, 12, 14], open: [], tom: [14, 15], perc: [] },
-  electro: { kick: [0, 6, 10], snare: [], clap: [4, 12], hat: [0, 2, 4, 6, 8, 10, 12, 14], open: [], tom: [], perc: [2, 7, 10, 15] },
-  rock: { kick: [0, 8, 10], snare: [4, 12], clap: [], hat: [0, 2, 4, 6, 8, 10, 12, 14], open: [], tom: [14, 15], perc: [] },
-  bossa: { kick: [0, 3, 8, 11], snare: [], clap: [], hat: [0, 2, 4, 6, 8, 10, 12, 14], open: [], tom: [], perc: [0, 3, 6, 10, 12] },
-  clear: { kick: [], snare: [], clap: [], hat: [], open: [], tom: [], perc: [] },
-};
+export type { SeqRow, SeqPresetName } from "@/lib/beatPresets";
+export { SEQ_ROWS, SEQ_PRESETS } from "@/lib/beatPresets";
 export class BeatLab extends JamModule {
   protected softCutoff = 7000; // the hats and cymbals keep their air with DOUCE
   readonly kit: DrumKit;
   readonly sampledKit: SampledKit;
   replay = false; // REPRISE: every drum hit of the song replayed on the chosen kit (on with REMPLACER) // a real drum machine, played instead of the synthetic kit once loaded
   kitSound = ""; // "" = the synthetic kit, else a drum machine id
+  // MÉLANGE: a part can come from another kit than the main one (the kick of the 808 under the snare of an acoustic kit, the song's own hat...)
+  partKit: Partial<Record<"kick" | "snare" | "clap" | "hat" | "open" | "tom" | "rim" | "perc" | "cymbal", string>> = {};
+  private mixKits = new Map<string, SampledKit>();
+  kitFor(id: string): SampledKit {
+    let k = this.mixKits.get(id);
+    if (!k) { k = new SampledKit(this.engine.ctx); k.out.connect(this.bus); this.mixKits.set(id, k); }
+    return k;
+  }
+  setPartKit(part: keyof BeatLab["partKit"], id: string): void {
+    if (id === "") delete this.partKit[part]; else { this.partKit[part] = id; void this.kitFor(id).load(id).then(() => jamChanged()); }
+    jamChanged();
+  }
   kick = 0; // 0..1 layer on the song's kicks
   clap = 0; // on its snares
   hats: HatMode = "off";
@@ -1188,17 +1293,18 @@ export class BeatLab extends JamModule {
   pads(): PadDef[] {
     const f = (id: string, label: string, sub: string, fx: FxName, div: number): PadDef => ({ id, label, sub, mode: "hold", run: (on) => this.fx(fx, on, div, 1) });
     return [
-      f("r4", "ROLL", "1/4", "roll", 0.25), f("r8", "ROLL", "1/8", "roll", 0.125), f("r16", "ROLL", "1/16", "roll", 0.0625), f("r32", "ROLL", "1/32", "roll", 0.03125),
-      f("half", "HALF", "demi-tempo", "halftime", 1), f("build", "BUILD", "montée", "build", 1), f("scatter", "SCATTER", "1/8", "scatter", 0.125), f("stop", "STOP", "frein", "brake", 1),
+      f("r4", "Roll", "1/4", "roll", 0.25), f("r8", "Roll", "1/8", "roll", 0.125), f("r16", "Roll", "1/16", "roll", 0.0625), f("r32", "Roll", "1/32", "roll", 0.03125),
+      f("half", "Half", "demi-tempo", "halftime", 1), f("build", "Build", "montée", "build", 1), f("scatter", "Scatter", "1/8", "scatter", 0.125), f("stop", "Stop", "frein", "brake", 1),
     ];
   }
-  protected keep() { return ["hatLevel", "swing", "seqLevel", "pattern", "kitSound"]; }
+  protected keep() { return ["hatLevel", "swing", "seqLevel", "pattern", "kitSound", "partKit", "bed"]; }
+  protected afterScene() { this.setKitSound(this.kitSound); } // a recalled scene loads its drum machine
   protected resetFields() {
     this.kick = 0; this.clap = 0; this.hats = "off"; this.hatLevel = 0.7; this.swing = 0; this.seq = false; this.seqLevel = 0.8;
     this.setPreset("clear"); this.setLevel(1);
   }
   warning(): string | null {
-    return (this.kick > 0 || this.clap > 0) && !this.deck().stemNotes?.drums?.length ? "Coups de batterie non analysés : KICK+ et CLAP+ restent muets (le séquenceur marche)." : null;
+    return (this.kick > 0 || this.clap > 0) && !this.deck().stemNotes?.drums?.length ? "Coups de batterie non analysés : Kick+ et Clap+ restent muets (le séquenceur marche)." : null;
   }
   toggleStep(row: SeqRow, i: number) { this.pattern[row][i] = !this.pattern[row][i]; jamChanged(); }
   setPreset(name: keyof typeof SEQ_PRESETS) {
@@ -1301,6 +1407,7 @@ export class BeatLab extends JamModule {
   }
   kitStatus(): string | null {
     if (this.kitSound === "") return null;
+    if (this.kitSound === "song") return this.sampledKit.ready() && this.sampledKit.current === "song" ? "Kit du morceau prêt" : "Kit du morceau : se prépare avec les stems";
     const kit = drumKit(this.kitSound);
     if (!kit) return null;
     if (this.sampledKit.failed && this.sampledKit.current === this.kitSound) {
@@ -1316,6 +1423,7 @@ export class BeatLab extends JamModule {
   }
   restore(o: Record<string, unknown> | undefined): void {
     super.restore(o);
+    if (!this.partKit || typeof this.partKit !== "object" || Array.isArray(this.partKit)) this.partKit = {};
     for (const row of SEQ_ROWS) {
       if (!this.pattern[row]) {
         this.pattern[row] = Array(16).fill(false);
@@ -1325,6 +1433,12 @@ export class BeatLab extends JamModule {
     }
   }
   private drum(part: "kick" | "snare" | "clap" | "hat" | "open" | "tom" | "rim" | "perc" | "cymbal", at: number, v: number, hz = 50): void {
+    const mix = this.partKit[part];
+    if (mix) {
+      const k = this.kitFor(mix);
+      if (k.current !== mix) void k.load(mix).then(() => jamChanged());
+      if (k.ready() && k.has(part)) { k.play(part, at, v); return; }
+    }
     if (this.kitSound && this.sampledKit.current !== this.kitSound) {
       void this.sampledKit.load(this.kitSound).then(() => jamChanged());
     }
@@ -1486,12 +1600,12 @@ export function jamModules(engine: DJEngine) {
       saved = localStorage.getItem(STORE) ?? "";
     } catch { /* first launch or storage blocked: the defaults stay */ }
     const mm = m;
-    setInterval(() => {
+    tickEvery(engine, 2000, () => {
       const now = JSON.stringify({ bass: four.bass.snapshot(), vox: four.vox.snapshot(), synth: four.synth.snapshot(), beat: four.beat.snapshot(), quant: jamSettings.quant, bars: mm.macro.bars });
       if (now === saved) return;
       saved = now;
       try { localStorage.setItem(STORE, now); } catch { /* storage full or blocked: the settings last the session */ }
-    }, 2000);
+    });
   }
   return m;
 }

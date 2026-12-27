@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef } from "react";
+import { LAMP } from "@/lib/lamp";
 import { useFrameLoop } from "./frameLoop";
 
 interface Props {
@@ -15,7 +16,7 @@ interface Props {
 
 // Compact waveform display with two draggable trim handles. Used by the OP-XY
 // synth to visualise a captured sample and crop the looped region.
-export function WaveTrimmer({ buffer, start, end, onChange, color = "#ffcc00", height = 56, version = 0, playheads }: Props) {
+export function WaveTrimmer({ buffer, start, end, onChange, color = LAMP, height = 56, version = 0, playheads }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const playRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -125,14 +126,14 @@ export function WaveTrimmer({ buffer, start, end, onChange, color = "#ffcc00", h
         style={{ left: `${start * 100}%` }}
         onPointerDown={(e) => { (e.target as HTMLElement).setPointerCapture(e.pointerId); drag.current = "start"; }}
       >
-        <div className="mx-auto h-full w-[3px] rounded" style={{ background: color, boxShadow: `0 0 6px ${color}` }} />
+        <div className="mx-auto h-full w-[3px] rounded" style={{ background: color }} />
       </div>
       <div
         className="absolute inset-y-0 -ml-1.5 w-3 cursor-ew-resize"
         style={{ left: `${end * 100}%` }}
         onPointerDown={(e) => { (e.target as HTMLElement).setPointerCapture(e.pointerId); drag.current = "end"; }}
       >
-        <div className="mx-auto h-full w-[3px] rounded" style={{ background: color, boxShadow: `0 0 6px ${color}` }} />
+        <div className="mx-auto h-full w-[3px] rounded" style={{ background: color }} />
       </div>
     </div>
   );

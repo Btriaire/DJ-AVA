@@ -1,7 +1,8 @@
+import { journeyOrder, journeyTarget } from "@/lib/djMixOrder";
 import { type Cue, harmonicScore, tempoScore } from "@/lib/setPicker";
 
-export type SetArc = "flow" | "rise" | "fall" | "peak" | "wave";
-export interface SetCue extends Cue { durationSec: number; group?: string }
+export type SetArc = "flow" | "rise" | "fall" | "peak" | "wave" | "journey";
+export interface SetCue extends Cue { durationSec: number; group?: string; name?: string; energy?: number | null }
 export interface SetOptions {
   arc: SetArc;
   targetMin?: number;
@@ -35,12 +36,9 @@ export function arcTarget(arc: SetArc, t: number): number {
     case "rise": return t;
     case "fall": return 1 - t;
     case "peak": return t <= 0.7 ? t / 0.7 : 0.4 + 0.6 * (1 - t) / 0.3;
+    case "journey": return journeyTarget(t);
     case "wave": return 0.5 - 0.5 * Math.cos(4 * Math.PI * t);
   }
-}
-
-export function transitionScore(a: Cue, b: Cue): number {
-  return 2 * tempoScore(a.bpm, b.bpm) + harmonicScore(a.camelot, b.camelot);
 }
 
 function stepCost(order: SetCue[], k: number, minBpm: number, range: number, arc: SetArc, m: number, opts: SetOptions): number {
@@ -153,7 +151,9 @@ export function buildSet(tracks: SetCue[], opts: SetOptions): string[] {
     } else break;
   }
 
-  const polished = polish(result, minBpm, range, opts.arc, opts);
+  const polished = opts.arc === "journey" && result.length <= 300
+    ? journeyOrder(result.map((t) => ({ ...t, energy: t.energy ?? t.bpm })), opts.startId === result[0].id ? 0 : undefined).map((i) => result[i])
+    : polish(result, minBpm, range, opts.arc, opts);
   const ids = polished.map(t => t.id);
   if (wanted === 0) ids.push(...unknown);
   return ids;

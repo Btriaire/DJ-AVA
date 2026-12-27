@@ -1,0 +1,58 @@
+/* Every slider of the app is a real fader: a slot cut in the panel, printed marks, and the photograph of a cap.
+   The caps are computed by scripts/render_faders.py: noir or alu, h (left and right) or v (up and down), s, m, l or x.
+   --cap-ink colours the painted line; .fd-rest prints a longer mark at --fd-rest (0 to 1), where the fader does nothing.
+   --fd-n and --fd-major count the marks. Faders drawn by hand: .fd-hand holds .fd-slot and .fd-cap, --fd-p (0 to 1) moves the cap. */
+:root {
+  --fd-slot-edge: inset 0 2px 3px oklch(0 0 0), inset 1px 0 2px oklch(0 0 0 / 0.9), inset -1px -1px 1px oklch(1 0 0 / 0.09), 0 0 0 1px oklch(0 0 0 / 0.55), 0 1px 0 1px oklch(1 0 0 / 0.2), 1px 0 0 1px oklch(1 0 0 / 0.07);
+  --fd-shade: 0 0 1px oklch(0 0 0), 0 1px 1px oklch(0 0 0 / 0.85), 0 3px 4px oklch(0 0 0 / 0.6), 0 7px 9px oklch(0 0 0 / 0.42);
+}
+
+@layer base {
+  input[type="range"], .fd-hand {
+    --cap: url("/faders/noir-h-s.webp"); --cap-len: 13px; --cap-wide: 22px; --cap-line: 20% 100%; --cap-ink: oklch(0.97 0.01 90); --slot: 5px;
+    --turn: 90deg; --run: calc(100% - var(--cap-len) + 1px); --at: calc(var(--cap-len) / 2 - 0.5px + (100% - var(--cap-len) + 1px) * var(--fd-rest, 0.5));
+    --fd-mark: color-mix(in oklch, currentColor 45%, transparent);
+    appearance: none; block-size: var(--cap-wide); margin: 0; padding: 0; border: 0; cursor: grab;
+    background-color: transparent; background-repeat: no-repeat; background-position: var(--at) 50%, 50% 50%, 50% 50%;
+    background-image: var(--fd-mid, none), repeating-linear-gradient(var(--turn), var(--fd-mark) 0 1px, transparent 1px calc((100% - 1px) / var(--fd-major, 2))), repeating-linear-gradient(var(--turn), var(--fd-mark) 0 1px, transparent 1px calc((100% - 1px) / var(--fd-n, 10)));
+    background-size: 1px calc(var(--slot) + 15px), var(--run) calc(var(--slot) + 13px), var(--run) calc(var(--slot) + 8px);
+  }
+  :is(input[type="range"], .fd-hand):active { cursor: grabbing; }
+  input[type="range"]:disabled { opacity: 0.4; cursor: not-allowed; }
+  .fd-hand { position: relative; user-select: none; touch-action: none; }
+  .fd-slot { position: absolute; inset-inline: 0; inset-block-start: calc(50% - var(--slot) / 2); }
+  .fd-cap { position: absolute; inset-block-start: 0; inset-inline-start: calc((100% - var(--cap-len)) * var(--fd-p)); }
+  input[type="range"]::-webkit-slider-runnable-track { block-size: var(--slot); border-radius: 9px; background: oklch(0.07 0.003 260); box-shadow: var(--fd-slot-edge); }
+  .fd-slot { block-size: var(--slot); border-radius: 9px; background: oklch(0.07 0.003 260); box-shadow: var(--fd-slot-edge); }
+  input[type="range"]::-webkit-slider-thumb, .fd-cap {
+    appearance: none; box-sizing: border-box; inline-size: var(--cap-len); block-size: var(--cap-wide); border: 0; border-radius: calc(var(--cap-len) * 0.13); box-shadow: var(--fd-shade);
+    background: linear-gradient(var(--cap-ink) 0 0) 50% 50% / var(--cap-line) no-repeat, var(--cap) 50% 50% / 100% 100% no-repeat oklch(0.2 0 0); background-blend-mode: multiply, normal;
+  }
+  input[type="range"]::-webkit-slider-thumb { margin-block-start: calc((var(--slot) - var(--cap-wide)) / 2); }
+  input[type="range"]:not(:disabled):hover::-webkit-slider-thumb { filter: brightness(1.18); }
+  .fd-hand:hover .fd-cap { filter: brightness(1.18); }
+}
+
+@layer components {
+  .dj-fader { --cap: url("/faders/noir-h-m.webp"); --cap-len: 17px; --cap-wide: 30px; }
+  .fd-alu { --cap: url("/faders/alu-h-m.webp"); }
+  .fd-cross { --cap: url("/faders/alu-h-l.webp"); --cap-len: 22px; --cap-wide: 40px; --slot: 7px; }
+  .fd-rest { --fd-mid: linear-gradient(currentColor 0 0); }
+  /* up and down: the start of the travel is at the bottom, the light still comes from the top */
+  .fd-v, .dj-fader-v, .hw-cfader {
+    --cap: url("/faders/noir-v-s.webp"); --cap-len: 14px; --cap-wide: 22px; --cap-line: 100% 20%; --turn: 180deg;
+    --at: calc(var(--cap-len) / 2 - 0.5px + (100% - var(--cap-len) + 1px) * (1 - var(--fd-rest, 0.5)));
+    writing-mode: vertical-lr; direction: rtl; inline-size: 90px; background-position: 50% var(--at), 50% 50%, 50% 50%;
+    background-size: calc(var(--slot) + 17px) 1px, calc(var(--slot) + 15px) var(--run), calc(var(--slot) + 9px) var(--run);
+  }
+  .dj-fader-v { --cap: url("/faders/noir-v-m.webp"); --cap-len: 20px; --cap-wide: 30px; }
+  .hw-cfader { --cap: url("/faders/noir-v-l.webp"); --cap-len: 26px; --cap-wide: 40px; --slot: 7px; }
+  /* the two lamps at the ends of a fader: lit on the side it leans to */
+  .dj-fader-wrap { position: relative; display: flex; align-items: center; padding-inline: 11px; }
+  .dj-fader-wrap[data-up] { flex-direction: column; padding: 11px 0; }
+  .dj-fader-voyant { position: absolute; left: 0; width: 6px; height: 6px; border-radius: 50%; background: radial-gradient(circle at 40% 32%, oklch(1 0 0 / 0.5), transparent 45%), currentColor; box-shadow: 0 0 0 1px oklch(0 0 0 / 0.7), 0 1px 0 1px oklch(1 0 0 / 0.14); filter: brightness(0.32); }
+  .dj-fader-voyant + .dj-fader-voyant { left: auto; right: 0; }
+  .dj-fader-wrap[data-up] .dj-fader-voyant { left: calc(50% - 3px); bottom: 0; }
+  .dj-fader-wrap[data-up] .dj-fader-voyant + .dj-fader-voyant { right: auto; bottom: auto; top: 0; }
+  .dj-fader-voyant[data-on] { filter: none; box-shadow: 0 0 0 1px oklch(0 0 0 / 0.7), 0 0 7px currentColor, 0 0 2px currentColor; }
+}

@@ -1,8 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 
-// Animated SVG opening screen — sober, hardware-matched (near-black brushed
-// metal, orange DJ / green Synth accents with LED glow). A spinning platter, a
+// Animated SVG opening screen: a turntable seen from above, white lettering and one lamp. A spinning platter, a
 // waveform that draws itself in, bouncing EQ bars, the wordmark and a progress
 // underline. Auto-dismisses after the intro; click anywhere to skip.
 export function Splash({ onDone }: { onDone: () => void }) {
@@ -40,24 +39,12 @@ export function Splash({ onDone }: { onDone: () => void }) {
       <div className="djs-stage">
         <svg viewBox="0 0 520 320" className="djs-svg" aria-hidden="true">
           <defs>
-            {/* sober accent gradient: orange → green, used for waveform + bars */}
-            <linearGradient id="djsAccent" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#ffcc00" />
-              <stop offset="100%" stopColor="#ffcc00" />
-            </linearGradient>
             {/* dark platter body */}
             <radialGradient id="djsPlatter" cx="50%" cy="42%" r="65%">
               <stop offset="0%" stopColor="#1c1c21" />
               <stop offset="70%" stopColor="#0d0d10" />
               <stop offset="100%" stopColor="#070709" />
             </radialGradient>
-            <filter id="djsGlow" x="-50%" y="-50%" width="200%" height="200%">
-              <feGaussianBlur stdDeviation="2.4" result="b" />
-              <feMerge>
-                <feMergeNode in="b" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
           </defs>
 
           {/* ===== spinning platter (SMIL rotate around its own centre) ===== */}
@@ -82,15 +69,14 @@ export function Splash({ onDone }: { onDone: () => void }) {
               className="djs-arc"
               r="72"
               fill="none"
-              stroke="url(#djsAccent)"
+              stroke="var(--sk-led)"
               strokeWidth="2.5"
               strokeLinecap="round"
               strokeDasharray="120 332"
-              filter="url(#djsGlow)"
             />
             {/* centre label */}
-            <circle r="22" fill="#0a0a0c" stroke="#ffcc00" strokeWidth="1.5" />
-            <circle r="22" fill="none" stroke="#ffcc00" strokeOpacity="0.25" strokeWidth="6" />
+            <circle r="22" fill="#0a0a0c" stroke="var(--sk-led)" strokeWidth="1.5" />
+            <circle r="22" fill="none" stroke="var(--sk-led)" strokeOpacity="0.25" strokeWidth="6" />
             <circle r="3" fill="#e7e7ea" />
           </g>
 
@@ -111,10 +97,9 @@ export function Splash({ onDone }: { onDone: () => void }) {
             className="djs-wave"
             d="M232 130 q12 -34 24 0 t24 0 t24 0 t24 0 t24 0 t24 0 t24 0 t24 0 t24 0"
             fill="none"
-            stroke="url(#djsAccent)"
+            stroke="var(--sk-led)"
             strokeWidth="2.5"
             strokeLinecap="round"
-            filter="url(#djsGlow)"
           />
 
           {/* ===== EQ bars ===== */}
@@ -128,7 +113,7 @@ export function Splash({ onDone }: { onDone: () => void }) {
                 width="11"
                 height={h}
                 rx="2.5"
-                fill="url(#djsAccent)"
+                fill="var(--sk-led)"
                 style={{ animationDelay: `${i * 0.08}s` }}
               />
             ))}
@@ -137,8 +122,7 @@ export function Splash({ onDone }: { onDone: () => void }) {
 
         {/* ===== wordmark ===== */}
         <div className="djs-word">
-          <span className="djs-dj">DJ</span>
-          <span className="djs-syn">Synth</span>
+          DJSynth
         </div>
         <div className="djs-tag">performance controller</div>
 
@@ -147,7 +131,7 @@ export function Splash({ onDone }: { onDone: () => void }) {
           <span />
         </div>
 
-        <div className="djs-skip">Cliquez pour entrer</div>
+        <div className="djs-skip">Clique pour entrer</div>
       </div>
     </div>
   );
@@ -186,14 +170,12 @@ const splashCss = `
 
 /* wordmark */
 .djs-word{ margin-top:-.4rem; font-weight:900; letter-spacing:-.02em;
-  font-size:clamp(34px,7vw,58px); line-height:1; display:flex; gap:.06em;
+  font-size:clamp(34px,7vw,58px); line-height:1; color:var(--sk-ink);
   opacity:0; animation: djsRise .7s cubic-bezier(.2,.9,.25,1) .55s forwards; }
-.djs-dj{ color:#ffcc00; text-shadow:0 0 14px rgba(255,204,0,.55),0 0 30px rgba(255,204,0,.25); }
-.djs-syn{ color:#ffcc00; text-shadow:0 0 14px rgba(255,204,0,.5),0 0 30px rgba(255,204,0,.22); }
 @keyframes djsRise{ from{opacity:0; transform:translateY(14px)} to{opacity:1; transform:translateY(0)} }
 
 .djs-tag{ margin-top:.5rem; font-size:clamp(9px,1.5vw,11px); font-weight:700;
-  text-transform:uppercase; letter-spacing:.42em; color:#6b6b73; padding-left:.42em;
+  text-transform:uppercase; letter-spacing:.42em; color:var(--sk-soft); padding-left:.42em;
   opacity:0; animation: djsFadeUp .6s ease .9s forwards; }
 @keyframes djsFadeUp{ from{opacity:0; transform:translateY(6px)} to{opacity:1; transform:translateY(0)} }
 
@@ -201,16 +183,14 @@ const splashCss = `
   background:rgba(255,255,255,.07); overflow:hidden;
   opacity:0; animation: djsFadeUp .5s ease .7s forwards; }
 .djs-progress > span{ display:block; height:100%; width:100%; transform-origin:left;
-  background:linear-gradient(90deg,#ffcc00,#ffcc00);
-  box-shadow:0 0 10px rgba(255,204,0,.5);
+  background:var(--sk-led);
   transform:scaleX(0); animation: djsFill 1.9s ease .6s forwards; }
 @keyframes djsFill{ to{ transform:scaleX(1) } }
 
 .djs-skip{ margin-top:.9rem; font-size:10px; letter-spacing:.2em; text-transform:uppercase;
-  color:#4b4b52; opacity:0; animation: djsBlink 1.6s ease 1.6s infinite; }
-@keyframes djsBlink{ 0%,100%{opacity:.25} 50%{opacity:.7} }
+  color:var(--sk-soft); opacity:0; animation: djsFadeUp .5s ease 1.2s forwards; }
 
 @media (prefers-reduced-motion: reduce){
-  .djs-bar,.djs-skip{ animation:none !important; }
+  .djs-bar{ animation:none !important; }
 }
 `;

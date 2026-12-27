@@ -29,7 +29,7 @@ function Btn({ title, onClick, disabled, children }: { title: string; onClick: (
       aria-label={title}
       disabled={disabled}
       onClick={onClick}
-      className="flex h-5 w-5 items-center justify-center rounded border border-zinc-600 text-zinc-300 hover:border-amber-400 hover:text-amber-300 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-zinc-600 disabled:hover:text-zinc-300"
+      className="hw-btn w-8"
     >
       {children}
     </button>
@@ -41,10 +41,10 @@ export function NextUpBar() {
   if (!rh.running || !rh.now) return null;
   const list = rh.upcoming.slice(0, 6);
   return (
-    <section className="mb-3 flex items-stretch gap-2 overflow-x-auto rounded-xl border border-zinc-700 bg-[#0d0d10] p-2" aria-label="Prochains titres">
-      <div className="flex min-w-[170px] max-w-[230px] shrink-0 flex-col justify-between gap-1 rounded-lg border border-amber-500/50 bg-amber-500/10 px-2.5 py-1.5">
-        <span className="text-[9px] font-black uppercase tracking-[0.2em] text-amber-300">En cours</span>
-        <span className="truncate text-[12px] font-bold text-zinc-100" title={rh.now.name}>
+    <section className="mb-3 flex items-stretch gap-2 overflow-x-auto rounded-xl border border-neutral-700 bg-[#0d0d10] p-2" aria-label="Prochains titres">
+      <div className="flex min-w-[170px] max-w-[230px] shrink-0 flex-col justify-between gap-1 rounded-lg border border-warn/50 bg-warn/10 px-2.5 py-1.5">
+        <span className="hw-cap">En cours</span>
+        <span className="truncate text-[12px] font-bold text-neutral-100" title={rh.now.name}>
           {label(rh.now)}
         </span>
         <button
@@ -52,25 +52,25 @@ export function NextUpBar() {
           onClick={() => relayHostSkipNow()}
           disabled={rh.firstLocked || list.length === 0}
           title="Passer au titre suivant maintenant : l'enchaînement démarre tout de suite"
-          className="flex items-center justify-center gap-1 rounded border border-amber-400/60 px-2 py-0.5 text-[10px] font-bold text-amber-200 hover:bg-amber-500/20 disabled:opacity-30"
+          className="hw-go flex items-center justify-center gap-1 px-2" style={{ ["--led" as string]: "var(--sk-warn)" }}
         >
           <Icon d={ICON.skip} size={11} />
           Suivant maintenant
         </button>
       </div>
-      <div className="flex shrink-0 items-center px-1 text-[9px] font-black uppercase tracking-[0.2em] text-zinc-500 [writing-mode:vertical-rl]">À suivre</div>
+      <div className="hw-cap flex shrink-0 items-center px-1 [writing-mode:vertical-rl]">À suivre</div>
       {list.map((t, i) => {
         const k = i + 1;
         const lockedFirst = rh.firstLocked && k === 1;
         const canEdit = rh.editable && !lockedFirst;
         const prevLocked = rh.firstLocked && k - 1 === 1;
         return (
-          <div key={`${t.id}-${k}`} className="flex min-w-[150px] max-w-[210px] shrink-0 flex-col justify-between gap-1 rounded-lg border border-zinc-700 bg-zinc-900/70 px-2.5 py-1.5">
+          <div key={`${t.id}-${k}`} className="flex min-w-[150px] max-w-[210px] shrink-0 flex-col justify-between gap-1 rounded-lg border border-neutral-700 bg-neutral-900/70 px-2.5 py-1.5">
             <div className="flex items-center justify-between gap-1">
-              <span className="font-mono text-[10px] text-zinc-500">{k === 1 ? "1 · prêt" : k}</span>
-              <span className="font-mono text-[10px] text-zinc-400">{`${t.bpm ? Math.round(t.bpm) : "—"}${t.camelot ? ` · ${t.camelot}` : ""}`}</span>
+              <span className="font-mono text-[10px] text-neutral-500">{k === 1 ? "1 · prêt" : k}</span>
+              <span className="font-mono text-[10px] text-neutral-400">{`${t.bpm ? Math.round(t.bpm) : "—"}${t.camelot ? ` · ${t.camelot}` : ""}`}</span>
             </div>
-            <span className="truncate text-[12px] font-semibold text-zinc-100" title={t.name}>
+            <span className="truncate text-[12px] font-semibold text-neutral-100" title={t.name}>
               {label(t)}
             </span>
             <div className="flex items-center gap-1">
@@ -88,7 +88,7 @@ export function NextUpBar() {
           </div>
         );
       })}
-      {!rh.editable && <p className="flex max-w-[180px] shrink-0 items-center text-[10px] leading-snug text-zinc-500">L&apos;ordre ne se change que pour un set lancé en relais.</p>}
+      {!rh.editable && <p className="flex max-w-[180px] shrink-0 items-center text-[10px] leading-snug text-neutral-500">L&apos;ordre ne se change que pour un set lancé en relais.</p>}
     </section>
   );
 }

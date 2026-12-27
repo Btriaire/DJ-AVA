@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Knob } from "../Knob";
+import { HwKnob as Knob } from "../hw/HwKnob";
 import * as ed from "@/lib/atelier/edit";
 import type { Region } from "@/lib/atelier/types";
 
@@ -31,17 +31,17 @@ export function EditTools({ buf, sel, bpm, color, busy, canUndo, onApply, onUndo
 
   return (
     <div className="hw-panel flex flex-col gap-2 p-3">
-      <div className="text-[10px] font-bold uppercase tracking-[0.25em] text-neutral-500">
-        OUTILS
+      <div className="hw-cap">
+        Outils
       </div>
 
-      <div className="text-[9px] text-neutral-500">
+      <div className="text-[10px] text-neutral-500">
         {sel ? `Sélection ${r.a.toFixed(2)} → ${r.b.toFixed(2)} s` : "Tout le morceau"}
       </div>
 
       <div className="hw-recess flex flex-wrap items-center gap-1.5 p-1.5">
         <Knob
-          label="GAIN"
+          label="Gain"
           value={gain}
           min={-24}
           max={24}
@@ -49,77 +49,76 @@ export function EditTools({ buf, sel, bpm, color, busy, canUndo, onApply, onUndo
           onChange={setGain}
           color={color}
           size={36}
-          led
           format={(v) => `${v > 0 ? "+" : ""}${v.toFixed(1)} dB`}
         />
         <button
-          className="hw-btn px-2 py-1 text-[11px] font-bold"
+          className="hw-btn px-2"
           disabled={busy}
           onClick={() => onApply("Gain", async () => ({ buf: ed.gain(buf, r, gain) }))}
         >
-          APPLIQUER LE GAIN
+          Appliquer le gain
         </button>
 
         <button
-          className="hw-btn px-2 py-1 text-[11px] font-bold"
+          className="hw-btn px-2"
           disabled={busy}
           onClick={() => onApply("Normaliser", async () => ({ buf: ed.normalize(buf, r, -1) }))}
         >
-          NORMALISER
+          Normaliser
         </button>
 
         <button
-          className="hw-btn px-2 py-1 text-[11px] font-bold"
+          className="hw-btn px-2"
           disabled={busy}
           onClick={() => onApply("Fondu entrée", async () => ({ buf: ed.fade(buf, r, "in") }))}
         >
-          FONDU ENTRÉE
+          Fondu entrée
         </button>
 
         <button
-          className="hw-btn px-2 py-1 text-[11px] font-bold"
+          className="hw-btn px-2"
           disabled={busy}
           onClick={() => onApply("Fondu sortie", async () => ({ buf: ed.fade(buf, r, "out") }))}
         >
-          FONDU SORTIE
+          Fondu sortie
         </button>
 
         <button
-          className="hw-btn px-2 py-1 text-[11px] font-bold"
+          className="hw-btn px-2"
           disabled={busy}
           onClick={() => onApply("Inverser", async () => ({ buf: ed.reverse(buf, r) }))}
         >
-          INVERSER
+          Inverser
         </button>
 
         <button
-          className="hw-btn px-2 py-1 text-[11px] font-bold"
+          className="hw-btn px-2"
           disabled={busy}
           onClick={() => onApply("Silence", async () => ({ buf: ed.silence(buf, r) }))}
         >
-          SILENCE
+          Silence
         </button>
 
         <button
-          className="hw-btn px-2 py-1 text-[11px] font-bold"
+          className="hw-btn px-2"
           disabled={busy || !sel}
           onClick={() => onApply("Rogner", async () => ({ buf: ed.slice(buf, r), sel: null }))}
         >
-          ROGNER
+          Rogner
         </button>
 
         <button
-          className="hw-btn px-2 py-1 text-[11px] font-bold"
+          className="hw-btn px-2"
           disabled={busy || !sel}
           onClick={() => onApply("Couper", async () => ({ buf: ed.cut(buf, r), sel: null }))}
         >
-          COUPER
+          Couper
         </button>
       </div>
 
       <div className="hw-recess flex flex-wrap items-center gap-1.5 p-1.5">
         <Knob
-          label="HAUTEUR"
+          label="Hauteur"
           value={pitch}
           min={-24}
           max={24}
@@ -127,18 +126,17 @@ export function EditTools({ buf, sel, bpm, color, busy, canUndo, onApply, onUndo
           onChange={setPitch}
           color={color}
           size={36}
-          led
           format={(v) => `${v > 0 ? "+" : ""}${v.toFixed(1)}`}
         />
         <button
-          className={`hw-btn px-2 py-1 text-[11px] font-bold ${keepPitch ? "hw-btn-on" : ""}`}
+          className={`hw-btn px-2 ${keepPitch ? "hw-btn-on" : ""}`}
           disabled={busy}
           onClick={() => setKeepPitch(!keepPitch)}
         >
-          GARDER LA DURÉE
+          Garder la durée
         </button>
         <button
-          className="hw-btn px-2 py-1 text-[11px] font-bold"
+          className="hw-btn px-2"
           disabled={busy || pitch === 0}
           onClick={() => onApply("Hauteur", async () => ({
             buf: keepPitch ? await ed.pitchKeep(buf, pitch) : await ed.repitch(buf, pitch),
@@ -146,21 +144,21 @@ export function EditTools({ buf, sel, bpm, color, busy, canUndo, onApply, onUndo
             bpm: keepPitch ? bpm : bpm * 2 ** (pitch / 12)
           }))}
         >
-          APPLIQUER LA HAUTEUR
+          Appliquer la hauteur
         </button>
 
         <div className="flex items-center gap-1.5">
-          <label className="text-[9px] text-neutral-500">BPM CIBLE</label>
+          <label className="text-[10px] text-neutral-500">BPM cible</label>
           <input
             type="number"
             min={40}
             max={240}
             value={targetBpm}
             onChange={(e) => setTargetBpm(Math.max(40, Math.min(240, Number(e.target.value))))}
-            className="w-16 text-[10px] px-1 py-0.5 border border-neutral-700 bg-neutral-800 rounded"
+            className="prep-input px-2 text-[12px] w-16"
           />
           <button
-            className="hw-btn px-2 py-1 text-[11px] font-bold"
+            className="hw-btn px-2"
             disabled={busy || bpm <= 0}
             onClick={() => onApply("Tempo", async () => ({
               buf: await ed.tempo(buf, bpm / targetBpm),
@@ -168,13 +166,13 @@ export function EditTools({ buf, sel, bpm, color, busy, canUndo, onApply, onUndo
               bpm: targetBpm
             }))}
           >
-            APPLIQUER LE TEMPO
+            Appliquer le tempo
           </button>
         </div>
 
         <div className="flex flex-wrap gap-1.5">
           <Knob
-            label="GRAVES"
+            label="Graves"
             value={eq.low}
             min={-12}
             max={12}
@@ -182,11 +180,10 @@ export function EditTools({ buf, sel, bpm, color, busy, canUndo, onApply, onUndo
             onChange={(v) => setEq({ ...eq, low: v })}
             color={color}
             size={36}
-            led
             format={(v) => `${v > 0 ? "+" : ""}${v.toFixed(1)} dB`}
           />
           <Knob
-            label="MÉDIUMS"
+            label="Médiums"
             value={eq.mid}
             min={-12}
             max={12}
@@ -194,11 +191,10 @@ export function EditTools({ buf, sel, bpm, color, busy, canUndo, onApply, onUndo
             onChange={(v) => setEq({ ...eq, mid: v })}
             color={color}
             size={36}
-            led
             format={(v) => `${v > 0 ? "+" : ""}${v.toFixed(1)} dB`}
           />
           <Knob
-            label="AIGUS"
+            label="Aigus"
             value={eq.high}
             min={-12}
             max={12}
@@ -206,11 +202,10 @@ export function EditTools({ buf, sel, bpm, color, busy, canUndo, onApply, onUndo
             onChange={(v) => setEq({ ...eq, high: v })}
             color={color}
             size={36}
-            led
             format={(v) => `${v > 0 ? "+" : ""}${v.toFixed(1)} dB`}
           />
           <Knob
-            label="PASSE-HAUT"
+            label="Passe-haut"
             value={eq.hp}
             min={20}
             max={1000}
@@ -218,11 +213,10 @@ export function EditTools({ buf, sel, bpm, color, busy, canUndo, onApply, onUndo
             onChange={(v) => setEq({ ...eq, hp: v })}
             color={color}
             size={36}
-            led
             format={(v) => `${v.toFixed(0)} Hz`}
           />
           <Knob
-            label="PASSE-BAS"
+            label="Passe-bas"
             value={eq.lp}
             min={1000}
             max={20000}
@@ -230,11 +224,10 @@ export function EditTools({ buf, sel, bpm, color, busy, canUndo, onApply, onUndo
             onChange={(v) => setEq({ ...eq, lp: v })}
             color={color}
             size={36}
-            led
             format={(v) => `${v.toFixed(0)} Hz`}
           />
           <button
-            className="hw-btn px-2 py-1 text-[11px] font-bold"
+            className="hw-btn px-2"
             disabled={busy}
             onClick={() => onApply("Égaliseur", async () => ({
               buf: await ed.eq(buf, eq),
@@ -248,28 +241,28 @@ export function EditTools({ buf, sel, bpm, color, busy, canUndo, onApply, onUndo
 
       <div className="flex items-center gap-1.5">
         <button
-          className="hw-btn px-2 py-1 text-[11px] font-bold"
+          className="hw-btn px-2"
           disabled={!canUndo || busy}
           onClick={onUndo}
         >
-          ANNULER
+          Annuler
         </button>
 
         <button
-          className="hw-btn px-2 py-1 text-[11px] font-bold"
+          className="hw-btn px-2"
           disabled={busy}
           onClick={() => onExport("wav")}
         >
-          ⤓ WAV
+          WAV
         </button>
         <button
-          className="hw-btn px-2 py-1 text-[11px] font-bold"
+          className="hw-btn px-2"
           disabled={busy}
           onClick={() => onExport("mp3")}
         >
-          ⤓ MP3
+          MP3
         </button>
-        <span className="text-[9px] text-neutral-500">
+        <span className="text-[10px] text-neutral-500">
           ({sel ? "sélection" : "morceau entier"})
         </span>
       </div>

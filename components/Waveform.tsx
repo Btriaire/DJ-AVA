@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { LAMP } from "@/lib/lamp";
 
 // ---- the look of the waveform, shared by both decks and remembered ----------------------------------------
 export type WaveLook = "barres" | "onde" | "classique";
@@ -232,7 +233,7 @@ export function Waveform({
 
     // cue: a yellow line with a small flag on top
     const cx = cue * w;
-    ctx.fillStyle = "#ffcc00";
+    ctx.fillStyle = LAMP;
     ctx.fillRect(cx, 0, 2, h);
     if (look !== "classique") {
       ctx.beginPath();
@@ -312,7 +313,7 @@ export function Waveform({
       <canvas
         ref={canvasRef}
         className="h-28 w-full cursor-pointer rounded"
-        style={{ background: look === "classique" ? "#0a0a0a" : `radial-gradient(120% 90% at 50% 100%, ${color}1f, #07080b 70%)` }}
+        style={{ background: look === "classique" ? "var(--sk-well)" : `radial-gradient(120% 90% at 50% 100%, ${color}1f, #07080b 70%)` }}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
@@ -321,11 +322,11 @@ export function Waveform({
       <button
         type="button"
         onClick={() => setLook(nextLook.id)}
-        className="absolute right-1 top-1 rounded bg-black/60 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-neutral-300 opacity-60 transition-opacity hover:opacity-100 focus-visible:opacity-100 group-hover:opacity-100"
+        className="hw-btn absolute right-1 top-1 z-20 px-2"
         title={`Rendu de la forme d'onde : ${LOOKS.find((l) => l.id === look)?.label} (clic : ${nextLook.label})`}
         aria-label={`Changer le rendu de la forme d'onde, actuellement ${LOOKS.find((l) => l.id === look)?.label}`}
       >
-        {LOOKS.find((l) => l.id === look)?.label} ⟳
+        {LOOKS.find((l) => l.id === look)?.label}
       </button>
     </div>
   );

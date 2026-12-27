@@ -19,7 +19,8 @@ export function setModulesOpen(modules: Record<string, boolean>): void {
   }
 }
 
-export function onModuleGate(key: string, fn: (open: boolean) => void): () => void {
+export function onModuleGate(key: string, fn: (open: boolean) => void, signal?: AbortSignal): () => void {
+  if (signal?.aborted) return () => {};
   if (!listeners.has(key)) {
     listeners.set(key, new Set());
   }
@@ -27,7 +28,7 @@ export function onModuleGate(key: string, fn: (open: boolean) => void): () => vo
   if (closed.has(key)) {
     fn(false);
   }
-  return () => {
-    listeners.get(key)?.delete(fn);
-  };
+  const off = () => { listeners.get(key)?.delete(fn); };
+  signal?.addEventListener("abort", off, { once: true }); // the module of a replaced engine no longer answers
+  return off;
 }

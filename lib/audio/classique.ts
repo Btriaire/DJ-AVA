@@ -30,7 +30,7 @@ export class ClassiqueModule {
       if (open) { this.setHall(this.hall); return; }
       this.cancelFade();
       this.hallReverb.setAmount(0);
-    });
+    }, engine.lifeSignal);
     this.timeDomainData = new Float32Array(new ArrayBuffer(engine.meterTap.fftSize * 4));
 
     try {

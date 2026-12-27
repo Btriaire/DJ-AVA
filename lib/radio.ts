@@ -25,7 +25,7 @@ export interface RadioArtist {
 
 export interface RadioPrefs {
   artists: RadioArtist[];
-  perArtist: 3 | 5 | 8; // songs per artist, multiplied by the love
+  perArtist: 3 | 5 | 8 | 12 | 20; // songs per artist, multiplied by the love
   arc: SetArc;
   durationMin: number; // 0 = every analysed song
   soloSets: boolean; // one extra set per artist
@@ -77,13 +77,16 @@ const pick = <T,>(v: unknown, allowed: readonly T[], fallback: T): T => (allowed
 export const isGentle = (p: Pick<RadioPrefs, "mode">) => p.mode === "classical" || p.mode === "zen" || p.mode === "calm";
 
 const LS_KEY = "djsynth.radio.v1";
+export const MAX_ARTISTS = 150; // artists (or styles, collections) in one radio: a long list is a long search, but it is allowed
+export const PER_ARTIST_CHOICES = [3, 5, 8, 12, 20] as const;
+export const DURATION_CHOICES = [30, 45, 60, 90, 120, 180, 240, 360, 0] as const; // minutes; 0 = every analysed song
 
 function normalizePrefs(p: Partial<RadioPrefs>): RadioPrefs {
   const D = DEFAULT_PREFS;
   const num = (v: unknown, d: number) => (typeof v === "number" && v >= 0 && v < 400 ? v : d);
   return {
-    artists: Array.isArray(p.artists) ? p.artists.filter((a) => a && typeof a.name === "string" && a.name.trim()).slice(0, 24) : [],
-    perArtist: pick(p.perArtist, [3, 5, 8] as const, D.perArtist),
+    artists: Array.isArray(p.artists) ? p.artists.filter((a) => a && typeof a.name === "string" && a.name.trim()).slice(0, MAX_ARTISTS) : [],
+    perArtist: pick(p.perArtist, [3, 5, 8, 12, 20] as const, D.perArtist),
     arc: pick(p.arc, ["flow", "rise", "fall", "peak", "wave"] as const, D.arc),
     durationMin: typeof p.durationMin === "number" ? p.durationMin : D.durationMin,
     soloSets: !!p.soloSets,
@@ -153,23 +156,6 @@ export function saveStations(d: StationsData): void {
     localStorage.setItem(LS_STATIONS, JSON.stringify(d));
   } catch {
     // storage blocked: the radios only last for this session
-  }
-}
-
-export function loadPrefs(): RadioPrefs {
-  try {
-    const raw = localStorage.getItem(LS_KEY);
-    return raw ? normalizePrefs(JSON.parse(raw) as Partial<RadioPrefs>) : DEFAULT_PREFS;
-  } catch {
-    return DEFAULT_PREFS;
-  }
-}
-
-export function savePrefs(p: RadioPrefs): void {
-  try {
-    localStorage.setItem(LS_KEY, JSON.stringify(p));
-  } catch {
-    // storage blocked: the choices only last for this session
   }
 }
 

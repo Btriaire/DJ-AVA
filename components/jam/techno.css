@@ -1,0 +1,27 @@
+/* Acid 303 and Kick Lab */
+.ac-grid { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 3px; padding: 8px; background: var(--sk-well); border: 1px solid var(--sk-rim); border-radius: var(--sk-r); }
+.ac-col { display: grid; gap: 3px; min-width: 0; } .ac-col .hw-btn { padding: 0; }
+.ac-lane { --row: var(--sk-lane); position: relative; height: 156px; touch-action: none; cursor: ns-resize; border-radius: 2px; background: repeating-linear-gradient(0deg, var(--row) 0 calc(100% / 13 - 1px), var(--sk-well) calc(100% / 13 - 1px) calc(100% / 13)); }
+.ac-col[data-beat] .ac-lane { --row: var(--sk-lane-beat); }
+.ac-col[data-now] .ac-lane { box-shadow: inset 0 0 0 2px var(--sk-ink); }
+.ac-lane i { position: absolute; left: 1px; right: 1px; height: calc(100% / 13 - 1px); border-radius: 1px; background: var(--sk-led); }
+.ac-lane i[data-acc] { background: color-mix(in oklab, var(--sk-led) 25%, white); }
+.ac-lane i[data-slide] { right: -4px; z-index: 1; }
+.kl-top { display: grid; grid-template-columns: 120px minmax(0, 1fr) 84px; gap: 10px; height: 116px; }
+.kl-top :is(strong, span) { display: block; font-size: 12px; } .kl-top .hw-pad strong { font-size: 14px; }
+.kl-wave { width: 100%; height: 116px; color: var(--sk-led); background: var(--sk-well); border: 1px solid var(--sk-rim); border-radius: var(--sk-r); }
+.kl-note { display: grid; align-content: center; justify-items: center; color: var(--sk-soft); background: var(--sk-well); border: 1px solid var(--sk-rim); border-radius: var(--sk-r); } .kl-note strong { font-size: 24px; line-height: 1.2; color: var(--sk-ink); }
+.kl-steps { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 4px; } .kl-steps button { height: 40px; }
+.kl-steps button[data-soft] { color: var(--sk-ink); background: color-mix(in oklab, var(--rgb) 38%, var(--sk-well)); }
+@media (max-width: 640px) { .ac-grid, .kl-steps { gap: 2px; } .ac-grid { padding: 4px; } .kl-steps { grid-template-columns: repeat(8, minmax(0, 1fr)); } .kl-top { grid-template-columns: 84px minmax(0, 1fr) 60px; } }
+/* Breaks, Percussions d'usine, Dub Techno */
+.bk-grid { display: grid; gap: 4px; padding: 8px; overflow-x: auto; background: var(--sk-well); border: 1px solid var(--sk-rim); border-radius: var(--sk-r); }
+.bk-row { display: grid; grid-template-columns: 96px repeat(32, minmax(8px, 1fr)); gap: 2px; align-items: center; min-width: 460px; } .bk-row b { font-size: 11px; line-height: 1.1; } .bk-row i { height: 22px; }
+.bk-row i[data-c="x"] { background: var(--rgb); } .bk-row i[data-c="g"] { background: linear-gradient(0deg, var(--rgb) 35%, transparent 35%), var(--sk-lane); }
+.bk-row[data-off] i, .mt-steps[data-off] { opacity: 0.3; }
+/* large pads with their explanation */
+:is(.tk-pads, .mu-cards) { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+:is(.tk-pads, .mu-cards) button { min-height: 60px; padding: 6px 12px; text-align: left; user-select: none; } .tk-pads button { touch-action: none; }
+:is(.tk-pads, .mu-cards) strong { display: block; font-size: 14px; } :is(.tk-pads, .mu-cards) span { font-size: 12px; color: var(--sk-soft); }
+.tk-pads button[data-hot] { --rgb: var(--sk-bad); }
+.mt-steps { display: flex; width: 100%; gap: 3px; } .mt-steps i { flex: 1; height: 20px; }

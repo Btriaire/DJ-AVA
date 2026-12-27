@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
-import { JamPads, JamSeg } from "./JamKit";
+import { JamPads } from "./JamKit";
+import { HwSeg as JamSeg } from "../hw/HwSeg";
 import { KEY_ROWS } from "./jamKeys";
 import { degreeNames } from "@/lib/audio/stemJam";
 import type { HarmoSynth } from "@/lib/audio/jamModules";
@@ -13,24 +14,16 @@ export function SynthChords({ m, C, bump }: { m: HarmoSynth; C: string; bump: ()
 
   return (
     <section className="flex flex-col gap-2" aria-label="Accords du synthé">
-      <h4 className="text-[10px] font-black uppercase tracking-[0.22em] text-[var(--jam-text-2)]">Accords</h4>
+      <h4 className="hw-cap">Accords</h4>
       <JamPads m={m} list={m.pads(names)} color={C} className="grid grid-cols-7 gap-1.5" keys={KEY_ROWS.synth} />
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
           onClick={() => { m.loopButton(); bump(); }}
           aria-pressed={m.loopState !== "off"}
-          className="rounded-md px-3 py-1.5 text-[11px] font-black tracking-[0.15em]"
-          style={m.loopState === "off"
-            ? { background: "rgba(255,255,255,.06)", color: "var(--jam-text-2)" }
-            : { background: m.loopState === "play"
-                ? "color-mix(in srgb, var(--jam-synth) 35%, #111)"
-                : "color-mix(in srgb, #f43f5e 35%, #111)",
-                color: "#fff",
-                boxShadow: `inset 0 0 0 1px ${m.loopState === "play" ? C : "#f43f5e"}` }
-          }
+          className="hw-btn px-3" style={{ ["--led" as string]: m.loopState === "play" ? undefined : "var(--sk-bad)" }}
         >
-          {m.loopState === "off" ? "BOUCLE D&apos;ACCORDS" : m.loopState === "armed" ? "PRÊT · MESURE SUIVANTE" : m.loopState === "rec" ? "ENREGISTRE" : "BOUCLE · ARRÊTER"}
+          {m.loopState === "off" ? "Boucle d'accords" : m.loopState === "armed" ? "Prêt · Mesure suivante" : m.loopState === "rec" ? "Enregistre" : "Boucle · Arrêter"}
         </button>
         <span className="flex gap-1">
           {m.loop.map((deg, b) => (
@@ -39,9 +32,9 @@ export function SynthChords({ m, C, bump }: { m: HarmoSynth; C: string; bump: ()
               className="flex h-6 w-9 items-center justify-center rounded font-mono text-[10px] font-bold"
               style={{
                 background: m.loopBar() === b
-                  ? "color-mix(in srgb, var(--jam-synth) 40%, #111)"
-                  : "rgba(255,255,255,.05)",
-                color: deg >= 0 ? "var(--jam-text)" : "var(--jam-text-3)"
+                  ? "color-mix(in srgb, var(--sk-led) 25%, var(--sk-front))"
+                  : "var(--sk-lane)",
+                color: deg >= 0 ? "var(--sk-ink)" : "var(--sk-soft)"
               }}
             >
               {deg >= 0 ? names[deg] : "·"}
@@ -50,33 +43,27 @@ export function SynthChords({ m, C, bump }: { m: HarmoSynth; C: string; bump: ()
         </span>
       </div>
       <div className="flex flex-wrap gap-1.5">
-        <p className="w-full text-center text-[9px] font-black uppercase tracking-[0.2em] text-[var(--jam-text-2)]">PROGRESSIONS</p>
+        <p className="hw-cap w-full">Progressions</p>
         {(["pop", "dark", "house", "jazz", "epic", "dream"] as ProgressionName[]).map((id) => (
           <button
             key={id}
             type="button"
             onClick={() => { m.loadProgression(id); bump(); }}
-            className="rounded-md px-2.5 py-1 text-[11px] font-bold"
-            style={{ background: "color-mix(in srgb, var(--jam-synth) 18%, transparent)", color: "var(--jam-text)" }}
+            className="hw-btn px-2.5"
+           
           >
             {["Pop","Sombre","House","Jazz","Épique","Rêve"][["pop","dark","house","jazz","epic","dream"].indexOf(id)]}
           </button>
         ))}
-        <button type="button" onClick={() => { m.captureSong(); bump(); }} className="rounded-md px-2.5 py-1 text-[11px] font-bold" style={{ background: "color-mix(in srgb, var(--jam-synth) 18%, transparent)", color: "var(--jam-text)", boxShadow: "inset 0 0 0 1px var(--jam-synth)" }} title="Recopie les accords des 4 prochaines mesures du morceau dans la boucle d'accords, qui les rejoue en boucle">
+        <button type="button" disabled={!m.chordView()} onClick={() => { m.captureSong(); bump(); }} className="hw-btn px-2.5" title="Recopie les accords des 4 prochaines mesures du morceau dans la boucle d'accords, qui les rejoue en boucle">
           Accords du morceau
         </button>
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
-          className="rounded-md h-10 px-4 text-[12px] font-black tracking-[0.15em]"
-          style={{
-            background: riser
-              ? `color-mix(in srgb, ${C} 45%, #111)`
-              : `color-mix(in srgb, ${C} 18%, transparent)`,
-            color: riser ? "#fff" : "var(--jam-text)",
-            boxShadow: riser ? `0 0 12px ${C}` : undefined,
-          }}
+          className={`hw-btn px-4 ${riser ? "hw-btn-on" : ""}`}
+         
           aria-pressed={riser}
           onPointerDown={(e) => {
             e.currentTarget.setPointerCapture(e.pointerId);
@@ -87,18 +74,17 @@ export function SynthChords({ m, C, bump }: { m: HarmoSynth; C: string; bump: ()
           onPointerUp={() => setRiser(false)}
           onPointerCancel={() => setRiser(false)}
         >
-          RISER
+          Riser
         </button>
         <button
-          className="rounded-md px-2.5 py-1 text-[11px] font-bold"
-          style={{ background: "rgba(255,255,255,.06)", color: "var(--jam-text-2)" }}
+          className="hw-btn px-2.5"
+         
           onClick={() => { m.playRiser(false); bump(); }}
         >
-          COUPER
+          Couper
         </button>
         <JamSeg
           label="Durée du riser"
-          color={C}
           value={String(m.riserBars)}
           options={[["2","2 mes."],["4","4 mes."],["8","8 mes."]] as const}
           onChange={(v) => {
@@ -107,8 +93,8 @@ export function SynthChords({ m, C, bump }: { m: HarmoSynth; C: string; bump: ()
           }}
         />
       </div>
-      <p className="text-[10px] text-[var(--jam-text-3)]">
-        Les accords de la tonalité du morceau : impossible de jouer faux. Sans accord tenu, le synthé suit les accords du morceau, chaque accord placé au plus près du précédent. 7e et 9e ajoutent de la couleur, ÉCHO une répétition à la croche pointée. RISER monte depuis la mesure suivante et retombe pile sur la mesure choisie. LARGEUR élargit le synthé en stéréo.
+      <p className="text-[10px] text-soft">
+        Les accords de la tonalité du morceau : impossible de jouer faux. Sans accord tenu, le synthé suit les accords du morceau, chaque accord placé au plus près du précédent. 7e et 9e ajoutent de la couleur, Écho une répétition à la croche pointée. Riser monte depuis la mesure suivante et retombe pile sur la mesure choisie. Largeur élargit le synthé en stéréo.
       </p>
     </section>
   );

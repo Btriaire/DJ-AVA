@@ -5,22 +5,45 @@ import type { DJEngine } from "@/lib/audio/engine";
 import type { VocoderNotes } from "@/lib/audio/jamVocoder";
 import { vocoderLab, nextVariant } from "@/lib/audio/vocoderLab";
 import { VOCODER_VARIANTS } from "@/lib/audio/jamVocoder";
-import { Knob } from "../Knob";
+import { stereoMeter } from "@/lib/audio/stereoMeter";
+import { HwKnob } from "../hw/HwKnob";
+import { HwLcd } from "../hw/HwLcd";
+import { HwButton } from "../hw/HwButton";
+import { VuPair } from "../hw/VuMeter";
 import { JamShell, useJamRefresh, JamSwap } from "./JamKit";
 import { JamHelp } from "./JamHelp";
 
-const C = "var(--jam-vox)";
-const pct = (v: number) => `${Math.round(v * 100)}%`;
+const C = "var(--sk-led)";
+const pct = (v: number) => `${Math.round(v * 100)} %`;
+
+// a titled group on the front panel
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="hw-cap flex items-center gap-2">
+        <span>{title}</span>
+        <span aria-hidden="true" className="h-px flex-1" style={{ background: "oklch(0.5 0.01 250 / 0.6)" }} />
+      </div>
+      {children}
+    </div>
+  );
+}
 
 export function VocoderPanel({ engine }: { engine: DJEngine }) {
   const m = vocoderLab(engine);
   useJamRefresh();
   const [, bump] = useReducer((x: number) => x + 1, 0);
   const [now, setNow] = useState<string | null>(null);
+  const levels = stereoMeter(engine).levels;
   useEffect(() => {
     const id = setInterval(() => setNow(m.now()), 300);
     return () => clearInterval(id);
   }, [m]);
+  const k = (label: string, value: number, min: number, max: number, def: number, set: (v: number) => void, format = pct) => (
+    <HwKnob label={label} skin="black" size={58} value={value} min={min} max={max} defaultValue={def} numbers format={format} onChange={(v) => { set(v); bump(); }} />
+  );
+  const variantLabel = VOCODER_VARIANTS.find((v) => v.id === m.variant)?.label ?? m.variant;
+  const notesLabel = m.source === "chord" ? "ACCORD" : m.source === "melody" ? "MELODIE" : "ACCORD+MEL.";
 
   return (
     <JamShell
@@ -48,187 +71,47 @@ export function VocoderPanel({ engine }: { engine: DJEngine }) {
       }}
     >
       <JamHelp>
-        Allume le vocodeur : la voix du morceau fait parler un accord de synthé qui suit les accords du morceau. Choisis une variante : elle règle aussi les boutons, que tu peux retoucher ensuite. REMPLACER coupe la voix d&apos;origine pour n&apos;entendre que le vocodeur. Il faut les stems du morceau. Accord suit les accords du morceau, Mélodie chante les notes de la voix, Les deux pose la mélodie sur l&apos;accord.
+        Allume le vocodeur : la voix du morceau fait parler un accord de synthé qui suit les accords du morceau. Choisis une variante : elle règle aussi les boutons, que tu peux retoucher ensuite. Remplacer coupe la voix d&apos;origine pour n&apos;entendre que le vocodeur. Il faut les stems du morceau. Accord suit les accords du morceau, Mélodie chante les notes de la voix, Les deux pose la mélodie sur l&apos;accord.
       </JamHelp>
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          aria-pressed={m.on}
-          onClick={() => {
-            m.setOn(!m.on);
-            bump();
-          }}
-          className={`h-9 rounded-md px-3 text-[11px] font-black tracking-[0.15em] ${
-            m.on
-              ? "bg-[color-mix(in_srgb,_var(--jam-vox)_45%,_#111)] text-white ring-1 ring-inset ring-[var(--jam-vox)]"
-              : "bg-[rgba(255,255,255,0.06)] text-[var(--jam-text-2)]"
-          }`}
-          title="La voix fait parler un accord de synthé qui suit les accords du morceau"
-        >
-          {m.on ? "VOCODEUR ALLUMÉ" : "ALLUMER"}
-        </button>
-        <JamSwap m={m} color={C} what="la voix" onChange={bump} />
-      </div>
-      <div role="group" aria-label="Variante" className="flex flex-wrap items-center gap-1.5">
-        <button
-          type="button"
-          aria-label="Variante précédente"
-          onClick={() => {
-            m.setVariant(nextVariant(m.variant, -1));
-            bump();
-          }}
-          className="rounded-md px-2.5 py-1.5 text-[11px] font-black tracking-[0.1em] bg-[rgba(255,255,255,0.06)] text-[var(--jam-text-2)]"
-        >
-          <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden>
-            <path d="M8 2 4 6l4 4" stroke="currentColor" fill="none" strokeWidth="1.8" />
-          </svg>
-        </button>
-        {VOCODER_VARIANTS.map((v) => (
-          <button
-            key={v.id}
-            type="button"
-            aria-pressed={m.variant === v.id}
-            onClick={() => {
-              m.setVariant(v.id);
-              bump();
-            }}
-            className={`rounded-md px-2.5 py-1.5 text-[11px] font-black tracking-[0.1em] ${
-              m.variant === v.id
-                ? "bg-[color-mix(in_srgb,_var(--jam-vox)_45%,_#111)] text-white ring-1 ring-inset ring-[var(--jam-vox)]"
-                : "bg-[rgba(255,255,255,0.06)] text-[var(--jam-text-2)]"
-            }`}
-          >
-            {v.label}
-          </button>
-        ))}
-        <button
-          type="button"
-          aria-label="Variante suivante"
-          onClick={() => {
-            m.setVariant(nextVariant(m.variant, 1));
-            bump();
-          }}
-          className="rounded-md px-2.5 py-1.5 text-[11px] font-black tracking-[0.1em] bg-[rgba(255,255,255,0.06)] text-[var(--jam-text-2)]"
-        >
-          <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden>
-            <path d="M4 2l4 4-4 4" stroke="currentColor" fill="none" strokeWidth="1.8" />
-          </svg>
-        </button>
-      </div>
-      <p className="text-[11px] text-[var(--jam-text-2)]">{m.variantInfo().hint}</p>
-      <div role="group" aria-label="Notes jouées" className="flex flex-wrap items-center gap-1.5">
-        <span className="text-[10px] text-[var(--jam-text-3)]">Notes</span>
-        {([["chord", "Accord"], ["melody", "Mélodie"], ["both", "Les deux"]] as [VocoderNotes, string][]).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={m.source === id}
-            onClick={() => {
-              m.setSource(id);
-              bump();
-            }}
-            className={`rounded-md px-2.5 py-1.5 text-[11px] font-black tracking-[0.1em] ${
-              m.source === id
-                ? "bg-[color-mix(in_srgb,_var(--jam-vox)_45%,_#111)] text-white ring-1 ring-inset ring-[var(--jam-vox)]"
-                : "bg-[rgba(255,255,255,0.06)] text-[var(--jam-text-2)]"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      {m.on && <p className="text-[12px] text-[var(--jam-text)]">{now ?? "Accord : à la lecture"}</p>}
-      <div className="flex flex-wrap justify-around gap-2">
-        <Knob
-          label="NIVEAU"
-          value={m.level}
-          min={0}
-          max={1.5}
-          defaultValue={0.8}
-          color={C}
-          size={42}
-          led
-          format={pct}
-          onChange={(v) => {
-            m.setLevel(v);
-            bump();
-          }}
-        />
-        <Knob
-          label="TIMBRE"
-          value={m.params.formant}
-          min={-12}
-          max={12}
-          defaultValue={0}
-          color={C}
-          size={42}
-          led
-          format={(v) => `${v > 0 ? "+" : ""}${Math.round(v)} dt`}
-          onChange={(v) => {
-            m.setParam("formant", v);
-            bump();
-          }}
-        />
-        <Knob
-          label="SOUFFLE"
-          value={m.params.noise}
-          min={0}
-          max={1}
-          defaultValue={0.5}
-          color={C}
-          size={42}
-          led
-          format={pct}
-          onChange={(v) => {
-            m.setParam("noise", v);
-            bump();
-          }}
-        />
-        <Knob
-          label="RELÂCHE"
-          value={m.params.release}
-          min={0.01}
-          max={0.4}
-          defaultValue={0.06}
-          color={C}
-          size={42}
-          led
-          format={(v) => `${Math.round(v * 1000)} ms`}
-          onChange={(v) => {
-            m.setParam("release", v);
-            bump();
-          }}
-        />
-        <Knob
-          label="LARGEUR"
-          value={m.params.spread}
-          min={0}
-          max={1}
-          defaultValue={0.6}
-          color={C}
-          size={42}
-          led
-          format={pct}
-          onChange={(v) => {
-            m.setParam("spread", v);
-            bump();
-          }}
-        />
-        <Knob
-          label="SEUIL"
-          value={m.params.gate}
-          min={-80}
-          max={-20}
-          defaultValue={-55}
-          color={C}
-          size={42}
-          led
-          format={(v) => `${Math.round(v)} dB`}
-          onChange={(v) => {
-            m.setParam("gate", v);
-            bump();
-          }}
-        />
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <HwLcd label="Vocodeur" lines={[`${m.on ? "ON " : "OFF"} ${variantLabel.toUpperCase()}`.slice(0, 16), `${notesLabel} ${m.on && now ? now.replace(/[^A-Za-z0-9#b/ -]/g, "").slice(0, 8) : ""}`.slice(0, 16)]} />
+          <HwButton label={m.on ? "Allumé" : "Allumer"} on={m.on} title="La voix fait parler un accord de synthé qui suit les accords du morceau" onClick={() => { m.setOn(!m.on); bump(); }} />
+          <div className="flex items-center gap-2"><JamSwap m={m} what="la voix" onChange={bump} /></div>
+        </div>
+
+        <Group title="Variante">
+          <div role="group" aria-label="Variante" className="flex flex-wrap items-center gap-1.5">
+            <HwButton label="‹" on={false} onClick={() => { m.setVariant(nextVariant(m.variant, -1)); bump(); }} title="Variante précédente" />
+            {VOCODER_VARIANTS.map((v) => <HwButton key={v.id} label={v.label} on={m.variant === v.id} onClick={() => { m.setVariant(v.id); bump(); }} />)}
+            <HwButton label="›" on={false} onClick={() => { m.setVariant(nextVariant(m.variant, 1)); bump(); }} title="Variante suivante" />
+          </div>
+          <p className="text-[11px] text-soft">{m.variantInfo().hint}</p>
+        </Group>
+
+        <Group title="Notes jouées">
+          <div role="group" aria-label="Notes jouées" className="flex flex-wrap gap-1.5">
+            {([["chord", "Accord"], ["melody", "Mélodie"], ["both", "Les deux"]] as [VocoderNotes, string][]).map(([id, label]) => <HwButton key={id} label={label} on={m.source === id} onClick={() => { m.setSource(id); bump(); }} />)}
+          </div>
+        </Group>
+
+        <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+          <Group title="Voix">
+            <div className="flex gap-2">
+              {k("Niveau", m.level, 0, 1.5, 0.8, (v) => m.setLevel(v))}
+              {k("Timbre", m.params.formant, -12, 12, 0, (v) => m.setParam("formant", v), (v) => `${v > 0 ? "+" : ""}${Math.round(v)} dt`)}
+              {k("Largeur", m.params.spread, 0, 1, 0.6, (v) => m.setParam("spread", v))}
+            </div>
+          </Group>
+          <Group title="Souffle et porte">
+            <div className="flex gap-2">
+              {k("Souffle", m.params.noise, 0, 1, 0.5, (v) => m.setParam("noise", v))}
+              {k("Seuil", m.params.gate, -80, -20, -55, (v) => m.setParam("gate", v), (v) => `${Math.round(v)} dB`)}
+              {k("Relâche", m.params.release, 0.01, 0.4, 0.06, (v) => m.setParam("release", v), (v) => `${Math.round(v * 1000)} ms`)}
+            </div>
+          </Group>
+          <div className="ml-auto self-end"><VuPair getLevels={levels} width={300} /></div>
+        </div>
       </div>
     </JamShell>
   );

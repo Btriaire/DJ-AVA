@@ -1,7 +1,5 @@
 import type { FxMap } from "@/lib/fxAnalysis";
 
-export const EQ_BAND_HZ = [25, 40, 63, 100, 160, 250, 400, 630, 1000, 1600, 2500, 4000, 6300, 10000, 16000];
-
 export interface EqRecipe {
   id: string;
   label: string;
@@ -40,7 +38,7 @@ export function buildRecipes(fx: FxMap): EqRecipe[] {
   });
 
   const bassRef = fx.spectra["bass"] || mix;
-  const bassMean = bassRef.slice(0, 5).reduce((a, b) => a + b, 0) / 5;
+
   const bassMax = Math.max(...bassRef.slice(0, 5));
   const bassGains = bassRef.map((val, i) => {
     if (i < 5) {

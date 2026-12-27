@@ -21,7 +21,9 @@ export interface SpotifyTrack {
   url: string; // open.spotify.com link
 }
 
-const SPOTDL = bin("spotdl", "SPOTDL_PATH");
+// the project's own spotDL first (.venv-spotdl, the one lib/spotdl.ts uses), then one installed on the machine
+const VENV = join(process.cwd(), ".venv-spotdl", "bin", "spotdl");
+const SPOTDL = !process.env.SPOTDL_PATH && existsSync(VENV) ? VENV : bin("spotdl", "SPOTDL_PATH");
 const FFMPEG = bin("ffmpeg", "FFMPEG_PATH");
 
 export const isSpotifyId = (s: string | null | undefined): s is string => !!s && /^[A-Za-z0-9]{22}$/.test(s);

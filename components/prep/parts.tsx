@@ -27,7 +27,7 @@ export function fmtDur(s?: number): string {
 export function Cover({ art, name, camelot, size = 40, rounded = 6, fill = false }: { art?: string; name: string; camelot?: string; size?: number; rounded?: number; fill?: boolean }) {
   const box = fill ? { width: "100%", aspectRatio: "1", borderRadius: rounded } : { width: size, height: size, borderRadius: rounded };
   if (art) {
-    // eslint-disable-next-line @next/next/no-img-element -- remote YouTube / Audius thumbnails, no Next image loader in the Mac app
+     
     return <img src={thumbSrc(art, fill ? 200 : size)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="shrink-0 object-cover" style={box} />;
   }
   const c = keyColor(camelot);
@@ -46,10 +46,9 @@ export function Cover({ art, name, camelot, size = 40, rounded = 6, fill = false
         ...box,
         fontSize: fill ? 28 : Math.max(9, size * 0.3),
         background: `radial-gradient(circle at 50% 50%, transparent 0 18%, rgba(0,0,0,.35) 19% 20%, transparent 21% 34%, rgba(0,0,0,.25) 35% 36%, transparent 37%), linear-gradient(135deg, color-mix(in srgb, ${c} 70%, #000), color-mix(in srgb, ${c} 25%, #050608))`,
-        boxShadow: "inset 0 0 0 1px rgba(255,255,255,.08)",
-      }}
+        boxShadow: "inset 0 0 0 1px rgba(255,255,255,.08)" }}
     >
-      {initials || "♪"}
+      {initials}
     </div>
   );
 }
@@ -60,8 +59,8 @@ export function KeyChip({ camelot }: { camelot?: string }) {
   const c = keyColor(camelot);
   return (
     <span
-      className="inline-flex min-w-[34px] items-center justify-center rounded-full px-1.5 py-px font-mono text-[10px] font-bold tabular-nums"
-      style={{ color: camelot ? c : "#5b6472", background: `color-mix(in srgb, ${c} 14%, transparent)`, boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${c} 45%, transparent)` }}
+      className="hw-tag min-w-[38px] justify-center font-mono tabular-nums"
+      style={{ borderColor: c, borderLeftWidth: 4 }}
       title={camelot ? `Tonalité ${camelot} (roue Camelot)` : "Tonalité inconnue : lance l'analyse"}
     >
       {camelot ?? "—"}
@@ -73,7 +72,7 @@ export function BpmChip({ bpm, estimated }: { bpm?: number; estimated?: boolean 
   return (
     <span className="inline-flex min-w-[42px] items-baseline justify-end gap-0.5 font-mono text-[11px] font-bold tabular-nums text-neutral-200" title={estimated ? "BPM estimé par l'analyse" : "BPM"}>
       {bpm ? (estimated ? "≈" : "") + Math.round(bpm) : <span className="text-neutral-600">—</span>}
-      <span className="text-[8px] font-normal text-neutral-500">BPM</span>
+      <span className="text-[10px] font-normal text-neutral-500">BPM</span>
     </span>
   );
 }
@@ -90,13 +89,28 @@ export function stemInfoFrom(status: string, error?: string): StemInfo {
 }
 
 const STEM_LOOK: Record<StemInfo["state"], { label: string; color: string }> = {
-  none: { label: "stems", color: "#5b6472" },
-  queued: { label: "en attente", color: "#a3a3a3" },
+  none: { label: "stems", color: "#c3cad4" },
+  queued: { label: "en attente", color: "#c9c9c9" },
   download: { label: "téléchargement", color: "#38bdf8" },
   run: { label: "séparation", color: "#ffcc00" },
   done: { label: "stems prêts", color: "#34d399" },
   error: { label: "erreur", color: "#f87171" },
 };
+
+// what can still be read in a song once its stems are ready: a key that starts it, then a tag
+const STEPS = {
+  pads: { word: "pads", lamp: "#5ef2ff", now: "Recherche des samples de pads en cours", done: "Samples de pads trouvés : boucles 1, 2 et 4 mesures, coups coupés", run: "Chercher les boucles et coups de ce titre pour les pads du Stems Pad" },
+  eq: { word: "bandes", lamp: "var(--sk-warn)", now: "Analyse spectrale en cours", done: "Analyse spectrale prête : recettes 15 bandes disponibles", run: "Mesurer le spectre de ce titre pour les recettes 15 bandes" },
+  drums: { word: "batterie", lamp: "#fb923c", now: "Analyse de batterie en cours", done: "Analyse de batterie prête : recettes de batterie disponibles", run: "Mesurer la batterie de ce titre pour les recettes de batterie" },
+  voice: { word: "voix", lamp: "#a5b4fc", now: "Analyse de la voix en cours", done: "Analyse de la voix prête : phrases, syllabes, sifflantes, souffles", run: "Analyser la voix de ce titre pour les chops du module Voix du morceau" },
+  remix: { word: "remix", lamp: "#22d3ee", now: "Lecture approfondie des stems en cours", done: "Lecture approfondie prête : repos de la voix, fiche de chaque stem, coups de batterie", run: "Lire les stems en profondeur : où la voix se tait, ce que fait chaque stem, chaque coup de batterie. Le Remix en tire des transitions qui ne coupent pas les mots, le Lanceur ses éléments, et le mix classique (Options du mix) sa sortie sur un repos de la voix et son entrée au premier passage utile" },
+};
+export function StepPill({ kind, hasStems, ready, running, onRun }: { kind: keyof typeof STEPS; hasStems: boolean; ready: boolean; running: boolean; onRun: () => void }) {
+  const s = STEPS[kind];
+  if (!hasStems) return null;
+  if (!ready && !running) return <button type="button" onClick={onRun} className="hw-btn whitespace-nowrap px-2" title={s.run}>+ {s.word}</button>;
+  return <span className="hw-tag" style={{ borderColor: s.lamp }} title={running ? s.now : s.done}>{running ? `${s.word}…` : `✓ ${s.word}`}</span>;
+}
 
 // stem state as a small pill; while separating it fills like a progress bar
 export function StemPill({ info, onPrepare }: { info: StemInfo; onPrepare?: () => void }) {
@@ -106,8 +120,7 @@ export function StemPill({ info, onPrepare }: { info: StemInfo; onPrepare?: () =
       <button
         type="button"
         onClick={onPrepare}
-        className="whitespace-nowrap rounded-full border px-2 py-px text-[10px] font-bold transition-colors hover:text-white"
-        style={{ borderColor: `color-mix(in srgb, ${look.color} 55%, transparent)`, color: look.color }}
+        className="hw-btn whitespace-nowrap px-2"
         title={info.state === "error" ? `Erreur : ${info.error ?? "inconnue"} — clique pour relancer` : "Préparer les stems de ce titre"}
       >
         {info.state === "error" ? "↻ relancer" : "+ stems"}
@@ -115,34 +128,12 @@ export function StemPill({ info, onPrepare }: { info: StemInfo; onPrepare?: () =
     );
   }
   return (
-    <span
-      className="relative inline-flex min-w-[86px] items-center justify-center overflow-hidden whitespace-nowrap rounded-full px-2 py-px text-[10px] font-bold tabular-nums"
-      style={{ color: look.color, background: `color-mix(in srgb, ${look.color} 12%, transparent)`, boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${look.color} 40%, transparent)` }}
-    >
+    <span className="hw-tag relative min-w-[86px] justify-center overflow-hidden tabular-nums" style={{ borderColor: look.color }}>
       {info.pct !== null && info.state === "run" && (
         <span aria-hidden className="absolute inset-y-0 left-0 transition-[width] duration-500" style={{ width: `${info.pct}%`, background: `color-mix(in srgb, ${look.color} 28%, transparent)` }} />
       )}
-      <span className={`relative ${info.state === "download" || info.state === "queued" ? "animate-pulse" : ""}`}>
-        {info.state === "run" ? `${look.label} ${info.pct} %` : info.state === "done" ? `✓ ${look.label}` : look.label}
-      </span>
+      <span className="relative">{info.state === "run" ? `${look.label} ${info.pct} %` : info.state === "done" ? `✓ ${look.label}` : `${look.label}…`}</span>
     </span>
-  );
-}
-
-// ---- header stats ---------------------------------------------------------------
-
-export function StatTile({ label, value, sub, color, meter }: { label: string; value: string; sub?: string; color: string; meter?: number }) {
-  return (
-    <div className="prep-tile relative min-w-[120px] flex-1 overflow-hidden rounded-lg px-3 py-2">
-      <div className="text-[9px] font-bold uppercase tracking-[0.2em] text-neutral-500">{label}</div>
-      <div className="font-mono text-xl font-black tabular-nums leading-tight" style={{ color }}>{value}</div>
-      {sub && <div className="truncate text-[10px] text-neutral-500">{sub}</div>}
-      {meter !== undefined && (
-        <div className="mt-1 h-1 overflow-hidden rounded-full bg-white/5">
-          <div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${Math.round(meter * 100)}%`, background: color }} />
-        </div>
-      )}
-    </div>
   );
 }
 
@@ -153,7 +144,7 @@ export function Mosaic({ tracks, size = 52, accent, cover }: { tracks: LibTrack[
   const cell = size / 2;
   if (cover) {
     return (
-      // eslint-disable-next-line @next/next/no-img-element -- a data URL or a remote thumbnail chosen as the set's poster
+       
       <img src={cover} alt="" width={size} height={size} className="shrink-0 rounded-md object-cover" style={{ width: size, height: size, boxShadow: `0 0 0 1px color-mix(in srgb, ${accent} 50%, transparent)` }} />
     );
   }
@@ -171,53 +162,17 @@ export function Mosaic({ tracks, size = 52, accent, cover }: { tracks: LibTrack[
   );
 }
 
-// ---- set flow -----------------------------------------------------------------------
-
-// BPM line across the set, one point above the centre of each card of the flow
-// (cardW + gapW = one card and the transition after it); each segment is coloured
-// by the key compatibility of that transition
-export function BpmCurve({ tracks, cardW, gapW, height = 64 }: { tracks: LibTrack[]; cardW: number; gapW: number; height?: number }) {
-  const bpms = tracks.map((t) => t.bpm ?? null);
-  const known = bpms.filter((b): b is number => b !== null);
-  if (tracks.length < 2 || known.length < 2) return null;
-  const lo = Math.min(...known) - 2;
-  const hi = Math.max(...known) + 2;
-  const W = tracks.length * cardW + (tracks.length - 1) * gapW;
-  const x = (i: number) => i * (cardW + gapW) + cardW / 2;
-  const y = (b: number) => height - 8 - ((b - lo) / (hi - lo)) * (height - 26);
-  return (
-    <svg width={W} height={height} viewBox={`0 0 ${W} ${height}`} className="shrink-0" role="img" aria-label="Courbe des BPM du set">
-      {tracks.slice(1).map((t, i) => {
-        const a = bpms[i];
-        const b = bpms[i + 1];
-        if (a === null || b === null) return null;
-        return <line key={t.id} x1={x(i)} y1={y(a)} x2={x(i + 1)} y2={y(b)} stroke={keyCompat(tracks[i].camelot, t.camelot).color} strokeWidth={2.5} strokeLinecap="round" opacity={0.9} />;
-      })}
-      {tracks.map((t, i) => {
-        const b = bpms[i];
-        if (b === null) return null;
-        return (
-          <g key={t.id}>
-            <circle cx={x(i)} cy={y(b)} r={4.5} fill="#0b0d10" stroke={keyColor(t.camelot)} strokeWidth={2} />
-            <text x={x(i)} y={y(b) - 9} textAnchor="middle" fontSize={10} fontWeight={700} fill="#9aa3b2" fontFamily="ui-monospace, monospace">{Math.round(b)}</text>
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
-
 export function Transition({ from, to, width }: { from: LibTrack; to: LibTrack; width: number }) {
   const k = keyCompat(from.camelot, to.camelot);
   const pct = from.bpm && to.bpm ? (to.bpm / from.bpm - 1) * 100 : null;
-  const tempoColor = pct === null ? "#5b6472" : Math.abs(pct) <= 3 ? "#34d399" : Math.abs(pct) <= 6 ? "#ffcc00" : "#f87171";
+  const tempoColor = pct === null ? "#c3cad4" : Math.abs(pct) <= 3 ? "#34d399" : Math.abs(pct) <= 6 ? "#ffcc00" : "#f87171";
   return (
     <div className="flex shrink-0 flex-col items-center justify-center gap-0.5 px-1 text-center" style={{ width }} title={`${k.label} · tempo ${pct === null ? "?" : `${pct > 0 ? "+" : ""}${pct.toFixed(1)} %`}`}>
       <span className="font-mono text-[10px] font-bold tabular-nums" style={{ color: tempoColor }}>
         {pct === null ? "? %" : `${pct > 0 ? "+" : ""}${pct.toFixed(1)} %`}
       </span>
       <span className="h-px w-full" style={{ background: `linear-gradient(90deg, transparent, ${k.color}, transparent)` }} />
-      <span className="text-[9px] font-bold" style={{ color: k.color }}>{k.label}</span>
+      <span className="text-[10px] font-bold" style={{ color: k.color }}>{k.label}</span>
     </div>
   );
 }

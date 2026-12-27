@@ -3,22 +3,47 @@ import { StepClock, type ClockFn } from "./stepClock";
 
 export type DrumVoice = "kick" | "snare" | "clap" | "hatc" | "hato" | "tom" | "rim" | "perc";
 export const DRUM_VOICES: { id: DrumVoice; label: string; color: string }[] = [
-  { id: "kick", label: "KICK", color: "#ff6a3d" },
-  { id: "snare", label: "SNARE", color: "#fbbf24" },
-  { id: "clap", label: "CLAP", color: "#fdba74" },
-  { id: "hatc", label: "HAT F", color: "#38bdf8" },
-  { id: "hato", label: "HAT O", color: "#2dd4bf" },
-  { id: "tom", label: "TOM", color: "#a78bfa" },
-  { id: "rim", label: "RIM", color: "#a3e635" },
-  { id: "perc", label: "PERC", color: "#fbbf24" },
+  { id: "kick", label: "Kick", color: "#ff6a3d" },
+  { id: "snare", label: "Snare", color: "#fbbf24" },
+  { id: "clap", label: "Clap", color: "#fdba74" },
+  { id: "hatc", label: "Hat F", color: "#38bdf8" },
+  { id: "hato", label: "Hat O", color: "#2dd4bf" },
+  { id: "tom", label: "Tom", color: "#a78bfa" },
+  { id: "rim", label: "Rim", color: "#a3e635" },
+  { id: "perc", label: "Perc", color: "#fbbf24" },
 ];
 
-export type DrumKit = "808" | "909" | "techno";
+export type DrumKit = "808" | "909" | "techno" | "707" | "linn" | "cr78" | "simmons" | "sp1200" | "acoustic" | "dmx" | "606" | "modern";
 export const DRUM_KITS: { id: DrumKit; label: string }[] = [
   { id: "808", label: "808" },
   { id: "909", label: "909" },
-  { id: "techno", label: "TECHNO" },
+  { id: "techno", label: "Techno" },
+  { id: "707", label: "707" },
+  { id: "linn", label: "Linn" },
+  { id: "cr78", label: "CR-78" },
+  { id: "simmons", label: "Simmons" },
+  { id: "sp1200", label: "SP-1200" },
+  { id: "acoustic", label: "Acoustique" },
+  { id: "dmx", label: "DMX" },
+  { id: "606", label: "606" },
+  { id: "modern", label: "Moderne" },
 ];
+
+// what each kit is, for the panel
+export const KIT_INFO: Record<DrumKit, string> = {
+  "808": "Grosse caisse longue et ronde, claps larges : la boîte à rythmes du hip-hop et de l'électro",
+  "909": "Kick sec et percutant, charleston métallique : la house et la techno",
+  techno: "Kick dur et saturé, snare courte : techno de club",
+  "707": "Numérique et net, années 80 : kick court, charleston fin",
+  linn: "Punchy et sec, la pop des années 80 : snare large, toms pleins",
+  cr78: "Vintage et doux, presque sans attaque : boîte à rythmes d'orgue des années 70",
+  simmons: "Toms électroniques qui plongent en hauteur, kick profond : le son des années 80",
+  sp1200: "Sale et granuleux, kick saturé : le hip-hop des années 90",
+  acoustic: "Batterie sèche et naturelle : kick court, snare avec du corps",
+  dmx: "Grosse caisse métallique, 8 bits sec : l'électro et le hip-hop du début des années 80",
+  "606": "Analogique court et sec, petits toms : l'acid",
+  modern: "Sub long et transitoires qui claquent : trap et EDM",
+};
 
 export const DRUM_PRESETS: DrumPreset[] = [
   { id: "house", name: "House 4/4", bpm: 124, rows: { kick: "X...x...x...x...", snare: "................", clap: "....x.......x...", hatc: ".x.x.x.x.x.x.x.x", hato: "..x...x...x...x.", tom: "................", rim: "................", perc: "......x.......x." } },
@@ -64,8 +89,90 @@ const KITS = {
     clap: { bp: 1800, tail: 0.12 },
     hat: { cd: 0.03, od: 0.35 },
     tom: { f0: 190, ad: 0.20 }
+  },
+  "707": {
+    kick: { f0: 210, f1: 55, pd: 0.035, ad: 0.32, click: 0.35, drive: 0.8 },
+    snare: { body: 260, bd: 0.08, nhp: 2200, nd: 0.16, nl: 0.55, bl: 0.25 },
+    clap: { bp: 1500, tail: 0.16 },
+    hat: { cd: 0.025, od: 0.30 },
+    tom: { f0: 200, ad: 0.22 }
+  },
+  linn: {
+    kick: { f0: 190, f1: 58, pd: 0.05, ad: 0.26, click: 0.25, drive: 0.5 },
+    snare: { body: 210, bd: 0.11, nhp: 1700, nd: 0.22, nl: 0.55, bl: 0.38 },
+    clap: { bp: 1300, tail: 0.22 },
+    hat: { cd: 0.04, od: 0.45 },
+    tom: { f0: 150, ad: 0.30 }
+  },
+  cr78: {
+    kick: { f0: 120, f1: 48, pd: 0.08, ad: 0.30, click: 0, drive: 0 },
+    snare: { body: 180, bd: 0.12, nhp: 1200, nd: 0.18, nl: 0.35, bl: 0.55 },
+    clap: { bp: 900, tail: 0.18 },
+    hat: { cd: 0.05, od: 0.35 },
+    tom: { f0: 110, ad: 0.32 }
+  },
+  simmons: {
+    kick: { f0: 400, f1: 45, pd: 0.06, ad: 0.45, click: 0.15, drive: 1 },
+    snare: { body: 300, bd: 0.18, nhp: 1400, nd: 0.22, nl: 0.40, bl: 0.50 },
+    clap: { bp: 1000, tail: 0.25 },
+    hat: { cd: 0.04, od: 0.55 },
+    tom: { f0: 260, ad: 0.45 }
+  },
+  sp1200: {
+    kick: { f0: 150, f1: 50, pd: 0.055, ad: 0.28, click: 0.2, drive: 2.5 },
+    snare: { body: 205, bd: 0.09, nhp: 1600, nd: 0.17, nl: 0.60, bl: 0.30 },
+    clap: { bp: 1250, tail: 0.20 },
+    hat: { cd: 0.035, od: 0.40 },
+    tom: { f0: 140, ad: 0.25 }
+  },
+  acoustic: {
+    kick: { f0: 140, f1: 55, pd: 0.04, ad: 0.35, click: 0.4, drive: 0.3 },
+    snare: { body: 190, bd: 0.15, nhp: 2000, nd: 0.28, nl: 0.60, bl: 0.50 },
+    clap: { bp: 1600, tail: 0.14 },
+    hat: { cd: 0.045, od: 0.40 },
+    tom: { f0: 120, ad: 0.40 }
+  },
+  dmx: {
+    kick: { f0: 150, f1: 48, pd: 0.035, ad: 0.28, click: 0.65, drive: 1.4 },
+    snare: { body: 205, bd: 0.12, nhp: 2400, nd: 0.18, nl: 0.60, bl: 0.40 },
+    clap: { bp: 1250, tail: 0.22 },
+    hat: { cd: 0.030, od: 0.28 },
+    tom: { f0: 140, ad: 0.20 }
+  },
+  "606": {
+    kick: { f0: 120, f1: 50, pd: 0.040, ad: 0.20, click: 0.20, drive: 1.0 },
+    snare: { body: 280, bd: 0.06, nhp: 2200, nd: 0.12, nl: 0.55, bl: 0.30 },
+    clap: { bp: 1600, tail: 0.18 },
+    hat: { cd: 0.028, od: 0.24 },
+    tom: { f0: 155, ad: 0.16 }
+  },
+  modern: {
+    kick: { f0: 320, f1: 44, pd: 0.055, ad: 0.55, click: 0.45, drive: 1.9 },
+    snare: { body: 220, bd: 0.10, nhp: 4000, nd: 0.22, nl: 0.70, bl: 0.22 },
+    clap: { bp: 2200, tail: 0.30 },
+    hat: { cd: 0.022, od: 0.55 },
+    tom: { f0: 200, ad: 0.26 }
   }
 };
+
+// runnable check: every kit has every parameter, sensible, and no two kits are alike
+export function kitsTest(): string[] {
+  const fails: string[] = [];
+  const ids = DRUM_KITS.map((k) => k.id);
+  if (new Set(ids).size !== ids.length || ids.length < 12) fails.push(`twelve kits or more, unique ids: ${ids.length}`);
+  for (const id of ids) {
+    const k = KITS[id];
+    if (!k || !KIT_INFO[id]) { fails.push(`${id}: table and description`); continue; }
+    const nums = [k.kick.f0, k.kick.f1, k.kick.pd, k.kick.ad, k.kick.click, k.kick.drive, k.snare.body, k.snare.bd, k.snare.nhp, k.snare.nd, k.snare.nl, k.snare.bl, k.clap.bp, k.clap.tail, k.hat.cd, k.hat.od, k.tom.f0, k.tom.ad];
+    if (!nums.every((n) => Number.isFinite(n) && n >= 0)) fails.push(`${id}: every parameter is a finite number`);
+    if (!(k.kick.f0 > k.kick.f1 && k.kick.f1 >= 30 && k.kick.f0 <= 500)) fails.push(`${id}: a kick falls in pitch within 30..500 Hz`);
+    if (!(k.kick.pd < k.kick.ad && k.snare.bd <= 0.2 && k.hat.cd < k.hat.od)) fails.push(`${id}: durations make sense (pitch drop shorter than the body, closed hat shorter than open)`);
+    if (!(k.snare.nl + k.snare.bl > 0.4 && k.snare.nl <= 1 && k.snare.bl <= 1)) fails.push(`${id}: snare levels`);
+  }
+  const sig = (id: DrumKit) => JSON.stringify(KITS[id]);
+  if (new Set(ids.map(sig)).size !== ids.length) fails.push("no two kits are the same");
+  return fails;
+}
 
 export class DrumMachine {
   readonly out: GainNode;
@@ -412,7 +519,7 @@ export class DrumMachine {
     this.clock.swing = v;
   }
 
-  setKit(k: DrumKit): void { this.kit = k; }
+  setKit(k: DrumKit): void { if (k in KITS) this.kit = k; }
   setManualBpm(b: number): void {
     b = Math.max(40, Math.min(220, b));
     this.clock.manualBpm = b;
@@ -470,6 +577,11 @@ export class DrumMachine {
     });
   }
 
+  // a whole pattern at once (the rhythm read from the song, or the one it replaced)
+  setRows(rows: DrumRows): void {
+    for (const v of Object.keys(this.rows) as DrumVoice[]) if (typeof rows[v] === "string") this.rows[v] = rows[v].padEnd(16, ".").slice(0, 16);
+  }
+
   setMute(v: DrumVoice, on: boolean): void {
     this.mute[v] = on;
     this.voiceGains[v].gain.setTargetAtTime(on ? 0 : this.vLevel[v], this.ctx.currentTime, 0.005);
@@ -512,7 +624,7 @@ export class DrumMachine {
 
   importState(s: Partial<DrumState>): void {
     if (s.rows) this.rows = { ...s.rows };
-    if (s.kit) this.kit = s.kit;
+    if (s.kit) this.setKit(s.kit);
     if (s.swing !== undefined) this.setSwing(s.swing);
     if (s.level !== undefined) this.setLevel(s.level);
     if (s.mute) {

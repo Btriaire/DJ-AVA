@@ -2,6 +2,8 @@
 
 import type { PadDef } from "@/lib/audio/jamModules";
 import { keyLabel } from "./jamKeys";
+import { PadSpectrum } from "./PadSpectrum";
+import { hzLabel, type PadSpectrumData } from "@/lib/padSpectrum";
 
 const padColors: Record<string, string> = {
   kick: "oklch(0.72 0.17 38)",
@@ -19,35 +21,23 @@ const padColors: Record<string, string> = {
 
 const FALLBACK = "oklch(0.76 0.12 255)";
 
-export function DrumPadGrid({ m, list, keys }: { m: { press: (id: string, on: boolean, list?: PadDef[]) => void; padActive: (p: PadDef) => boolean; isRepeating?: (id: string) => boolean; waveOf?: (kind: "kick" | "snare" | "hat") => number[] | null }; list: PadDef[]; keys: string[] }) {
+export function DrumPadGrid({ m, list, keys }: { m: { press: (id: string, on: boolean, list?: PadDef[]) => void; padActive: (p: PadDef) => boolean; isRepeating?: (id: string) => boolean; waveOf?: (kind: "kick" | "snare" | "hat") => number[] | null; spectrumOf?: (kind: "kick" | "snare" | "hat") => PadSpectrumData | null }; list: PadDef[]; keys: string[] }) {
   return (
     <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "10px", maxWidth: "460px" }}>
       {list.map((p, i) => {
         const color = padColors[p.id] ?? FALLBACK;
         const active = m.padActive(p);
         const wave = (p.id === "kick" || p.id === "snare" || p.id === "hat") ? m.waveOf?.(p.id as "kick" | "snare" | "hat") : null;
+        const spectrum = (p.id === "kick" || p.id === "snare" || p.id === "hat") ? m.spectrumOf?.(p.id as "kick" | "snare" | "hat") : null;
 
         return (
-          <button
+          <button className={`hw-pad aspect-square overflow-hidden text-left touch-none select-none ${active ? "hw-pad-hit" : "hw-pad-loaded"}`}
             key={p.id}
             type="button"
             aria-pressed={active}
             aria-label={p.label}
-            style={{
-              aspectRatio: "1 / 1",
-              borderRadius: "18px",
-              background: active ? `color-mix(in oklab, ${color} 88%, black)` : `radial-gradient(ellipse 90% 70% at 50% 115%, color-mix(in oklab, ${color} 24%, transparent), transparent 70%), oklch(0.21 0.012 260)`,
-              border: `1px solid oklch(0.32 0.015 260)`,
-              boxShadow: active ? `0 0 28px color-mix(in oklab, ${color} 70%, transparent)` : "inset 0 0 4px rgba(0, 0, 0, 0.3)",
-              color: active ? "#0a0a0a" : "oklch(0.92 0.01 260)",
-              transform: active ? "scale(0.97)" : "none",
-              transition: active ? "none" : "all 160ms ease-out",
-              position: "relative",
-              overflow: "hidden",
-              touchAction: "none",
-              userSelect: "none",
-              textAlign: "left",
-            }}
+            title={spectrum && spectrum.peakHz > 0 ? `${p.label} · dominante ${hzLabel(spectrum.peakHz)}` : undefined}
+            style={{ ["--rgb" as string]: color }}
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId);
               m.press(p.id, true, list);
@@ -71,14 +61,15 @@ export function DrumPadGrid({ m, list, keys }: { m: { press: (id: string, on: bo
               }
             }}
           >
-            <div style={{ position: "absolute", top: "8px", left: "12px", fontFamily: "monospace", fontSize: "12px", opacity: 0.75 }}>
+            {spectrum && <PadSpectrum bands={spectrum.bands} color={color} active={active} />}
+            <div className="absolute left-2.5 top-2 text-[11px]">
               {keys[i] ? keyLabel(keys[i]) : ""}
             </div>
-            <div style={{ position: "absolute", bottom: "8px", left: "12px", fontSize: "14px", fontWeight: "bold", lineHeight: 1.15, maxWidth: "calc(100% - 24px)" }}>
-              {p.label.toUpperCase()}
+            <div style={{ position: "absolute", bottom: spectrum ? "24px" : "8px", left: "12px", fontSize: "13px", fontWeight: 700, lineHeight: 1.15, maxWidth: "calc(100% - 24px)" }}>
+              {p.label}
             </div>
             {m.isRepeating?.(p.id) && (
-              <span aria-hidden style={{ position: "absolute", bottom: "10px", right: "12px", width: "9px", height: "9px", borderRadius: "999px", background: "#0a0a0a", boxShadow: "0 0 0 2px color-mix(in oklab, #0a0a0a 40%, transparent)" }} />
+              <span aria-hidden style={{ position: "absolute", bottom: spectrum ? "26px" : "10px", right: "12px", width: "9px", height: "9px", borderRadius: "999px", background: "var(--sk-well)", boxShadow: "0 0 0 2px color-mix(in oklab, #0a0a0a 40%, transparent)" }} />
             )}
             {wave && (
               <div style={{ position: "absolute", top: "8px", right: "10px", width: "64px", height: "24px" }}>
@@ -102,8 +93,7 @@ export function DrumPadGrid({ m, list, keys }: { m: { press: (id: string, on: bo
               left: 0,
               right: 0,
               height: "5px",
-              background: `color-mix(in oklab, ${color} 60%, transparent)`,
-            }} />
+              background: `color-mix(in oklab, ${color} 60%, transparent)` }} />
           </button>
         );
       })}

@@ -1,0 +1,129 @@
+/* The look of the whole app, in the spirit of the Technics decks: a black faceplate, straight captions printed on it, turned
+   aluminium, lamps. One set of values (--sk-*), one shape per part. A look of the app (Vinyle, Néon) or a skin of the rack
+   (components/rackSkins.css) only changes the values. --led is the lamp of one part (a deck, a stem); by default, the lamp of the app. */
+:root {
+  --tone: 0.003 250;
+  --sk-bg: oklch(0.15 var(--tone)); --sk-front: oklch(0.215 var(--tone)); --sk-group: oklch(0.24 var(--tone)); --sk-well: oklch(0.125 var(--tone));
+  --sk-key: linear-gradient(oklch(0.34 var(--tone)), oklch(0.275 var(--tone))); --sk-lane: oklch(0.27 var(--tone)); --sk-lane-beat: oklch(0.34 var(--tone));
+  --sk-line: oklch(0.38 var(--tone)); --sk-rim: oklch(0.1 var(--tone)); --sk-ink: oklch(0.97 0.002 250); --sk-soft: oklch(0.88 0.004 250);
+  --sk-led: oklch(0.86 0.12 205); --sk-on: oklch(0.16 0.02 230); --sk-ok: oklch(0.86 0.14 150); --sk-warn: oklch(0.87 0.13 80); --sk-bad: oklch(0.86 0.09 25); --sk-focus: oklch(0.97 0.1 95);
+  --sk-case: var(--sk-front); --sk-edge: var(--sk-rim); --sk-r: 3px; --sk-h: 28px;
+  --sk-bar: linear-gradient(oklch(1 0 0 / 0.22), transparent 45%, oklch(0 0 0 / 0.14)), url("/faders/plaque.webp") 0 50% / 600px 44px oklch(0.8 0 0); --sk-bar-ink: oklch(0.18 0 0);
+  --sk-knob: url("/faders/bouton-alu.webp"); --sk-mark: oklch(0.2 0 0);
+  --sk-font: "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+:root, [data-rs] { --led: var(--sk-led); }
+[data-skin="vinyl"] { --tone: 0.02 62; --sk-led: oklch(0.85 0.12 74); --sk-on: oklch(0.17 0.03 60); }
+[data-skin="neon"] { --tone: 0.034 262; --sk-led: oklch(0.86 0.14 215); }
+.prep, .oc, .lg { --sk-h: 32px; }
+
+/* the utilities of Tailwind follow: one typeface, three weights, small corners, and greys that stay readable (7:1) on every face */
+@theme {
+  --font-sans: "Helvetica Neue", Helvetica, Arial, sans-serif; --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --font-weight-semibold: 700; --font-weight-extrabold: 700; --font-weight-black: 700;
+  --tracking-wide: 0.02em; --tracking-wider: 0.04em; --tracking-widest: 0.08em;
+  --radius: 3px; --radius-xs: 2px; --radius-sm: 2px; --radius-md: 3px; --radius-lg: 4px; --radius-xl: 5px; --radius-2xl: 5px; --radius-3xl: 6px;
+  --text-color-neutral-400: oklch(0.88 0.003 250); --text-color-neutral-500: oklch(0.85 0.003 250); --text-color-neutral-600: oklch(0.83 0.003 250); --text-color-neutral-700: oklch(0.81 0.003 250);
+}
+@theme inline {
+  --color-ink: var(--sk-ink); --color-soft: var(--sk-soft); --color-led: var(--sk-led); --color-on: var(--sk-on); --color-line: var(--sk-line); --color-rim: var(--sk-rim);
+  --color-front: var(--sk-front); --color-group: var(--sk-group); --color-well: var(--sk-well); --color-lane: var(--sk-lane); --color-ok: var(--sk-ok); --color-warn: var(--sk-warn); --color-bad: var(--sk-bad);
+  --background-color-neutral-950: var(--sk-well); --background-color-neutral-900: var(--sk-front); --background-color-neutral-800: var(--sk-lane); --background-color-neutral-700: var(--sk-lane-beat);
+  --border-color-neutral-900: var(--sk-rim); --border-color-neutral-800: var(--sk-line); --border-color-neutral-700: var(--sk-line); --border-color-neutral-600: oklch(0.5 var(--tone));
+}
+
+body, .hw-body { color: var(--sk-ink); background: var(--sk-bg); }
+body { font-family: var(--font-sans); }
+:is(button, input, select, textarea, summary, a, [tabindex], [role="slider"]):focus-visible { outline: 2px solid var(--sk-focus); outline-offset: 2px; }
+
+/* a faceplate, and the zones printed on it. The face of a module of the rack is its case: it is not drawn twice */
+.hw-panel { background: var(--sk-front); border: 1px solid var(--sk-line); border-radius: 5px; box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.07); }
+.mr-body > .hw-panel, .mr-body > * > .hw-panel:only-child { background: none; border-color: transparent; box-shadow: none; }
+.hw-recess, .hw-group { background: var(--sk-group); border: 1px solid var(--sk-line); border-radius: var(--sk-r); }
+.hw-strip { border-bottom: 1px solid var(--sk-line); }
+/* a name plate: brushed aluminium, engraved black lettering */
+.hw-plate { color: var(--sk-bar-ink); background: var(--sk-bar); border-bottom: 1px solid var(--sk-rim); }
+/* black glass: displays, lists, what is dug into the face */
+.hw-screen, .hw-well, .hw-lcd { background: var(--sk-well); border: 1px solid var(--sk-rim); border-radius: var(--sk-r); box-shadow: inset 0 1px 4px oklch(0 0 0 / 0.7), 0 1px 0 oklch(1 0 0 / 0.08); }
+.hw-screen[data-grid] { background: linear-gradient(90deg, oklch(1 0 0 / 0.09) 1px, transparent 1px) 0 0 / 10% 100%, linear-gradient(oklch(1 0 0 / 0.09) 1px, transparent 1px) 0 0 / 100% 25%, var(--sk-well); }
+/* a caption printed on the face */
+.hw-cap { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sk-ink); }
+:is(h2, h3, h4).hw-cap { font-size: 13px; }
+:is(.hw-title, .hw-title2) { font-size: 16px; font-weight: 700; }
+
+/* a key: one height, one corner, a white caption. Lit, it takes the tint of its lamp and a bright line on its upper edge */
+.hw-btn, .hw-key, .prep-seg > button {
+  position: relative; min-height: var(--sk-h); font-size: 11px; font-weight: 700; letter-spacing: 0.01em; color: var(--sk-ink); -webkit-text-fill-color: var(--sk-ink);
+  background: var(--sk-key); border: 1px solid var(--sk-rim); border-radius: var(--sk-r); box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.14); cursor: pointer;
+}
+.prep :is(.hw-btn, .prep-seg > button), .oc .hw-btn { font-size: 13px; }
+:is(.hw-btn, .hw-key, .hw-go, .prep-seg > button):hover:not(:disabled) { filter: brightness(1.2); }
+:is(.hw-btn, .hw-key, .hw-go, .prep-seg > button):active:not(:disabled) { translate: 0 1px; }
+
+.hw-btn-on, .hw-key[aria-pressed="true"], .hw-btn:is([aria-pressed="true"], [aria-checked="true"], [aria-current="page"], [aria-current="step"], [aria-selected="true"]), .prep-seg > button:is([aria-pressed="true"], [aria-checked="true"]) {
+  background: linear-gradient(color-mix(in oklab, var(--led) 30%, var(--sk-well)), color-mix(in oklab, var(--led) 17%, var(--sk-well))); box-shadow: inset 0 2px 0 var(--led);
+}
+:is(label, a, span, summary).hw-btn { display: inline-flex; align-items: center; justify-content: center; }
+/* what erases says so in red */
+.hw-btn[data-danger] { color: var(--sk-bad); -webkit-text-fill-color: currentColor; } .hw-flat[data-danger]:hover:not(:disabled) { color: var(--sk-bad); }
+/* a key without relief, for the rows of a list: it only shows its shape under the pointer */
+.hw-flat { display: inline-grid; flex: none; place-items: center; min-width: var(--sk-h); min-height: var(--sk-h); color: var(--sk-soft); border-radius: var(--sk-r); cursor: pointer; }
+.hw-flat:hover:not(:disabled) { color: var(--sk-ink); background: var(--sk-lane-beat); } .hw-flat:disabled { opacity: 0.35; cursor: default; }
+/* out of use: only the outline is left, and letters that can still be read */
+:is(.hw-btn, .hw-key, .hw-go, .hw-pad, .hw-transport, .prep-seg > button):disabled { color: oklch(0.78 var(--tone)); -webkit-text-fill-color: currentColor; background: none; border-color: var(--sk-line); box-shadow: none; cursor: not-allowed; }
+/* one choice among several: keys side by side in one frame */
+.prep-seg { display: inline-flex; flex-wrap: wrap; max-width: 100%; border: 1px solid var(--sk-rim); border-radius: var(--sk-r); overflow: hidden; }
+.prep-seg > button { padding: 0 10px; border-width: 0 0 0 1px; border-radius: 0; } .prep-seg > button:first-child { border-left: 0; }
+/* the one thing to press: a key filled with its lamp */
+.hw-go {
+  min-height: var(--sk-h); font-size: 13px; font-weight: 700; color: var(--sk-on); -webkit-text-fill-color: var(--sk-on);
+  background: linear-gradient(color-mix(in oklab, var(--led) 84%, white), var(--led)); border: 1px solid var(--sk-rim); border-radius: var(--sk-r); box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.5); cursor: pointer;
+}
+/* on or off: a key with its lamp in front of the words */
+.hw-switch { display: inline-flex; align-items: center; gap: 8px; padding: 0 10px; text-align: left; } .hw-switch::before { flex: none; width: 14px; height: 3px; background: oklch(0.46 var(--tone)); border-radius: 1px; content: ""; } .hw-switch[aria-checked="true"]::before { background: var(--led); }
+/* a lamp */
+.hw-lamp { display: block; width: 14px; height: 3px; border-radius: 1px; background: oklch(0.46 var(--tone)); } .hw-lamp[data-on] { background: var(--led); }
+
+/* a tag: says a state or a family. The bar on its left carries the colour, the letters stay white */
+.hw-tag { display: inline-flex; align-items: center; padding: 1px 6px; font-size: 10px; font-weight: 700; white-space: nowrap; color: var(--sk-ink); background: var(--sk-well); border-left: 2px solid var(--sk-led); border-radius: 2px; }
+
+/* a pad, to hit: a larger key. --rgb is the colour of the sound it holds */
+.hw-pad, .hw-pad3 { --rgb: var(--sk-led); position: relative; color: var(--sk-ink); background: var(--sk-key); border: 1px solid var(--sk-rim); border-radius: 4px; box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.12); transition: transform 0.07s ease; }
+.hw-pad-loaded, .hw-pad[aria-pressed="true"], .hw-pad3[data-lit] { background: linear-gradient(color-mix(in oklab, var(--rgb) 32%, var(--sk-well)), color-mix(in oklab, var(--rgb) 18%, var(--sk-well))); box-shadow: inset 0 3px 0 var(--rgb); }
+.hw-pad:hover:not(:disabled) { filter: brightness(1.2); } .hw-pad:active:not(:disabled) { translate: 0 1px; }
+.hw-pad-hit, .hw-pad3[data-lit="accent"] { color: var(--sk-on); background: var(--rgb); transform: translateY(1px); }
+
+/* a step of a sequencer: --rgb once it plays something, a white edge while the music is on it */
+.hw-step { --rgb: var(--sk-led); color: var(--sk-soft); background: var(--sk-lane); border: 1px solid var(--sk-rim); border-radius: 2px; } .hw-step:hover { filter: brightness(1.25); }
+.hw-step[data-beat] { background: var(--sk-lane-beat); }
+.hw-step-on, .hw-step:is([aria-pressed="true"], [data-on]) { color: var(--sk-on); background: var(--rgb); } .hw-step-head, .hw-step[data-now] { outline: 2px solid var(--sk-ink); outline-offset: -1px; }
+
+/* round transport keys; the red one that silences everything */
+.hw-transport { display: inline-flex; align-items: center; justify-content: center; color: var(--sk-ink); background: var(--sk-key); border: 1px solid var(--sk-rim); border-radius: 50%; box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.16), 0 0 0 3px var(--sk-well), 0 0 0 4px var(--sk-line); }
+.hw-transport:hover:not(:disabled) { filter: brightness(1.2); } .hw-transport:active:not(:disabled) { translate: 0 1px; }
+.hw-transport-play { color: var(--sk-on); -webkit-text-fill-color: var(--sk-on); background: linear-gradient(color-mix(in oklab, var(--led) 84%, white), var(--led)); }
+.hw-panic { min-height: var(--sk-h); padding: 0 14px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; color: oklch(0.99 0 0); background: linear-gradient(oklch(0.5 0.19 27), oklch(0.42 0.17 27)); border: 1px solid var(--sk-rim); border-radius: var(--sk-r); box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.3); }
+.hw-panic:hover { filter: brightness(1.15); } .hw-panic:active { translate: 0 1px; }
+
+/* a field to type in: lighter than the face, so that it is seen at once */
+.prep-input { min-height: var(--sk-h); color: var(--sk-ink); background: oklch(0.33 var(--tone)); border: 1px solid oklch(0.66 var(--tone)); border-radius: var(--sk-r); caret-color: var(--sk-led); }
+.prep-input::placeholder { color: oklch(0.86 0.004 250); opacity: 1; }
+.prep-input:hover:not(:disabled) { border-color: oklch(0.8 var(--tone)); }
+.prep-input:focus { border-color: var(--sk-led); outline: 2px solid color-mix(in oklab, var(--sk-led) 45%, transparent); outline-offset: 0; }
+.prep-input:disabled { opacity: 0.55; cursor: not-allowed; }
+.prep-input[type="search"]::-webkit-search-cancel-button { appearance: none; width: 14px; height: 14px; cursor: pointer; background: linear-gradient(45deg, transparent 42.5%, var(--sk-soft) 42.5% 57.5%, transparent 57.5%), linear-gradient(-45deg, transparent 42.5%, var(--sk-soft) 42.5% 57.5%, transparent 57.5%); }
+@media (prefers-contrast: more) { .prep-input { border-color: var(--sk-soft); } }
+/* a list to choose from looks like a key, wherever it is */
+select:is(.prep-input, .hw-btn) { padding-block: 0; background: var(--sk-key); border-color: var(--sk-rim); box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.14); }
+select:is(.prep-input, .hw-btn) option { color: var(--sk-ink); background: oklch(0.28 var(--tone)); }
+
+.stem-trait { position: absolute; inset: 0 auto 0 0; width: 2px; pointer-events: none; background: currentColor; animation: stem-trait-sweep linear forwards; }
+@keyframes stem-trait-sweep { from { left: var(--trait-from, 0%); } to { left: var(--trait-to, 100%); } }
+
+/* a line of a list: lit under the pointer, tinted once chosen; its keys come with the pointer, or always on a touch screen */
+.prep-row { border: 1px solid transparent; border-radius: 4px; } .prep-row:hover { background: var(--sk-group); }
+.prep-row[data-checked="true"] { background: color-mix(in oklab, var(--sk-led) 12%, var(--sk-front)); border-color: color-mix(in oklab, var(--sk-led) 45%, transparent); }
+@media (hover: hover) { .prep-row:not(:hover, :focus-within) .prep-row-actions { opacity: 0; } }
+/* a card that takes dropped songs */
+.prep-drop { transition: scale 0.12s, background-color 0.12s; } .prep-drop[data-over="true"] { scale: 1.01; background: color-mix(in oklab, var(--sk-led) 12%, var(--sk-front)); border-color: var(--sk-led); }
+.prep-accent { color: var(--sk-led); }

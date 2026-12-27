@@ -1,6 +1,6 @@
 "use client";
 import { useState, useSyncExternalStore } from "react";
-import { Knob } from "./Knob";
+import { HwKnob as Knob } from "./hw/HwKnob";
 import { Retouch, RETOUCH_GROUPS, RETOUCH_PARAMS, RETOUCH_PRESETS } from "@/lib/audio/Retouch";
 import { subscribeAutomation, getAutomationVersion } from "@/lib/audio/deckAutomation";
 
@@ -19,25 +19,21 @@ export function RetouchPanel({ retouch, color }: Props) {
     <div className="flex flex-col gap-3">
       {/* Header */}
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="font-black tracking-widest text-xs" style={{ color }}>
-          RETOUCHE
-        </h2>
-        <span className={`hw-badge px-2 py-0.5 text-[10px] font-bold ${neutral ? "bg-neutral-200 text-neutral-600" : ""}`} style={!neutral ? { backgroundColor: color, color: "white" } : undefined}>
-          {neutral ? "NEUTRE" : "ACTIVE"}
-        </span>
+        <h2 className="hw-cap">Retouche</h2>
+        <span className="flex items-center gap-1.5 text-[12px]"><i className="hw-lamp" data-on={!neutral || undefined} />{neutral ? "Neutre" : "Active"}</span>
         <button
-          className="hw-btn px-2 py-1 text-[10px] font-bold"
+          className="hw-btn px-2"
           title="Compare avec le son original (coupe toute la retouche)"
           onClick={() => { retouch.setBypass(!bypass); forceRender(Date.now()); }}
-          style={bypass ? { backgroundColor: "#facc15", color: "black" } : undefined}
+          aria-pressed={bypass}
         >
           A/B
         </button>
         <button
-          className="hw-btn px-2 py-1 text-[10px] font-bold"
+          className="hw-btn px-2"
           onClick={() => { retouch.reset(); forceRender(Date.now()); }}
         >
-          RESET
+          RAZ
         </button>
       </div>
 
@@ -46,7 +42,7 @@ export function RetouchPanel({ retouch, color }: Props) {
         {RETOUCH_PRESETS.map((preset) => (
           <button
             key={preset.name}
-            className="hw-btn px-2.5 py-1 text-[11px] font-bold"
+            className="hw-btn px-2.5"
             title={preset.title}
             onClick={() => { retouch.applyPreset(preset.name); forceRender(Date.now()); }}
           >
@@ -58,17 +54,17 @@ export function RetouchPanel({ retouch, color }: Props) {
       {/* Groups */}
       {RETOUCH_GROUPS.map((group) => (
         <div key={group.id} className="hw-recess p-3">
-          <div className="text-[10px] font-black uppercase tracking-widest text-neutral-500 mb-2">
+          <div className="hw-cap mb-2">
             {group.label}
           </div>
-          <div className={`flex flex-wrap items-end justify-around gap-3 ${bypass ? "opacity-55" : ""}`}>
+          <div className={`flex flex-wrap items-end justify-around gap-3 ${bypass ? "opacity-80" : ""}`}>
             {RETOUCH_PARAMS.filter(p => p.group === group.id).map((param) => (
               param.toggle ? (
                 <button
                   key={param.key}
-                  className="hw-btn px-3 py-2 text-xs font-bold"
+                  className="hw-btn px-3"
                   onClick={() => { retouch.setParam(param.key, 1 - retouch.getParam(param.key)); forceRender(Date.now()); }}
-                  style={retouch.getParam(param.key) > 0.5 ? { backgroundColor: "#facc15", color: "black" } : undefined}
+                  aria-pressed={retouch.getParam(param.key) > 0.5}
                 >
                   {param.label}
                 </button>
@@ -82,7 +78,6 @@ export function RetouchPanel({ retouch, color }: Props) {
                   defaultValue={param.def}
                   color={color}
                   size={48}
-                  led
                   format={param.fmt}
                   onChange={(v) => { retouch.setParam(param.key, v); forceRender(Date.now()); }}
                 />

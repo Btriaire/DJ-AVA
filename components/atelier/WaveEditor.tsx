@@ -243,7 +243,7 @@ export function WaveEditor({
 
       // Label
       if (label) {
-        ctx.font = "bold 10px sans-serif";
+        ctx.font = "700 11px Helvetica Neue, Arial, sans-serif";
         ctx.fillStyle = color;
         ctx.fillText(label, 8, 12);
       }

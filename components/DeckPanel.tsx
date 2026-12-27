@@ -1,10 +1,13 @@
 "use client";
+import { soloVolumes } from "@/lib/stemSolo";
+import { askText } from "@/lib/ask";
 import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useIsClient } from "@/lib/useIsClient";
 import { Deck } from "@/lib/audio/Deck";
+import { JogDisc } from "./Turntable";
 import { automationFor } from "@/lib/audio/deckAutomation";
 import { VENUES, VENUE_IDS, type CrowdOpts, type VenueId } from "@/lib/audio/virtualCrowd";
-import { Knob } from "./Knob";
+import { HwKnob as Knob } from "./hw/HwKnob";
 import { Fader } from "./Fader";
 import { StemFxPanel } from "./StemFxPanel";
 import { StemLoopPanel } from "./StemLoopPanel";
@@ -25,9 +28,10 @@ import { EqRackStrip } from "./EqRackStrip";
 import { otherDeckOf } from "@/lib/audio/eqLab";
 
 import { loadLibrary, saveLibrary, idbPutBlob, idbGetBlob, uid, LibTrack } from "@/lib/library";
-import { encodeWav } from "@/lib/audio/engine";
+import { encodeWav, type DJEngine } from "@/lib/audio/engine";
 
 interface Props {
+  engine: DJEngine;
   deck: Deck;
   side: "A" | "B";
   color: string;
@@ -77,18 +81,18 @@ function fmtTime(s: number) {
 
 // short label + French title per Demucs stem name (4- and 6-stem models)
 export const STEM_INFO: Record<string, { label: string; title: string }> = {
-  drums: { label: "BAT", title: "Batterie" },
-  bass: { label: "BAS", title: "Basse" },
-  other: { label: "AUT", title: "Autres instruments" },
-  vocals: { label: "VOIX", title: "Voix" },
-  guitar: { label: "GUIT", title: "Guitare" },
-  piano: { label: "PIANO", title: "Piano" },
+  drums: { label: "Batterie", title: "Batterie" },
+  bass: { label: "Basse", title: "Basse" },
+  other: { label: "Autres", title: "Autres instruments" },
+  vocals: { label: "Voix", title: "Voix" },
+  guitar: { label: "Guitare", title: "Guitare" },
+  piano: { label: "Piano", title: "Piano" },
 };
 // the three analysis qualities offered in the deck
 const STEM_MODELS: { id: "htdemucs" | "htdemucs_ft" | "htdemucs_6s"; label: string; title: string }[] = [
   { id: "htdemucs", label: "STD", title: "Standard — 4 pistes, rapide" },
-  { id: "htdemucs_ft", label: "FIN", title: "Fine-tuned — 4 pistes, ~4× plus lent, plus net" },
-  { id: "htdemucs_6s", label: "6 PISTES", title: "6 pistes — ajoute guitare + piano" },
+  { id: "htdemucs_ft", label: "Fin", title: "Fine-tuned — 4 pistes, ~4× plus lent, plus net" },
+  { id: "htdemucs_6s", label: "6 pistes", title: "6 pistes — ajoute guitare + piano" },
 ];
 // names shown on the faders before the stems are actually separated, per model
 const STEM_PREVIEW: Record<string, string[]> = {
@@ -135,8 +139,7 @@ function saveStemTpls(arr: (StemTpl | null)[]) {
 // amber, the rest the deck colour — a classic VU look. Purely presentational;
 // the parent re-renders each animation frame (via `tick`) so it animates.
 
-
-export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToConverter, otherBpm, onStems, onLibraryChange, onClose, forceTrim, activeModules }: Props) {
+export function DeckPanel({ engine, deck, side, color, tick, onLoaded, onSync, onSendToConverter, otherBpm, onStems, onLibraryChange, onClose, forceTrim, activeModules }: Props) {
   void tick;
   const fileRef = useRef<HTMLInputElement>(null);
   const [, force] = useState(0);
@@ -170,14 +173,12 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
     const fromPct = deck.pitchPct;
     const toPct = Math.max(-50, Math.min(50, (other / deck.bpm - 1) * 100));
     const ms = 6000;
-    // eslint-disable-next-line react-hooks/purity -- appel dans un gestionnaire d'événement, hors rendu
     const t0 = performance.now();
     setAutoSync(true);
     const step = (now: number) => {
       const p = Math.min(1, (now - t0) / ms);
       const e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
       const v = fromPct + (toPct - fromPct) * e;
-      setPitch(v);
       deck.setPitch(v);
       if (p < 1) {
         syncRaf.current = requestAnimationFrame(step);
@@ -196,14 +197,12 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
     const fromPct = deck.pitchPct;
     const toPct = 0;
     const ms = 5000;
-    // eslint-disable-next-line react-hooks/purity -- appel dans un gestionnaire d'événement, hors rendu
     const t0 = performance.now();
     setAutoReset(true);
     const step = (now: number) => {
       const p = Math.min(1, (now - t0) / ms);
       const e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
       const v = fromPct + (toPct - fromPct) * e;
-      setPitch(v);
       deck.setPitch(v);
       if (p < 1) {
         syncRaf.current = requestAnimationFrame(step);
@@ -225,14 +224,12 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
     }
   }, [forceTrim]);
 
-  const [pitch, setPitch] = useState(0);
+  const pitch = deck.pitchPct; // read live: a MIDI controller or another module may move it
   const [scratch, setScratch] = useState(0);
-  const [loop, setLoop] = useState(0);
   const [loading, setLoading] = useState(false);
   const [fxKey, setFxKey] = useState(0); // bump to remount the FX section on PANIC
-  // stems are simply unavailable past 8 min (Demucs on CPU can't keep up) — the
-  // whole trigger is hidden rather than allowing a click that fails later.
-  const stemTooLongForTrack = !!deck.name && deck.duration > 8 * 60 && !deck.stemReady;
+  // long tracks (> 8 min) can still be separated, the user is only warned that it takes long
+  const stemLongTrack = !!deck.name && deck.duration > 8 * 60 && !deck.stemReady;
   const [dragOver, setDragOver] = useState(false);
 
   // per-deck PANIC: eject the loaded song and return every control of THIS deck
@@ -242,9 +239,7 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
     stopAutoSync();
     deck.unload();
     setTrim(1);
-    setPitch(0);
     setScratch(0);
-    setLoop(0);
     setLoading(false);
     setFxKey((k) => k + 1); // remount FXPad so its sliders re-read the cleared deck
     onLoaded();
@@ -404,9 +399,7 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
   }, [deck.name, deck.stemModel]);
   async function handleStems() {
     if (deck.stemStatus === "working") return;
-    // defense-in-depth: the trigger is hidden past 8 min, but guard here too
-    // in case this fires from a stale render.
-    if (!deck.stemReady && deck.duration > 8 * 60) return;
+
     if (!deck.stemReady) {
       await deck.ensureStems();
       if (deck.stemReady) {
@@ -447,18 +440,17 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
   // isolate one stem (mute every other) — lets a Rack FX enabled on this deck
   // audibly affect only that stem, since the others contribute silence to the
   // mix the FX chain processes. Clicking an already-soloed stem un-isolates
-  // (restores every stem to its remembered level).
+  // (gives back the mix as it was, muted stems included).
+  // a rack module that is on is heard, so it must be on screen even when the Effets module is closed
+  const rackOpen = deck.rack.order.some((id) => id !== "eq" && (activeModules as Record<string, boolean> | undefined)?.[id] === true);
+  const soloBefore = useRef<number[] | null>(null);
   function soloStem(i: number) {
-    const alreadySolo =
-      deck.stemVol[i] > 0.001 && deck.stemVol.every((v, j) => j === i || v <= 0.001);
     for (let j = 0; j < deck.stemVol.length; j++) {
       if (deck.stemVol[j] > 0.001) stemPrev.current[j] = deck.stemVol[j];
     }
-    if (alreadySolo) {
-      for (let j = 0; j < deck.stemVol.length; j++) deck.setStemVol(j, stemPrev.current[j] || 1);
-    } else {
-      for (let j = 0; j < deck.stemVol.length; j++) deck.setStemVol(j, j === i ? stemPrev.current[i] || 1 : 0);
-    }
+    const next = soloVolumes(deck.stemVol, i, soloBefore.current, stemPrev.current[i] || 1);
+    soloBefore.current = next.before;
+    next.vol.forEach((v, j) => deck.setStemVol(j, v));
     rerender();
   }
   // per-stem beat loop — a popover with every length the main Beat Loop row
@@ -578,6 +570,8 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
   async function addToPlaylist(target: string) {
     setPlMenu(false);
     if (!deck.name) return;
+    const newName = target === "__new__" ? await askText("Nom de la playlist") : null; // asked before the library is read: it may change meanwhile
+    if (target === "__new__" && !newName) return;
     const lib = loadLibrary();
     const o = deck.origin;
     let track = o ? lib.tracks.find((t) => t.id === o.id) : undefined;
@@ -609,9 +603,8 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
       lib.tracks = [track, ...lib.tracks];
     }
     let plName = "";
-    if (target === "__new__") {
-      const name = prompt("Nom de la playlist ?")?.trim();
-      if (!name) return;
+    if (newName) {
+      const name = newName;
       const pl = { id: uid(), name, trackIds: [track.id] };
       lib.playlists = [...lib.playlists, pl];
       plName = name;
@@ -632,24 +625,18 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
     flashPl(`Ajouté à « ${plName} »`);
   }
 
-  const spinning = deck.playing;
   const auto = automationFor(deck);
 
   return (
-    <div className="zoom-zone hw-screwed hw-panel flex flex-col gap-3 self-start p-4">
+    <div className="zoom-zone hw-panel flex flex-col gap-3 self-start p-4" style={{ ["--led" as string]: color }}>
       {/* header */}
-      <div className="hw-brushed flex flex-wrap items-center justify-between gap-2 px-3 py-2">
         <div className="flex items-center gap-2">
-          <span
-            className="rounded px-2 py-0.5 text-xs font-black text-black"
-            style={{ background: color, boxShadow: `0 0 10px ${color}88` }}
-          >
+          <span className="shrink-0 rounded px-2 py-1 text-[13px] font-bold text-on" style={{ background: color }}>
             DECK {side}
           </span>
           <button
             type="button"
-            className="hw-btn flex h-8 w-8 items-center justify-center text-base font-black"
-            style={{ color }}
+            className="hw-btn flex w-8 items-center justify-center"
             disabled={stepping}
             onClick={() => { stepTrack(-1); rerender(); }}
             title="Morceau précédent (le set envoyé sur ce deck, sinon les singles classés)"
@@ -657,13 +644,12 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
           >
             ◀
           </button>
-          <span className="max-w-[180px] truncate text-sm text-neutral-200" title={deck.name || undefined}>
-            {stepNote ? <span className="whitespace-normal text-[11px] leading-tight text-amber-300">{stepNote}</span> : deck.name || "— vide —"}
+          <span className="min-w-0 flex-1 truncate text-[14px] font-bold" title={deck.name || undefined}>
+            {stepNote ? <span className="whitespace-normal text-[11px] leading-tight text-warn">{stepNote}</span> : deck.name || "— vide —"}
           </span>
           <button
             type="button"
-            className="hw-btn flex h-8 w-8 items-center justify-center text-base font-black"
-            style={{ color }}
+            className="hw-btn flex w-8 items-center justify-center"
             disabled={stepping}
             onClick={() => { stepTrack(1); rerender(); }}
             title="Morceau suivant (le set envoyé sur ce deck, sinon les singles classés)"
@@ -671,11 +657,14 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
           >
             ▶
           </button>
+          <span className="shrink-0 font-mono text-[18px] font-bold" style={{ color }}>
+            {deck.effectiveBPM || "--"} <span className="text-[11px] text-soft">BPM</span>
+          </span>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           {deck.streamOnly && (
-            <span className="text-[9px] font-bold tracking-wider text-amber-300" title="Morceau de plus de 20 min : lu en streaming pour économiser la mémoire (pas de forme d'onde, de boucles ni de stems)">
-              STREAMING · MORCEAU LONG
+            <span className="text-[11px] text-warn" title="Morceau de plus de 20 min : lu en streaming pour économiser la mémoire (pas de forme d'onde, de boucles ni de stems)">
+              Streaming · Morceau long
             </span>
           )}
           {/* loading indicator — two phases:
@@ -684,7 +673,7 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
               The bar fills during phase 1 (asymptotic trickle), then pulses during phase 2. */}
           {(deck.loading || deck.bufferLoading) && (
             <div className="flex flex-col items-center gap-0.5">
-              <span className="text-[9px] uppercase leading-none text-neutral-500">
+              <span className="text-[11px] leading-none text-soft">
                 {deck.loading ? "Chargement" : "Décodage…"}
               </span>
               <div className="h-2 w-48 overflow-hidden rounded-full bg-black/60 ring-1 ring-black/40">
@@ -697,35 +686,24 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
                         (1 - Math.exp(-(performance.now() - deck.loadStartedAt) / 900)) * 92
                       )}%`,
                       background: `linear-gradient(90deg, ${color}22 0%, ${color}88 55%, ${color} 100%)`,
-                      boxShadow: `0 0 8px ${color}, inset 0 0 4px ${color}55`,
-                    }}
+                      boxShadow: `0 0 8px ${color}, inset 0 0 4px ${color}55` }}
                   />
                 ) : (
                   // phase 2: stripe pulsing left-to-right while waveform/BPM decode
                   <div
                     className="h-full w-full animate-pulse rounded-full opacity-60"
                     style={{
-                      background: `linear-gradient(90deg, transparent 0%, ${color} 50%, transparent 100%)`,
-                    }}
+                      background: `linear-gradient(90deg, transparent 0%, ${color} 50%, transparent 100%)` }}
                   />
                 )}
               </div>
             </div>
           )}
-          <div className="text-right">
-            <div className="hw-led font-mono text-lg font-bold" style={{ color }}>
-              {deck.effectiveBPM || "--"} <span className="text-xs text-neutral-500">BPM</span>
-            </div>
-          </div>
           {/* REC: record what is done to this song, replayed next time it plays */}
-          <div className="flex flex-col items-center gap-0.5">
-            <span className="text-[9px] uppercase leading-none text-neutral-500">
-              {auto.recording ? `${auto.recordedCount} action(s)` : auto.take ? `${auto.take.events.length} action(s)` : "Actions"}
-            </span>
             <div className="flex items-center gap-1">
               <button
-                className={`hw-btn px-2.5 py-1 text-xs font-bold ${auto.recording ? "hw-btn-on animate-pulse" : ""}`}
-                style={{ ["--led" as string]: "#ef4444", color: auto.recording ? undefined : "#ef4444" }}
+                className={`hw-btn px-2.5 ${auto.recording ? "hw-btn-on animate-pulse" : ""}`}
+                style={{ ["--led" as string]: "var(--sk-bad)" }}
                 disabled={!deck.name}
                 onClick={() => {
                   if (auto.recording) auto.stop();
@@ -738,20 +716,19 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
                     ? "Réenregistrer : remplace les actions sur la partie du morceau jouée pendant l'enregistrement"
                     : "Enregistrer tout ce que tu fais sur ce morceau (volume, EQ, filtre, effets, stems, boucles…) pour le rejouer quand tu le relances"}
               >
-                ● REC
+                ● REC{auto.recording ? ` ${auto.recordedCount}` : auto.take ? ` ${auto.take.events.length}` : ""}
               </button>
               {auto.take && !auto.recording && (
                 <>
                   <button
-                    className={`hw-btn px-2 py-1 text-[10px] ${auto.replay ? "hw-btn-on" : ""}`}
-                    style={{ ["--led" as string]: color, color: auto.replay ? undefined : color }}
+                    className={`hw-btn px-2 ${auto.replay ? "hw-btn-on" : ""}`}
                     onClick={() => {
                       auto.toggleReplay();
                       rerender();
                     }}
                     title={auto.replay ? "Rejoue les actions enregistrées pendant la lecture — clique pour couper" : "Rejeu coupé — clique pour rejouer les actions enregistrées"}
                   >
-                    AUTO
+                    Auto
                   </button>
                   <HoldButton
                     onConfirm={() => {
@@ -759,33 +736,28 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
                       rerender();
                     }}
                     holdMs={600}
-                    className="hw-btn px-1.5 py-1 text-[10px] text-neutral-400"
-                    label="✕"
+                    className="hw-btn px-1.5"
+                    label="×"
                     title="Maintiens 0,6 s pour effacer les actions enregistrées de ce morceau"
                   />
                 </>
               )}
             </div>
-          </div>
           {/* whole-track loop, sitting next to the BPM */}
-          <div className="flex flex-col items-center gap-0.5">
-            <span className="text-[9px] uppercase leading-none text-neutral-500">Boucle</span>
             <button
-              className={`hw-btn px-2.5 py-1 text-xs ${deck.repeat ? "hw-btn-on" : ""}`}
-              style={{ ["--led" as string]: color, color: deck.repeat ? undefined : color }}
+              className={`hw-btn px-2.5 ${deck.repeat ? "hw-btn-on" : ""}`}
               onClick={() => {
                 deck.toggleRepeat();
                 rerender();
               }}
               title="Relance la chanson automatiquement quand elle se termine"
             >
-              ↻
+              Boucle
             </button>
-          </div>
           <button
             onClick={togglePower}
-            className={`hw-btn flex h-7 w-7 items-center justify-center rounded-full text-xs ${deckOn ? "hw-btn-on" : ""}`}
-            style={{ ["--led" as string]: deckOn ? "#ffcc00" : "#6b6b6b", color: deckOn ? undefined : "#6b6b6b" }}
+            className={`hw-btn ml-auto w-8 ${deckOn ? "hw-btn-on" : ""}`}
+            aria-pressed={deckOn}
             title={deckOn ? `Éteindre le Deck ${side} (coupe le son, garde la lecture, masque les outils ci-dessous)` : `Allumer le Deck ${side}`}
           >
             ⏻
@@ -793,81 +765,24 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
           <HoldButton
             onConfirm={panic}
             holdMs={700}
-            className="hw-panic text-[11px]"
+            className="hw-panic"
             label="PANIC"
             title={`PANIC Deck ${side} : maintiens 0,7 s pour éjecter le morceau et remettre les commandes à zéro`}
           />
           {onClose && (
             <button
               onClick={onClose}
-              className="hw-btn flex h-7 w-7 items-center justify-center rounded-full text-xs text-neutral-400"
+              className="hw-btn w-8"
               title={`Fermer complètement le Deck ${side} — libère la place, se rouvre depuis le Mixer`}
             >
-              ✕
+              ×
             </button>
           )}
         </div>
-      </div>
 
       {/* jog + waveform */}
       <div className="flex items-center gap-4">
-        <div
-          className="hw-jog relative h-32 w-32 shrink-0 rounded-full"
-          style={{ boxShadow: spinning ? `0 0 26px ${color}55, inset 0 0 0 2px rgba(255,255,255,.06), inset 0 2px 10px rgba(0,0,0,.85), 0 8px 20px rgba(0,0,0,.7)` : undefined }}
-        >
-          {/* white illuminated edge ring */}
-          <div className="hw-jog-ring absolute inset-[10px]" />
-          {/* glossy platter, spins while playing */}
-          <div
-            className="hw-jog-face absolute inset-[13px]"
-            style={{ animation: spinning ? "spin 2.2s linear infinite" : "none" }}
-          >
-            {/* red tach lines */}
-            <div className="hw-jog-tach absolute inset-0" />
-            {/* progress wedge in deck color */}
-            <div
-              className="absolute inset-0 rounded-full"
-              style={{
-                background: `conic-gradient(from -90deg, ${color} ${progress * 360}deg, transparent 0deg)`,
-                WebkitMask: "radial-gradient(circle, transparent 34%, #000 35%, #000 72%, transparent 73%)",
-                mask: "radial-gradient(circle, transparent 34%, #000 35%, #000 72%, transparent 73%)",
-                opacity: 0.9,
-              }}
-            />
-            {/* position needle */}
-            <div
-              className="absolute left-1/2 top-[14%] h-[20%] w-[2px] origin-bottom -translate-x-1/2 rounded"
-              style={{ background: "#fff", boxShadow: "0 0 4px #fff" }}
-            />
-            {/* cover art of the playing single = spinning vinyl label */}
-            {deck.coverArt && (
-              <img loading="lazy" decoding="async"
-                src={deck.coverArt}
-                alt=""
-                className="absolute inset-0 m-auto rounded-full object-cover"
-                style={{
-                  width: "62%",
-                  height: "62%",
-                  boxShadow: `0 0 0 2px rgba(0,0,0,.6), 0 0 10px ${color}66`,
-                }}
-              />
-            )}
-          </div>
-          {/* center hub: full DECK label when empty, slim chrome spindle over art */}
-          {deck.coverArt ? (
-            <div
-              className="hw-jog-hub absolute inset-0 m-auto h-4 w-4 rounded-full"
-              style={{ boxShadow: "inset 0 0 0 1px rgba(0,0,0,.5)" }}
-            />
-          ) : (
-            <div className="hw-jog-hub absolute inset-0 m-auto flex h-12 w-12 flex-col items-center justify-center">
-              <span className="text-[7px] font-bold tracking-widest text-neutral-500">DECK</span>
-              <span className="text-sm font-black" style={{ color }}>
-                {side}
-              </span>
-            </div>
-          )}
-        </div>
+        <JogDisc engine={engine} deck={deck} side={side} color={color} progress={progress} onChange={rerender} />
         <div
           className={`hw-screen relative flex-1 p-2 ${dragOver ? "ring-2 ring-offset-0" : ""}`}
           style={dragOver ? { ["--tw-ring-color" as string]: color } : undefined}
@@ -880,6 +795,7 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
             if (f && f.type.startsWith("audio") || f && /\.(mp3|wav|flac|ogg|m4a|aac)$/i.test(f.name)) loadFile(f);
           }}
         >
+          <div className="relative">
           {!deck.name && (
             <button
               type="button"
@@ -887,7 +803,7 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
               className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-1 rounded-[inherit] text-center"
               title="Glisse un morceau ici, ou clique pour choisir un fichier"
             >
-              <span className="text-[12px] font-bold uppercase tracking-wide" style={{ color }}>
+              <span className="hw-cap">
                 {dragOver ? "Relâche pour charger" : "Glisse un morceau ici"}
               </span>
               <span className="text-[11px] text-neutral-400">ou clique pour choisir un fichier audio</span>
@@ -908,19 +824,20 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
               rerender();
             }}
           />
-          {selMsg && <div className="mt-1 text-[11px] font-bold text-amber-300">⏳ {selMsg}</div>}
-          <div className="mt-1 flex items-center justify-between gap-2 text-[11px]">
-            <span className="font-mono text-neutral-400">
+          </div>
+          {selMsg && <div className="mt-1 text-[11px] font-bold text-warn">{selMsg}</div>}
+          <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <span className="text-soft">
               {sel
                 ? `Sélection ${fmtTime(Math.min(sel.start, sel.end) * deck.duration)} → ${fmtTime(Math.max(sel.start, sel.end) * deck.duration)} · ${fmtTime(Math.abs(sel.end - sel.start) * deck.duration)}${deck.bpm ? ` · ${(Math.abs(sel.end - sel.start) * deck.duration * deck.bpm / 60 / 4).toFixed(1)} mesures` : ""}`
-                : "Glisse sur la forme d'onde pour choisir une partie"}
+                : deck.name ? "Glisse sur la forme d'onde pour choisir une partie" : ""}
             </span>
             <div className="flex gap-1">
-              <button className="hw-btn px-2 py-1 text-[10px] font-bold" disabled={!sel} onClick={() => setSel(null)}>
-                EFFACER
+              <button className="hw-btn px-2" disabled={!sel} onClick={() => setSel(null)}>
+                Effacer
               </button>
               <button
-                className="hw-btn px-2 py-1 text-[10px] font-bold"
+                className="hw-btn px-2"
                 disabled={!sel || !deck.audioBuffer}
                 onClick={() => {
                   if (!sel) return;
@@ -929,15 +846,15 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
                 }}
                 title="Boucle la partie sélectionnée sur le deck"
               >
-                BOUCLER
+                Boucler
               </button>
               <button
-                className="hw-btn px-2 py-1 text-[10px] font-bold"
+                className="hw-btn px-2"
                 disabled={!sel || !deck.audioBuffer || loading}
                 onClick={separateSelection}
                 title="Découpe cette partie et la met en préparation des stems (seule cette partie est séparée)"
               >
-                STEMS SÉLECTION
+                Stems de la sélection
               </button>
             </div>
           </div>
@@ -977,15 +894,14 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
               deck.toggleKeyLock();
               rerender();
             }}
-            className={`hw-btn px-1.5 py-1 text-[9px] font-black uppercase ${deck.keyLock ? "hw-btn-on" : ""}`}
-            style={{ ["--led" as string]: color, color: deck.keyLock ? undefined : color }}
-            title={deck.keyLock ? "MASTER TEMPO (Key Lock) ACTIF : la tonalité musicale reste verrouillée malgré la variation de tempo" : "MASTER TEMPO INACTIF : variation de tonalité naturelle"}
+            className={`hw-btn px-1.5 ${deck.keyLock ? "hw-btn-on" : ""}`}
+            title={deck.keyLock ? "Master Tempo (Key Lock) Actif : la tonalité musicale reste verrouillée malgré la variation de tempo" : "Master Tempo Inactif : variation de tonalité naturelle"}
           >
             MT
           </button>
           <span
-            className="shrink-0 rounded px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums"
-            style={{ color, background: "#0a0d0a", textShadow: `0 0 5px ${color}`, boxShadow: "inset 0 0 0 1px #1a1a1a" }}
+            className="hw-screen shrink-0 px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums"
+            style={{ color }}
             title="Variation de vitesse de la platine (0 % = vitesse d'origine)"
           >
             {pitch > 0 ? "+" : ""}
@@ -997,25 +913,24 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
             max={8}
             step={0.1}
             className="flex-1"
-            ticks
+            label="Vitesse (pitch)"
             led={color}
             neutral={0}
             onChange={(v) => {
-              setPitch(v);
               deck.setPitch(v);
             }}
           />
         </div>
         {/* right half: momentary scratch / pitch-bend (springs back to 0 on release) */}
         <div className="flex min-w-[140px] flex-1 items-center gap-2">
-          <span className="shrink-0 text-[10px] uppercase text-neutral-500" title="Scratch : tire le curseur, il revient à zéro quand tu relâches">Scratch</span>
+          <span className="hw-cap shrink-0" title="Scratch : tire le curseur, il revient à zéro quand tu relâches">Scratch</span>
           <Fader
             value={scratch}
             min={-1}
             max={1}
             step={0.01}
             className="flex-1"
-            ticks
+            label="Scratch"
             led={color}
             neutral={0}
             onChange={(v) => {
@@ -1033,8 +948,8 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
       {/* channel strip — always visible: Gain + 3-band EQ (same fader model as
           the 15-band rack EQ below, so every EQ in the app reads the same way)
           + Filter */}
-      <div className="flex items-center justify-between px-1 text-[10px] font-bold uppercase tracking-[0.2em] text-neutral-500">
-        <span>Voie</span>
+      <div className="flex items-center justify-between px-1">
+        <span className="hw-cap">Voie</span>
         {deck.fxMap && deck.fxMap.lufs > -70 && (() => {
           // match the other deck's real level when it is analysed too, else a club level of -12 LUFS
           const o = otherDeckOf(deck);
@@ -1044,15 +959,13 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
             <button
               type="button"
               onClick={() => { if (g !== null) { setTrim(g); deck.setTrim(g); } }}
-              className="rounded px-1.5 py-0.5 text-[9px] font-bold normal-case tracking-normal"
-              style={{ background: "rgba(255,255,255,0.08)", color: "#d4d4d4" }}
+              className="hw-btn px-1.5 normal-case"
               title={`Ce morceau est à ${deck.fxMap.lufs} LUFS (mesuré à la préparation). Clique pour l'amener au niveau ${o?.fxMap ? "de l'autre deck" : "club (-12 LUFS)"}`}
             >
               NIVEAU AUTO {deck.fxMap.lufs} LUFS
             </button>
           );
         })()}
-        <span className="font-normal normal-case tracking-normal">Gain · aigus / médium / graves · filtre</span>
       </div>
       <div className="hw-recess flex items-center justify-around py-3">
         <Knob
@@ -1067,18 +980,18 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
         {(["high", "mid", "low"] as const).map((b) => (
           <div key={b} className="flex flex-col items-center gap-1">
             <span
-              className="rounded px-0.5 py-0.5 text-center font-mono text-[10px] font-bold tracking-tight"
-              style={{ width: 40, color, background: "#0a0d0a", textShadow: `0 0 5px ${color}`, boxShadow: "inset 0 0 0 1px #1a1a1a" }}
+              className="hw-screen w-10 py-0.5 text-center font-mono text-[11px] font-bold"
+              style={{ color }}
             >{deck.eqDb(b) > 0 ? "+" : ""}{Math.round(deck.eqDb(b))}</span>
             <Fader
               value={deck.eqDb(b)} min={-26} max={12} step={0.1} neutral={0}
-              vertical onChange={(v) => { deck.setEQ(b, v); rerender(); }}
-              className="!h-[86px]"
+              vertical label={`Égaliseur ${b}`} onChange={(v) => { deck.setEQ(b, v); rerender(); }}
+              className="h-[86px]"
             />
-            <span className="text-center text-[10px] font-bold uppercase leading-none" style={{ color }}>{b}</span>
+            <span className="text-[11px] font-bold leading-none">{{ high: "Aigu", mid: "Médium", low: "Grave" }[b]}</span>
           </div>
         ))}
-        <Knob label="Filter" value={deck.filterLive} min={-1} max={1} defaultValue={0} color={color}
+        <Knob label="Filtre" value={deck.filterLive} min={-1} max={1} defaultValue={0} color={color}
           onChange={(v) => deck.setFilter(v)}
         />
       </div>
@@ -1092,7 +1005,7 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
       {!deckOn && (
         <button
           onClick={togglePower}
-          className="hw-recess flex items-center justify-center gap-2 py-2 text-[11px] font-bold uppercase tracking-wide text-neutral-500"
+          className="hw-btn w-full"
           title={`Allumer le Deck ${side} pour retrouver EQ, FX, stems et Rack DSP`}
         >
           ⏻ Deck éteint — outils masqués, clique pour rallumer
@@ -1101,7 +1014,7 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
       {deckOn && (
       <>
       {/* all-in-one FX unit — first tool, right under the channel strip */}
-      {activeModules?.fxpad !== false && <div className="hw-recess p-3">
+      {(activeModules?.fxpad !== false || rackOpen) && <div className="hw-recess p-3">
         <FxSection
           key={fxKey}
           deck={deck}
@@ -1109,6 +1022,8 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
           retouch={deck.retouchFx}
           color={color}
           storageKey={`deck${side}`}
+          unit={activeModules?.fxpad !== false}
+          rackOpen={rackOpen}
           dsp={<RackPanel deck={deck} color={color} activeModules={activeModules} />}
         />
       </div>}
@@ -1124,32 +1039,30 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
       {/* up to 6 stem fader columns + controls don't fit an iPhone width —
           scroll horizontally instead of squishing/overflowing the panel */}
       {/* contain: inline-size = ce scroll ne doit pas imposer sa largeur au deck (613 px -> 520 px) */}
-      <div className="hw-recess flex items-stretch gap-3 overflow-x-auto p-3 [contain:inline-size]">
-        <div className="flex w-28 shrink-0 flex-col justify-center gap-1">
+      <div className="hw-recess flex flex-col gap-3 overflow-x-auto p-3 [contain:inline-size]">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <span
-            className="text-[10px] font-bold uppercase leading-none tracking-[0.15em] text-neutral-400"
-            title="Choisis la qualité de séparation, puis clique STEMS dans la platine. Le calcul se fait à l'arrêt de la lecture."
+            className="hw-cap leading-none"
+            title="Choisis la qualité de séparation, puis clique Stems dans la platine. Le calcul se fait à l'arrêt de la lecture."
           >
             Séparation
           </span>
-          {stemTooLongForTrack ? (
-            <span className="text-[9px] leading-tight text-amber-400">
-              Indisponible — morceau &gt; 8 min
+          {stemLongTrack && (
+            <span className="text-[10px] leading-tight text-warn" title="Au-delà de 8 min, la séparation sur le processeur peut prendre plusieurs minutes">
+              Morceau long ({Math.round(deck.duration / 60)} min) : séparation lente
             </span>
-          ) : (
+          )}
+          {(
             <>
               {/* quality / channel-count selector — changing it drops loaded stems */}
-              <div className="flex overflow-hidden rounded ring-1 ring-neutral-700">
+              <div className="flex gap-0.5">
                 {STEM_MODELS.map((m) => (
                   <button
                     key={m.id}
                     onClick={() => setStemModel(m.id)}
                     disabled={deck.stemStatus === "working"}
-                    className="flex-1 px-1 py-0.5 text-[8px] font-black disabled:opacity-40"
-                    style={{
-                      color: deck.stemModel === m.id ? "#0a0a0a" : color,
-                      background: deck.stemModel === m.id ? color : "transparent",
-                    }}
+                    className={`hw-btn px-2 ${deck.stemModel === m.id ? "hw-btn-on" : ""}`}
+                    aria-pressed={deck.stemModel === m.id}
                     title={m.title}
                   >
                     {m.label}
@@ -1158,27 +1071,21 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
               </div>
               {/* orthogonal quality knobs — stack on top of whichever model is
                   chosen above; each drops any loaded stems on change */}
-              <div className="flex overflow-hidden rounded ring-1 ring-neutral-700">
+              <div className="flex gap-0.5">
                 <button
                   onClick={toggleStemUltra}
                   disabled={deck.stemStatus === "working"}
-                  className="flex-1 px-1 py-0.5 text-[7px] font-black disabled:opacity-40"
-                  style={{
-                    color: deck.stemUltra ? "#0a0a0a" : color,
-                    background: deck.stemUltra ? color : "transparent",
-                  }}
-                  title="Mode ULTRA : passes de précision supplémentaires, séparation plus propre, plusieurs fois plus lent"
+                  className={`hw-btn px-2 ${deck.stemUltra ? "hw-btn-on" : ""}`}
+                    aria-pressed={deck.stemUltra}
+                  title="Mode Ultra : passes de précision supplémentaires, séparation plus propre, plusieurs fois plus lent"
                 >
-                  ULTRA
+                  Ultra
                 </button>
                 <button
                   onClick={toggleStemLossless}
                   disabled={deck.stemStatus === "working"}
-                  className="flex-1 px-1 py-0.5 text-[7px] font-black disabled:opacity-40"
-                  style={{
-                    color: deck.stemLossless ? "#0a0a0a" : color,
-                    background: deck.stemLossless ? color : "transparent",
-                  }}
+                  className={`hw-btn px-2 ${deck.stemLossless ? "hw-btn-on" : ""}`}
+                    aria-pressed={deck.stemLossless}
                   title="Cache sans perte : stems en WAV au lieu de MP3 (plus lourd, aucun artefact de compression)"
                 >
                   WAV
@@ -1186,19 +1093,16 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
                 <button
                   onClick={toggleStemDenoise}
                   disabled={deck.stemStatus === "working"}
-                  className="flex-1 px-1 py-0.5 text-[7px] font-black disabled:opacity-40"
-                  style={{
-                    color: deck.stemDenoiseVocals ? "#0a0a0a" : color,
-                    background: deck.stemDenoiseVocals ? color : "transparent",
-                  }}
+                  className={`hw-btn px-2 ${deck.stemDenoiseVocals ? "hw-btn-on" : ""}`}
+                    aria-pressed={deck.stemDenoiseVocals}
                   title="Nettoyage vocal : réduction de bruit/souffle sur la piste voix (pas une vraie suppression de réverbe)"
                 >
-                  DENOISE
+                  Débruiter
                 </button>
               </div>
               <button
-                className={`hw-btn px-2 py-1.5 text-[11px] ${deck.stemsActive ? "hw-btn-on" : ""}`}
-                style={{ ["--led" as string]: color, color: deck.stemsActive ? undefined : color }}
+                className={`hw-btn px-2 ${deck.stemsActive ? "hw-btn-on" : ""}`}
+                aria-pressed={deck.stemsActive}
                 disabled={deck.stemStatus === "working" || !deck.name}
                 onClick={handleStems}
                 title={
@@ -1209,20 +1113,14 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
               >
                 {deck.stemStatus === "working"
                   ? deck.stemCached
-                    ? "⏳ chargement…"
+                    ? "chargement…"
                     : deck.stemProgress != null
-                    ? `⏳ ${deck.stemProgress}%`
-                    : "⏳ …"
-                  : deck.stemReady
-                    ? deck.stemsActive
-                      ? "● STEMS"
-                      : "○ STEMS"
-                    : deck.stemCached
-                      ? "⚡ STEMS"
-                      : "✂ STEMS"}
+                    ? `${deck.stemProgress}%`
+                    : "…"
+                  : "Stems"}
               </button>
               {deck.stemStatus === "working" && (
-                <span className="text-[8px] leading-tight text-neutral-500">
+                <span className="text-[10px] leading-tight text-neutral-500">
                   {deck.stemCached
                     ? "depuis le cache, rien à calculer…"
                     : deck.stemModel === "htdemucs"
@@ -1231,38 +1129,35 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
                 </span>
               )}
               {deck.stemCached && !deck.stemReady && deck.stemStatus !== "working" && (
-                <span className="text-[8px] leading-tight text-neutral-500">en cache — instantané</span>
+                <span className="text-[10px] leading-tight text-neutral-500">en cache — instantané</span>
               )}
               {deck.stemStatus === "blocked" && (
-                <span className="text-[9px] text-amber-300">mets les platines en pause pour séparer</span>
+                <span className="text-[10px] text-warn">mets les platines en pause pour séparer</span>
               )}
               {deck.stemStatus === "error" && (
-                <span className="text-[9px] text-red-400">échec — réessaie</span>
+                <span className="text-[10px] text-bad">échec — réessaie</span>
               )}
               {/* bulk: drop or raise every stem fader at once */}
-              <div className={`flex gap-1 ${deck.stemReady && deck.stemsActive ? "" : "pointer-events-none opacity-40"}`}>
+              <div className="flex gap-1 inert:opacity-50" inert={!(deck.stemReady && deck.stemsActive)}>
                 <button
-                  className="hw-btn flex-1 px-1 py-1 text-[9px] font-bold"
-                  style={{ ["--led" as string]: color, color }}
+                  className="hw-btn px-2"
                   onClick={() => allStems(false)}
                   title="Coupe toutes les pistes d'un coup"
                 >
-                  ▼ ALL
+                  Tout bas
                 </button>
                 <button
-                  className="hw-btn flex-1 px-1 py-1 text-[9px] font-bold"
-                  style={{ ["--led" as string]: color, color }}
+                  className="hw-btn px-2"
                   onClick={() => allStems(true)}
                   title="Remonte toutes les pistes d'un coup"
                 >
-                  ▲ ALL
+                  Tout haut
                 </button>
               </div>
               {/* bulk: every stem effect or every stem loop off */}
-              <div className={`flex gap-1 ${deck.stemReady && deck.stemsActive ? "" : "pointer-events-none opacity-40"}`}>
+              <div className="flex gap-1 inert:opacity-50" inert={!(deck.stemReady && deck.stemsActive)}>
                 <button
-                  className="hw-btn flex-1 px-1 py-1 text-[9px] font-bold"
-                  style={{ ["--led" as string]: color, color }}
+                  className="hw-btn px-2"
                   disabled={!deck.hasStemFx}
                   onClick={() => {
                     deck.resetStemFx();
@@ -1270,11 +1165,10 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
                   }}
                   title="Coupe tous les effets des stems : filtre, saturation, envois reverb/delay, effets DJ et routage vers le rack"
                 >
-                  FX OFF
+                  Sans effets
                 </button>
                 <button
-                  className="hw-btn flex-1 px-1 py-1 text-[9px] font-bold"
-                  style={{ ["--led" as string]: color, color }}
+                  className="hw-btn px-2"
                   disabled={!deck.stemLoopActive.some(Boolean)}
                   onClick={() => {
                     deck.clearAllStemLoops();
@@ -1282,16 +1176,16 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
                   }}
                   title="Coupe toutes les boucles de stems ; chaque stem reprend en place"
                 >
-                  LOOPS OFF
+                  Sans boucles
                 </button>
               </div>
               {/* STEM templates 1-5 : réglages mémorisés, réutilisables sur tout morceau */}
-              <div className={`flex flex-col gap-1 ${deck.stemReady ? "" : "pointer-events-none opacity-40"}`}>
+              <div className="flex items-center gap-1 inert:opacity-50" inert={!deck.stemReady}>
                 <span
-                  className="text-[10px] font-bold uppercase leading-none tracking-[0.15em] text-neutral-400"
+                  className="hw-cap leading-none"
                   title="Réglages de stems mémorisés (1 à 5), réutilisables sur n'importe quel morceau"
                 >
-                  Templates
+                  Mémoires
                 </span>
                 <div className="flex gap-0.5">
                   {stemTpls.map((t, n) => {
@@ -1303,14 +1197,8 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
                         onClick={() => (stemSaveMode ? saveStemSlot(n) : recallStemSlot(n))}
                         disabled={!stemSaveMode && !filled}
                         title={stemSaveMode ? `Enregistrer dans ${n + 1}` : filled ? `Rappeler ${n + 1}` : "Vide"}
-                        className="hw-btn flex h-5 flex-1 items-center justify-center text-[9px] font-black"
-                        style={{
-                          ["--led" as string]: color,
-                          color: filled ? color : "#5b5b5b",
-                          outline: active ? `1px solid ${color}` : undefined,
-                          boxShadow: filled ? `0 0 4px ${color}55` : undefined,
-                          opacity: !stemSaveMode && !filled ? 0.45 : 1,
-                        }}
+                        className={`hw-btn w-7 ${active ? "hw-btn-on" : ""}`}
+                        aria-pressed={active}
                       >
                         {n + 1}
                       </button>
@@ -1320,19 +1208,18 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
                 <button
                   onClick={() => setStemSaveMode((s) => !s)}
                   title="Mode sauvegarde : choisis ensuite un emplacement 1-5"
-                  className="hw-btn px-1 py-0.5 text-[8px] font-black"
-                  style={stemSaveMode ? { ["--led" as string]: "#ff5252", color: "#ff5252", boxShadow: "0 0 6px #ff525288" } : { ["--led" as string]: color, color }}
+                  className={`hw-btn px-2 ${stemSaveMode ? "hw-btn-on" : ""}`}
+                  aria-pressed={stemSaveMode}
                 >
-                  {stemSaveMode ? "CHOISIR…" : "SAVE"}
+                  {stemSaveMode ? "Choisir…" : "Mémoriser"}
                 </button>
               </div>
             </>
           )}
         </div>
         <div
-          className={`flex flex-1 items-stretch justify-around gap-1 ${
-            deck.stemReady && deck.stemsActive ? "" : "pointer-events-none opacity-40"
-          }`}
+          className="flex flex-1 items-stretch justify-around gap-1 inert:opacity-50"
+          inert={!(deck.stemReady && deck.stemsActive)}
         >
           {(deck.stemReady ? deck.stemNames : STEM_PREVIEW[deck.stemModel]).map((name, i) => {
             const info = STEM_INFO[name] ?? { label: name.toUpperCase(), title: name };
@@ -1345,73 +1232,64 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
                 <div className="flex flex-col items-center gap-1" title={info.title}>
                   {/* voyant équaliseur: barre de LED qui suit le niveau de la piste */}
                   <StemLiveMeter deck={deck} i={i} color={muted ? "#555" : color} />
-                  {/* discreet graduation strips either side of the cap, like the other faders */}
                   <div className="flex items-stretch justify-center gap-0.5">
-                    <span className="fader-ticks" aria-hidden />
                     <Fader
                       value={deck.stemReady ? deck.stemVol[i] : 1}
                       min={0}
                       max={1}
                       step={0.01}
                       vertical
+                      label={`Volume ${info.label}`}
                       onChange={(v) => {
                         deck.setStemVol(i, v);
                         rerender();
                       }}
                     />
-                    <span className="fader-ticks" aria-hidden />
                   </div>
                   <div className="flex flex-col items-center gap-1">
                     <button
-                      className="text-[10px] font-bold uppercase leading-none"
-                      style={{ color: muted ? "#777" : color }}
+                      className="hw-btn w-full px-1"
+                      aria-pressed={!muted}
+                      title={muted ? "Coupé : clique pour rendre la piste" : "Clique pour couper la piste"}
                       onClick={() => toggleStemMute(i)}
                     >
                       {info.label}
                     </button>
-                    <div className="flex items-center gap-1">
+                    <div className="flex w-full gap-0.5">
                       <button
-                        className="min-w-[26px] rounded px-2 py-1 text-[11px] font-black leading-none"
-                        style={
-                          deck.stemReady && lvl > 0.001 && deck.stemVol.every((v, j) => j === i || v <= 0.001)
-                            ? { background: color, color: "#0a0a0a" }
-                            : { background: "rgba(255,255,255,0.1)", color: "#b0b0b0" }
-                        }
+                        className={`hw-btn min-w-[28px] flex-1 px-1 ${deck.stemReady && lvl > 0.001 && deck.stemVol.every((v, j) => j === i || v <= 0.001) ? "hw-btn-on" : ""}`}
+                        aria-pressed={deck.stemReady && lvl > 0.001 && deck.stemVol.every((v, j) => j === i || v <= 0.001)}
                         title="Isoler ce stem — coupe le son de tous les autres pour ne garder que celui-ci"
                         onClick={() => soloStem(i)}
                       >
                         S
                       </button>
                       <button
-                        className="min-w-[26px] rounded px-2 py-1 text-[11px] font-black leading-none disabled:opacity-30"
+                        className={`hw-btn min-w-[28px] flex-1 px-1 ${deck.stemSynthIndex === i ? "hw-btn-on" : ""}`}
                         disabled={!deck.stemsActive}
-                        style={
-                          deck.stemSynthIndex === i
-                            ? { background: "#fbbf24", color: "#0a0a0a" }
-                            : { background: "rgba(255,255,255,0.08)", color: "#b0b0b0" }
-                        }
+                        aria-pressed={deck.stemSynthIndex === i}
                         title="Remplace ce stem par le Synthé DJ (il passe par les filtres et effets de ce stem). Clique à nouveau pour rendre le stem"
                         onClick={() => {
                           deck.setStemSynth(deck.stemSynthIndex === i ? null : i);
                           rerender();
                         }}
                       >
-                        SYN
+                        Syn
                       </button>
                     </div>
                     <div className="relative w-full">
                       <button
-                        className="w-full rounded px-2 py-1 text-[10px] font-black leading-none"
-                        disabled={!deck.stemReady}
-                        style={
-                          (deck.stemReverbSend[i] ?? 0) > 0.01 ||
+                        className={`hw-btn w-full px-2 ${(deck.stemReverbSend[i] ?? 0) > 0.01 ||
                           (deck.stemDelaySend[i] ?? 0) > 0.01 ||
                           Math.abs(deck.stemFilterX[i] ?? 0) > 0.01 ||
                           (deck.stemDriveAmt[i] ?? 0) > 0.01 ||
-                          deck.hasStemDjFx(i)
-                            ? { background: color, color: "#0a0a0a" }
-                            : { background: "rgba(255,255,255,0.1)", color: "#b0b0b0" }
-                        }
+                          deck.hasStemDjFx(i) ? "hw-btn-on" : ""}`}
+                        disabled={!deck.stemReady}
+                        aria-pressed={(deck.stemReverbSend[i] ?? 0) > 0.01 ||
+                          (deck.stemDelaySend[i] ?? 0) > 0.01 ||
+                          Math.abs(deck.stemFilterX[i] ?? 0) > 0.01 ||
+                          (deck.stemDriveAmt[i] ?? 0) > 0.01 ||
+                          deck.hasStemDjFx(i)}
                         title="FX de ce stem seul : filtre, drive, envois Reverb/Delay et effets DJ (écho, dub, mash, vowel…)"
                         onClick={() => {
                           setOpenStemLoopMenu(null);
@@ -1431,24 +1309,11 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
                         />
                       )}
                     </div>
-                    <div className="relative flex w-full items-stretch gap-0.5">
+                    <div className="relative flex w-full flex-col gap-1">
                       <button
-                        disabled={stemLoopBeats[i] == null || STEM_LOOP_BEATS.indexOf(stemLoopBeats[i]!) <= 0}
-                        onClick={() => resizeStemLoop(i, 0.5)}
-                        className="rounded px-1.5 py-1.5 text-[10px] font-black leading-none disabled:opacity-20"
-                        style={{ background: "rgba(255,255,255,0.08)", color: "#d8d8d8" }}
-                        title="Moitié — divise la longueur du loop par 2"
-                      >
-                        ½
-                      </button>
-                      <button
-                        className="min-w-0 flex-1 rounded px-1 py-1.5 text-[11px] font-black leading-none disabled:opacity-30"
+                        className={`hw-btn w-full px-1 ${stemLoopBeats[i] != null ? "hw-btn-on" : ""}`}
                         disabled={!deck.stemsActive || !deck.bpm}
-                        style={
-                          stemLoopBeats[i] != null
-                            ? { background: color, color: "#0a0a0a", boxShadow: `0 0 6px ${color}88` }
-                            : { background: "rgba(255,255,255,0.1)", color: "#b0b0b0" }
-                        }
+                        aria-pressed={!!(stemLoopBeats[i] != null)}
                         title={
                           !deck.bpm
                             ? "BPM pas encore détecté — attends la fin de l'analyse pour boucler ce stem"
@@ -1461,17 +1326,26 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
                       >
                         {stemLoopBeats[i] != null
                           ? `⟳${STEM_LOOP_LABELS[STEM_LOOP_BEATS.indexOf(stemLoopBeats[i]!)]}`
-                          : "LOOP"}
+                          : "Loop"}
+                      </button>
+                      <div className="flex gap-0.5">
+                      <button
+                        disabled={stemLoopBeats[i] == null || STEM_LOOP_BEATS.indexOf(stemLoopBeats[i]!) <= 0}
+                        onClick={() => resizeStemLoop(i, 0.5)}
+                        className="hw-btn flex-1 px-1"
+                        title="Moitié — divise la longueur du loop par 2"
+                      >
+                        ½
                       </button>
                       <button
                         disabled={stemLoopBeats[i] == null || STEM_LOOP_BEATS.indexOf(stemLoopBeats[i]!) >= STEM_LOOP_BEATS.length - 1}
                         onClick={() => resizeStemLoop(i, 2)}
-                        className="rounded px-1.5 py-1.5 text-[10px] font-black leading-none disabled:opacity-20"
-                        style={{ background: "rgba(255,255,255,0.08)", color: "#d8d8d8" }}
+                        className="hw-btn flex-1 px-1"
                         title="Double — multiplie la longueur du loop par 2"
                       >
                         ×2
                       </button>
+                      </div>
                       {openStemLoopMenu === i && (
                         <StemLoopPanel
                           deck={deck}
@@ -1486,62 +1360,48 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
                     </div>
                   </div>
                 </div>
-                {/* FOULE — placée juste à côté de VOIX. Reste active même stems coupés
-                    (agit aussi sur le mix complet, extraction du centre mid-side). */}
-                {name === "vocals" && (
-                  <div
-                    className="flex flex-col items-center justify-center gap-1 pointer-events-auto opacity-100"
-                    title="FOULE — réduit le bruit de foule / l'ambiance d'un live (extraction du centre, mid-side). Marche sur n'importe quel morceau, avec ou sans stems."
-                  >
-                    <Knob
-                      label="FOULE"
+              </Fragment>
+            );
+          })}
+        </div>
+        {/* la foule du morceau et le public ajouté : ils agissent aussi sur le mix complet, donc même stems coupés */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-line pt-2">
+          <div title="Foule — réduit le bruit de foule / l'ambiance d'un live (extraction du centre, mid-side). Marche sur n'importe quel morceau, avec ou sans stems."><Knob
+                      label="Foule"
                       value={deck.crowd}
                       min={0}
                       max={1}
                       defaultValue={0}
                       size={40}
                       color={color}
-                      led
                       format={(v) => (v < 0.005 ? "—" : `−${Math.round(v * 100)}%`)}
                       onChange={(v) => {
                         deck.setCrowd(v);
                         rerender();
                       }}
-                    />
-                  </div>
-                )}
-                {/* PUBLIC — une foule de concert virtuelle sous la platine : brouhaha qui suit l'énergie,
-                    applaudissements sur 2 et 4 dans les parties fortes, cris aux montées, et le public
-                    qui chante avec la voix (même coupée). */}
-                {name === "vocals" && (
-                  <div
-                    className="flex flex-col items-center justify-center gap-1 pointer-events-auto opacity-100"
-                    title="PUBLIC — ajoute une vraie foule de concert (enregistrements CC0) : brouhaha qui suit l'énergie, applaudissements sur les temps 2 et 4, cris aux montées, et le public qui chante avec la voix (même si tu coupes la voix). Choisis le lieu : club, salle, stade ou plein air."
-                  >
-                    <Knob
-                      label="PUBLIC"
+                    /></div>
+          <div title="Public — ajoute une vraie foule de concert (enregistrements CC0) : brouhaha qui suit l'énergie, applaudissements sur les temps 2 et 4, cris aux montées, et le public qui chante avec la voix (même si tu coupes la voix). Choisis le lieu : club, salle, stade ou plein air."><Knob
+                      label="Public"
                       value={deck.audience}
                       min={0}
                       max={1}
                       defaultValue={0}
                       size={40}
                       color={color}
-                      led
                       format={(v) => (v < 0.005 ? "—" : `+${Math.round(v * 100)}%`)}
                       onChange={(v) => {
                         deck.setAudience(v);
                         rerender();
                       }}
-                    />
-                    <button
+                    /></div>
+          <button
                       type="button"
                       disabled={deck.audience < 0.005}
                       onClick={() => deck.audienceCheer()}
-                      className="rounded px-1.5 py-1 text-[10px] font-black leading-none disabled:opacity-30"
-                      style={{ background: "rgba(255,255,255,0.08)", color: "#d8d8d8" }}
+                      className="hw-btn px-2"
                       title="Fait crier la foule maintenant"
                     >
-                      BRAVO
+                      Bravo
                     </button>
                     <select
                       aria-label="Lieu du public"
@@ -1552,17 +1412,30 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
                         deck.setAudienceOpts({ venue: e.target.value as VenueId });
                         rerender();
                       }}
-                      className="w-full rounded bg-black/40 px-0.5 py-0.5 text-[9px] font-bold text-neutral-200 disabled:opacity-30"
+                      className="hw-btn px-1.5"
                     >
                       {VENUE_IDS.map((id) => (
                         <option key={id} value={id}>{VENUES[id].label}</option>
                       ))}
                     </select>
-                    <div className="flex w-full flex-col gap-0.5">
+                    <label className="hw-cap flex items-center gap-2" title="Où tu te trouves par rapport à la foule : près, tu l'entends sèche et précise ; loin, c'est une masse sombre dans une grande salle">
+                      Distance
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        value={Math.round((deck.audienceOpts.distance ?? 0.5) * 100)}
+                        disabled={deck.audience < 0.005}
+                        aria-label="Distance de la foule"
+                        onChange={(e) => { deck.setAudienceOpts({ distance: Number(e.target.value) / 100 }); rerender(); }}
+                        className="w-24 [--fd-n:4]"
+                      />
+                    </label>
+                    <div className="flex gap-0.5">
                       {([
-                        ["claps", "CLAPS", "Applaudissements en rythme sur les temps 2 et 4"],
-                        ["cheers", "CRIS", "Cris et ovations aux montées et à la fin"],
-                        ["sing", "CHANT", "Le public chante avec la voix du morceau"],
+                        ["claps", "Claps", "Applaudissements en rythme sur les temps 2 et 4"],
+                        ["cheers", "Cris", "Cris et ovations aux montées et à la fin"],
+                        ["sing", "Chant", "Le public chante avec la voix du morceau"],
                       ] as const).map(([key, label, title]) => {
                         const on = deck.audienceOpts[key];
                         return (
@@ -1576,48 +1449,39 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
                               deck.setAudienceOpts({ [key]: !on });
                               rerender();
                             }}
-                            className="rounded px-1 py-0.5 text-[9px] font-black leading-none disabled:opacity-30"
-                            style={{ background: on ? "rgba(56,189,248,0.25)" : "rgba(255,255,255,0.06)", color: on ? "#e0f2fe" : "#a3a3a3" }}
+                            className={`hw-btn px-2 ${on ? "hw-btn-on" : ""}`}
                           >
                             {label}
                           </button>
                         );
                       })}
                     </div>
-                  </div>
-                )}
-              </Fragment>
-            );
-          })}
         </div>
       </div>
 
-
       {/* beat loop + actions */}
-      <div className="flex items-end justify-between gap-4">
-        <DeckLoopPads deck={deck} color={color} loop={loop} setLoop={setLoop} onChange={rerender} />
+      <DeckLoopPads deck={deck} color={color} onChange={rerender}>
 
         {/* save the loaded track into a playlist (menu of existing + new) */}
         <div className="relative">
           <button
-            className="hw-btn px-3 py-2 text-xs disabled:opacity-30"
-            style={{ ["--led" as string]: color, color }}
+            className="hw-btn px-3"
             disabled={!deck.name}
             onClick={() => setPlMenu((v) => !v)}
             title="Enregistrer le morceau chargé dans une playlist"
           >
-            ≣+ Playlist
+            Vers une playlist
           </button>
           {plMenu && (
             <div
-              className="absolute bottom-full left-0 z-20 mb-1 max-h-52 w-44 overflow-y-auto rounded-md border border-neutral-700 bg-neutral-900 p-1 shadow-xl"
+              className="absolute bottom-full left-0 z-20 mb-1 max-h-52 w-44 overflow-y-auto hw-panel p-1 shadow-xl"
               onMouseLeave={() => setPlMenu(false)}
             >
               {loadLibrary().playlists.map((p) => (
                 <button
                   key={p.id}
                   onClick={() => addToPlaylist(p.id)}
-                  className="block w-full truncate rounded px-2 py-1 text-left text-xs text-neutral-200 hover:bg-neutral-800"
+                  className="prep-row block w-full truncate px-2 py-1 text-left text-xs"
                   title={`Ajouter à « ${p.name} »`}
                 >
                   ≣ {p.name}{" "}
@@ -1626,23 +1490,21 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
               ))}
               <button
                 onClick={() => addToPlaylist("__new__")}
-                className="mt-0.5 block w-full rounded px-2 py-1 text-left text-xs font-bold hover:bg-neutral-800"
-                style={{ color }}
+                className="prep-row mt-0.5 block w-full px-2 py-1 text-left text-xs font-bold"
               >
                 + Nouvelle playlist…
               </button>
             </div>
           )}
           {plFlash && (
-            <span className="absolute bottom-full left-0 mb-1 whitespace-nowrap rounded bg-amber-500/15 px-2 py-1 text-[10px] text-amber-300">
+            <span className="absolute bottom-full left-0 mb-1 whitespace-nowrap rounded bg-warn/15 px-2 py-1 text-[10px] text-warn">
               {plFlash}
             </span>
           )}
         </div>
 
         <button
-          className="hw-btn px-3 py-2 text-xs disabled:opacity-30"
-          style={{ ["--led" as string]: color, color }}
+          className="hw-btn px-3"
           disabled={!deck.sourceLink}
           onClick={() => deck.sourceLink && onSendToConverter(deck.sourceLink)}
           title={
@@ -1651,13 +1513,13 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
               : "Disponible seulement pour les morceaux chargés depuis YouTube"
           }
         >
-          → MP3
+          En MP3
         </button>
         <button
-          className="hw-btn px-3 py-2 text-xs text-neutral-300"
+          className="hw-btn px-3"
           onClick={() => fileRef.current?.click()}
         >
-          {loading ? "…" : "⤓ Charger"}
+          {loading ? "…" : "Charger"}
         </button>
         <input
           ref={fileRef}
@@ -1666,7 +1528,7 @@ export function DeckPanel({ deck, side, color, tick, onLoaded, onSync, onSendToC
           className="hidden"
           onChange={handleFile}
         />
-      </div>
+      </DeckLoopPads>
       </>
       )}
     </div>

@@ -32,7 +32,9 @@ export async function POST(request: Request) {
       "pipe:1",
     ]);
 
-    const chunks: Uint8Array[] = [];
+    const chunks: Buffer[] = [];
+    // without this listener a missing ffmpeg takes the whole server down
+    ffmpeg.on("error", (e) => resolve(NextResponse.json({ error: `ffmpeg : ${e.message}` }, { status: 500 })));
     let stderr = "";
 
     ffmpeg.stdin.on("error", (err) => {
@@ -52,16 +54,8 @@ export async function POST(request: Request) {
           )
         );
       } else {
-        const mp3 = new Uint8Array(
-          chunks.reduce((acc, chunk) => {
-            const newAcc = new Uint8Array(acc.length + chunk.length);
-            newAcc.set(acc, 0);
-            newAcc.set(chunk, acc.length);
-            return newAcc;
-          }, new Uint8Array(0))
-        );
         resolve(
-          new NextResponse(mp3, {
+          new NextResponse(new Uint8Array(Buffer.concat(chunks)), {
             headers: { "Content-Type": "audio/mpeg" },
           })
         );

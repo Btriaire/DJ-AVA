@@ -26,21 +26,8 @@ function Switch({
   onToggle: () => void;
 }) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      disabled={disabled}
-      onClick={onToggle}
-      className="flex items-start gap-3 text-left"
-    >
-      <div className="relative h-5 w-9 rounded-full bg-[var(--prep-line)]" style={{ backgroundColor: on ? "var(--prep-accent)" : undefined }}>
-        <div className="absolute left-0 top-0.5 h-4 w-4 rounded-full bg-white transition-transform" style={{ transform: on ? "translateX(16px)" : undefined }} />
-      </div>
-      <div className="flex-1">
-        <div className="text-[12px] font-semibold text-neutral-100">{label}</div>
-        <div className="text-[11px] text-neutral-500">{hint}</div>
-      </div>
+    <button type="button" role="switch" aria-checked={on} disabled={disabled} onClick={onToggle} className="hw-btn hw-switch py-1.5">
+      <span>{label}<span className="block text-[12px] font-normal">{hint}</span></span>
     </button>
   );
 }
@@ -93,22 +80,22 @@ export function AdvancedPanel({ prefs, busy, onChange }: AdvancedPanelProps) {
   const summary = `${prefs.version === "original" ? "Originaux" : prefs.version === "remix" ? "Remixes" : "Les deux"} · ${prefs.harmony === "strict" ? "Strictes" : prefs.harmony === "balanced" ? "Équilibrées" : "Libres"} · tempo ±${prefs.tempoSpread} % · DJ ${prefs.dj.auto ? "intelligent" : "simple"}`;
 
   return (
-    <section className="prep-card flex flex-col gap-3 p-4">
+    <section className="hw-panel flex flex-col gap-3 p-4">
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
         className="flex items-center gap-2 text-left"
       >
-        <div className="text-[11px] font-black uppercase tracking-[0.2em] text-neutral-200">Réglages avancés</div>
-        <div className="flex-1 truncate text-[11px] text-neutral-500">{summary}</div>
+        <div className="hw-cap">Réglages avancés</div>
+        <div className="flex-1 truncate text-[12px] text-neutral-200">{summary}</div>
         <Icon name="chevron" className={open ? "rotate-180" : ""} />
       </button>
 
       {open && (
         <>
-          <fieldset className="flex flex-col gap-3 rounded-lg border border-[var(--prep-line)] p-3">
-            <legend className="px-1 text-[10px] uppercase tracking-[0.15em] text-neutral-500">Titres</legend>
+          <fieldset className="flex flex-col gap-3 rounded-lg border border-line p-3">
+            <legend className="hw-cap px-1">Titres</legend>
             <div>
               <div className="text-[12px] font-semibold text-neutral-100">Versions</div>
               <Seg
@@ -122,7 +109,7 @@ export function AdvancedPanel({ prefs, busy, onChange }: AdvancedPanelProps) {
                 disabled={busy}
                 label="Versions"
               />
-              <div className="text-[11px] text-neutral-500">Originaux : écarte les remixes. Remixes : ne garde que remixes, edits et versions club.</div>
+              <div className="text-[12px] text-neutral-200">Originaux : écarte les remixes. Remixes : ne garde que remixes, edits et versions club.</div>
             </div>
             <div>
               <div className="text-[12px] font-semibold text-neutral-100">Durée maximale d&apos;un titre</div>
@@ -143,7 +130,7 @@ export function AdvancedPanel({ prefs, busy, onChange }: AdvancedPanelProps) {
               <div className="text-[12px] font-semibold text-neutral-100">Plage de tempo</div>
               <div className="flex items-center gap-2">
                 <div className="flex flex-col">
-                  <label className="text-[10px] uppercase tracking-[0.15em] text-neutral-500">de</label>
+                  <label className="hw-cap">de</label>
                   <input
                     type="number"
                     min={0}
@@ -155,10 +142,10 @@ export function AdvancedPanel({ prefs, busy, onChange }: AdvancedPanelProps) {
                     disabled={busy}
                     className="prep-input w-20 px-2 py-1 text-xs"
                   />
-                  <div className="text-[10px] uppercase tracking-[0.15em] text-neutral-500">BPM</div>
+                  <div className="hw-cap">BPM</div>
                 </div>
                 <div className="flex flex-col">
-                  <label className="text-[10px] uppercase tracking-[0.15em] text-neutral-500">à</label>
+                  <label className="hw-cap">à</label>
                   <input
                     type="number"
                     min={0}
@@ -170,10 +157,10 @@ export function AdvancedPanel({ prefs, busy, onChange }: AdvancedPanelProps) {
                     disabled={busy}
                     className="prep-input w-20 px-2 py-1 text-xs"
                   />
-                  <div className="text-[10px] uppercase tracking-[0.15em] text-neutral-500">BPM</div>
+                  <div className="hw-cap">BPM</div>
                 </div>
               </div>
-              <div className="text-[11px] text-neutral-500">Les titres hors de la plage ne sont pas utilisés.</div>
+              <div className="text-[12px] text-neutral-200">Les titres hors de la plage ne sont pas utilisés.</div>
             </div>
             <Switch
               on={prefs.avoidUsed}
@@ -184,8 +171,8 @@ export function AdvancedPanel({ prefs, busy, onChange }: AdvancedPanelProps) {
             />
           </fieldset>
 
-          <fieldset className="flex flex-col gap-3 rounded-lg border border-[var(--prep-line)] p-3">
-            <legend className="px-1 text-[10px] uppercase tracking-[0.15em] text-neutral-500">Enchaînement</legend>
+          <fieldset className="flex flex-col gap-3 rounded-lg border border-line p-3">
+            <legend className="hw-cap px-1">Enchaînement</legend>
             <div>
               <div className="text-[12px] font-semibold text-neutral-100">Écart de tempo dans un set</div>
               <Seg
@@ -213,7 +200,7 @@ export function AdvancedPanel({ prefs, busy, onChange }: AdvancedPanelProps) {
                 disabled={busy}
                 label="Tonalités"
               />
-              <div className="text-[11px] text-neutral-500">Strictes : seulement des tonalités compatibles (plus de titres écartés). Libres : le tempo décide.</div>
+              <div className="text-[12px] text-neutral-200">Strictes : seulement des tonalités compatibles (plus de titres écartés). Libres : le tempo décide.</div>
             </div>
             <div>
               <div className="text-[12px] font-semibold text-neutral-100">Artistes</div>
@@ -228,7 +215,7 @@ export function AdvancedPanel({ prefs, busy, onChange }: AdvancedPanelProps) {
                 disabled={busy}
                 label="Artistes"
               />
-              <div className="text-[11px] text-neutral-500">Alternés : jamais deux fois le même artiste de suite.</div>
+              <div className="text-[12px] text-neutral-200">Alternés : jamais deux fois le même artiste de suite.</div>
             </div>
             <div>
               <div className="text-[12px] font-semibold text-neutral-100">Nombre de sets</div>
@@ -243,12 +230,12 @@ export function AdvancedPanel({ prefs, busy, onChange }: AdvancedPanelProps) {
                 disabled={busy}
                 label="Nombre de sets"
               />
-              <div className="text-[11px] text-neutral-500">Un set par zone de tempo : la radio ne mélange pas du lent et du rapide.</div>
+              <div className="text-[12px] text-neutral-200">Un set par zone de tempo : la radio ne mélange pas du lent et du rapide.</div>
             </div>
           </fieldset>
 
-          <fieldset className="flex flex-col gap-3 rounded-lg border border-[var(--prep-line)] p-3">
-            <legend className="px-1 text-[10px] uppercase tracking-[0.15em] text-neutral-500">DJ intelligent</legend>
+          <fieldset className="flex flex-col gap-3 rounded-lg border border-line p-3">
+            <legend className="hw-cap px-1">DJ intelligent</legend>
             <div className="text-[12px] text-neutral-300">Pour chaque enchaînement, la radio choisit le style, la durée et le calage, et le prépare à l&apos;avance. Pendant les morceaux, le DJ intervient aussi, plus ou moins selon sa force. Tu peux tout modifier titre par titre dans le set.</div>
             <DjForceControl dj={prefs.dj} disabled={busy || !prefs.dj.auto} onChange={(dj) => onChange({ dj })} />
             <Switch
@@ -300,7 +287,7 @@ export function AdvancedPanel({ prefs, busy, onChange }: AdvancedPanelProps) {
               disabled={busy}
               onToggle={() => onChange({ dj: { ...prefs.dj, tails: !prefs.dj.tails } })}
             />
-            <div className="flex flex-col gap-1 rounded-lg border border-[var(--prep-line)] p-3">
+            <div className="flex flex-col gap-1 rounded-lg border border-line p-3">
               <div className="text-[12px] font-semibold text-neutral-100">Utiliser les stems prêts</div>
               <Seg
                 value={prefs.dj.stems ?? "punchy"}
@@ -313,7 +300,7 @@ export function AdvancedPanel({ prefs, busy, onChange }: AdvancedPanelProps) {
                 disabled={busy}
                 label="Utilisation des stems"
               />
-              <div className="text-[11px] text-neutral-500">
+              <div className="text-[12px] text-neutral-200">
                 Quand les stems d&apos;un titre sont prêts, le DJ s&apos;en sert pour mixer : batterie, basse, voix et harmonies entrent et sortent une à une (échange de batterie, voix sur le nouveau rythme, claque de basse, écho de voix). Percutant ajoute les changements nets. Sans stems prêts, le fondu classique est gardé. Chaque titre à stems pèse environ 170 Mo de mémoire pendant qu&apos;il joue.
               </div>
             </div>
@@ -330,7 +317,7 @@ export function AdvancedPanel({ prefs, busy, onChange }: AdvancedPanelProps) {
                 label="Fin du set"
               />
             </div>
-            <div className="flex flex-col gap-2 rounded-lg border border-[var(--prep-line)] p-3">
+            <div className="flex flex-col gap-2 rounded-lg border border-line p-3">
               <div className="text-[12px] font-semibold text-neutral-100">Voix de la radio</div>
               <Seg
                 value={prefs.dj.voice}
@@ -368,11 +355,11 @@ export function AdvancedPanel({ prefs, busy, onChange }: AdvancedPanelProps) {
                   />
                   {prefs.dj.voiceEngine === "dj" ? (
                     <div className="flex flex-wrap items-center gap-2">
-                      <button type="button" disabled={busy || sample === "making"} onClick={makeSample} className="prep-btn-ghost flex items-center gap-1.5 px-2.5 py-1 text-[11px]">
+                      <button type="button" disabled={busy || sample === "making"} onClick={makeSample} className="hw-btn flex items-center gap-1.5 px-2.5">
                         <Icon name="play" size={12} />
                         {sample === "making" ? "Fabrication en cours (1 à 2 min)…" : "Écouter un échantillon"}
                       </button>
-                      {sample === "error" && <span className="text-[11px] text-red-400">Le serveur de voix ne répond pas.</span>}
+                      {sample === "error" && <span className="text-[12px] text-bad">Le serveur de voix ne répond pas.</span>}
                     </div>
                   ) : (
                     <div className="flex items-center gap-2">
@@ -380,14 +367,14 @@ export function AdvancedPanel({ prefs, busy, onChange }: AdvancedPanelProps) {
                         type="button"
                         disabled={busy || !canSpeak()}
                         onClick={() => speak(prefs.dj.voice === "radio" ? "Sur Radio A V A : Genesis, de Justice." : "Genesis, de Justice")}
-                        className="prep-btn-ghost flex items-center gap-1.5 px-2.5 py-1 text-[11px]"
+                        className="hw-btn flex items-center gap-1.5 px-2.5"
                       >
                         <Icon name="play" size={12} />
                         Tester la voix
                       </button>
                     </div>
                   )}
-                  <div className="text-[11px] text-neutral-500">
+                  <div className="text-[12px] text-neutral-200">
                     {prefs.dj.voiceEngine === "dj"
                       ? "Voix de DJ américain conçue pour Radio-AVA, clonée sur le serveur MaRuche. Chaque phrase demande environ une minute : elles sont fabriquées pendant « Préparer l'émission » et gardées pour la suite."
                       : "Annonce chaque titre pendant le fondu avec la voix du système ; la musique baisse le temps de la phrase."}

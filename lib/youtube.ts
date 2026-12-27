@@ -92,7 +92,7 @@ interface RawEntry {
 // run a yt-dlp command and collect stdout
 function ytdlpJson(args: string[]): Promise<string> {
   return new Promise((resolve, reject) => {
-    const p = spawn(YTDLP, args, { stdio: ["ignore", "pipe", "pipe"] });
+    const p = spawn(YTDLP, args, { stdio: ["ignore", "pipe", "pipe"], timeout: 45_000 });
     let out = "";
     let err = "";
     p.stdout.on("data", (d) => (out += d));
@@ -235,11 +235,12 @@ export function createMp3Stream(idOrUrl: string): ReadableStream<Uint8Array> {
   // --remote-components ejs:github lets yt-dlp fetch the EJS challenge-solver
   // script that deno runs to solve YouTube's signature/n challenges. Without it,
   // only storyboard (image) formats are returned and bestaudio is "unavailable".
-  const dl = spawn(
-    YTDLP,
-    ["-f", "bestaudio", "-o", "-", "--no-warnings", "--no-playlist", "--remote-components", "ejs:github", ...cookieArgs(), url],
-    { stdio: ["ignore", "pipe", "ignore"] }
-  );
+  return pipeMp3(["--remote-components", "ejs:github", ...cookieArgs(), "--", url]);
+}
+
+// yt-dlp into ffmpeg, as an MP3 stream (YouTube and SoundCloud). A download cut on the way ends in an error: a song cut short is never kept as a whole one.
+export function pipeMp3(args: string[]): ReadableStream<Uint8Array> {
+  const dl = spawn(YTDLP, ["-f", "bestaudio", "-o", "-", "--no-warnings", "--no-playlist", ...args], { stdio: ["ignore", "pipe", "ignore"] });
   const ff = spawn(
     FFMPEG,
     ["-hide_banner", "-loglevel", "error", "-i", "pipe:0", "-vn", "-f", "mp3", "-b:a", "192k", "pipe:1"],
@@ -273,18 +274,16 @@ export function createMp3Stream(idOrUrl: string): ReadableStream<Uint8Array> {
         isClosed = true;
         try { controller.close(); } catch {}
       });
-      ff.stdout.on("error", (e) => {
+      const fail = (e: Error) => {
         if (isClosed) return;
         isClosed = true;
         try { controller.error(e); } catch {}
         kill();
-      });
-      dl.on("error", (e) => {
-        if (isClosed) return;
-        isClosed = true;
-        try { controller.error(e); } catch {}
-        kill();
-      });
+      };
+      ff.stdout.on("error", fail);
+      dl.on("error", fail);
+      ff.on("error", fail);
+      dl.on("exit", (code) => { if (code) fail(new Error("téléchargement interrompu")); }); // told before ffmpeg has finished what it was given
     },
     pull() {
       ff.stdout.resume();
@@ -295,6 +294,17 @@ export function createMp3Stream(idOrUrl: string): ReadableStream<Uint8Array> {
   });
 }
 
+// The direct address of the audio (good for a few hours, on this machine only)
+export function audioAddress(id: string): Promise<string | null> {
+  return new Promise((resolve) => {
+    let out = "";
+    const p = spawn(YTDLP, ["-f", "bestaudio", "-g", "--no-warnings", "--no-playlist", "--remote-components", "ejs:github", ...cookieArgs(), "--", videoUrl(id)], { stdio: ["ignore", "pipe", "ignore"], timeout: 40_000 });
+    p.stdout.on("data", (d) => (out += d));
+    p.on("error", () => resolve(null));
+    p.on("close", () => resolve(out.split("\n").map((l) => l.trim()).find((l) => l.startsWith("https://")) ?? null));
+  });
+}
+
 // A short excerpt of the audio of a video (for tempo / key analysis: no need to pull the whole song).
 // Falls back to the whole track when yt-dlp cannot cut it. Resolves to the file written in outDir, or null.
 export async function downloadAudioClip(idOrUrl: string, outDir: string, startSec: number, lengthSec: number): Promise<string | null> {
@@ -302,7 +312,7 @@ export async function downloadAudioClip(idOrUrl: string, outDir: string, startSe
     new Promise<boolean>((resolve) => {
       const dl = spawn(
         YTDLP,
-        ["-f", "bestaudio", "-o", join(outDir, "clip.%(ext)s"), "--no-warnings", "--no-playlist", "--remote-components", "ejs:github", ...sections, ...cookieArgs(), videoUrl(idOrUrl)],
+        ["-f", "bestaudio", "-o", join(outDir, "clip.%(ext)s"), "--no-warnings", "--no-playlist", "--remote-components", "ejs:github", ...sections, ...cookieArgs(), "--", videoUrl(idOrUrl)],
         { stdio: ["ignore", "ignore", "ignore"], timeout: 120_000 }
       );
       dl.on("error", () => resolve(false));

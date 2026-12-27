@@ -1,19 +1,24 @@
 "use client";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { askText, askYes } from "@/lib/ask";
 import { Deck } from "@/lib/audio/Deck";
 import { subscribeAutomation, getAutomationVersion } from "@/lib/audio/deckAutomation";
 import { Rack, RACK_DEF, RACK_MODULES, RackModuleId, RackPreset, START_MIX, XY_TARGETS, XY_FILTER_TYPES } from "@/lib/audio/Rack";
 import { RackGuideBlock, stemLabel } from "./RackGuideBlock";
 import { applyModule, deleteModulePreset, getModulePreset, listModulePresets, saveModulePreset, snapshotModule } from "@/lib/modulePresets";
 import { levelColor } from "./EqVisuals";
-import { Knob } from "./Knob";
+import { HwKnob as Knob } from "./hw/HwKnob";
 import { XyPad } from "./XyPad";
+import { rackViz } from "@/lib/rackViz";
+import { RackSwitch } from "./RackSwitch";
 
 const LS_KEY = "djsynth.rackpresets.v1";
 
-const FACTORY: { name: string; apply: (r: Rack) => void }[] = [
+// `mods`: the effects the preset plays; a preset replaces what was on, and waits for its modules to be open
+const FACTORY: { name: string; mods: RackModuleId[]; apply: (r: Rack) => void }[] = [
   {
     name: "Shimmer Pad",
+    mods: ["shimmer", "reverb"],
     apply: (r) => {
       r.setEnabled("shimmer", true);
       r.setParam("shimmer", "decay", 5);
@@ -26,6 +31,7 @@ const FACTORY: { name: string; apply: (r: Rack) => void }[] = [
   },
   {
     name: "Robot",
+    mods: ["crush"],
     apply: (r) => {
       r.setEnabled("crush", true);
       r.setParam("crush", "bits", 4);
@@ -37,6 +43,7 @@ const FACTORY: { name: string; apply: (r: Rack) => void }[] = [
   },
   {
     name: "Glitch",
+    mods: ["glitch", "delay"],
     apply: (r) => {
       r.setEnabled("glitch", true);
       r.setParam("glitch", "time", 0.12);
@@ -48,6 +55,7 @@ const FACTORY: { name: string; apply: (r: Rack) => void }[] = [
   },
   {
     name: "Voix Iso",
+    mods: ["isolator"],
     apply: (r) => {
       r.setEnabled("isolator", true);
       r.setParam("isolator", "focus", 0.85);
@@ -56,6 +64,7 @@ const FACTORY: { name: string; apply: (r: Rack) => void }[] = [
   },
   {
     name: "Acid Wah",
+    mods: ["autowah", "drive"],
     apply: (r) => {
       r.setEnabled("autowah", true);
       r.setParam("autowah", "base", 120);
@@ -68,6 +77,7 @@ const FACTORY: { name: string; apply: (r: Rack) => void }[] = [
   },
   {
     name: "Voyelles",
+    mods: ["voyelle", "gate"],
     apply: (r) => {
       r.setEnabled("voyelle", true);
       r.setParam("voyelle", "morph", 0.3);
@@ -96,70 +106,7 @@ function saveStore(s: Record<string, RackPreset>) {
 }
 
 function Lcd({ text, color }: { text: string; color: string }) {
-  return (
-    <span
-      className="hw-recess inline-flex items-center rounded px-2 py-0.5 font-mono text-[10px] font-bold tracking-wider"
-      style={{
-        color,
-        background: "#0a0d0a",
-        textShadow: `0 0 5px ${color}`,
-        minWidth: 130,
-        letterSpacing: "0.12em",
-        whiteSpace: "nowrap",
-        overflow: "hidden",
-      }}
-    >
-      {text}
-    </span>
-  );
-}
-
-function Toggle({ on, color, onClick }: { on: boolean; color: string; onClick: () => void }) {
-  return (
-    <button
-      onClick={onClick}
-      className="relative shrink-0 select-none"
-      style={{
-        width: 20,
-        height: 28,
-        borderRadius: 4,
-        padding: 2,
-        background: "linear-gradient(180deg,#2a2a2a,#070707)",
-        boxShadow: "inset 0 0 0 1px #000, 0 1px 2px rgba(0,0,0,.7)",
-      }}
-      title={on ? "ON (I) — clic pour bypass (O)" : "BYPASS (O) — clic pour activer (I)"}
-    >
-      <span
-        className="absolute inset-[2px] flex flex-col items-center justify-between rounded-[3px] py-[3px]"
-        style={{
-          background: on
-            ? "linear-gradient(180deg,#040404 0%,#141414 48%,#2e2e2e 100%)"
-            : "linear-gradient(180deg,#2e2e2e 0%,#141414 52%,#040404 100%)",
-          boxShadow: on
-            ? "inset 0 3px 4px rgba(0,0,0,.85), inset 0 -1px 1px rgba(255,255,255,.10)"
-            : "inset 0 -3px 4px rgba(0,0,0,.85), inset 0 1px 1px rgba(255,255,255,.10)",
-        }}
-      >
-        <span
-          style={{
-            width: 2,
-            height: 7,
-            borderRadius: 1,
-            background: on ? color : "#5a5a5a",
-            boxShadow: on ? `0 0 5px ${color}` : "none",
-          }}
-        />
-        <span
-          style={{
-            width: 7,
-            height: 7,
-            borderRadius: "50%",
-            border: `1.5px solid ${on ? "#3a3a3a" : "#9a9a9a"}`,
-          }}
-        />
-      </span>
-    </button>
-  );
+  return <span className="hw-lcd inline-block min-w-[130px] overflow-hidden whitespace-nowrap px-2 py-1 font-mono text-[11px] font-bold uppercase" style={{ color }}>{text}</span>;
 }
 
 function RackSpectrum({ rack, color }: { rack: Rack; color: string }) {
@@ -232,138 +179,59 @@ function RackSpectrum({ rack, color }: { rack: Rack; color: string }) {
   return <canvas ref={canvasRef} className="block w-full h-10 rounded bg-neutral-950 ring-1 ring-neutral-800" />;
 }
 
-function curveFor(id: RackModuleId, p: Record<string, number>): ((x: number) => number) | null {
-  switch (id) {
-    case "drive": {
-      const k = 1 + (p.drive ?? 0.4) * 60;
-      return (x) => Math.tanh(k * x) / Math.tanh(k);
-    }
-    case "wavefold": {
-      const o = 1 + (p.fold ?? 0.4) * 6;
-      return (x) => Math.sin(x * Math.PI * o);
-    }
-    case "crush": {
-      const step = Math.pow(2, Math.max(1, p.bits ?? 4));
-      return (x) => Math.round(x * step) / step;
-    }
-    case "comp": {
-      const thr = (p.thresh ?? -24) / 60 + 1;
-      const ratio = p.ratio ?? 4;
-      return (x) => {
-        const a = Math.abs(x);
-        if (a <= thr) return x;
-        const over = a - thr;
-        const out = thr + over / ratio;
-        return Math.sign(x) * out;
-      };
-    }
-    case "loudness": {
-      const ceil = Math.pow(10, (p.ceil ?? -1) / 20);
-      return (x) => Math.max(-ceil, Math.min(ceil, x));
-    }
-    case "ringmod": {
-      const f = 1 + Math.abs(p.freq ?? 200) / 200;
-      return (x) => Math.sin(x * Math.PI * f);
-    }
-    default:
-      return null;
-  }
+// the effect drawn from its settings (lib/rackViz.ts), redrawn when a setting moves
+function EffectView({ id, params, flags, color }: { id: RackModuleId; params: Record<string, number>; flags: Record<string, boolean>; color: string }) {
+  const viz = rackViz(id, params, flags);
+  if (!viz) return null;
+  const W = 480, H = 84, y = (v: number) => H - 3 - v * (H - 6), rest = viz.mid ? H / 2 : H;
+  const pts = viz.line ? Array.from({ length: 241 }, (_, i) => `${i * 2},${y(viz.line!(i / 240)).toFixed(1)}`).join(" ") : "";
+  return (
+    <figure className="m-0 flex flex-col gap-1">
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={viz.title} className="block h-[84px] w-full rounded bg-neutral-950/70 ring-1 ring-neutral-800">
+        {[0.25, 0.5, 0.75].map((g) => <line key={g} x1={0} x2={W} y1={H * g} y2={H * g} stroke="#ffffff14" vectorEffect="non-scaling-stroke" />)}
+        {viz.line && <polygon points={`0,${rest} ${pts} ${W},${rest}`} fill={color} opacity={0.18} />}
+        {viz.line && <polyline points={pts} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
+        {viz.bars?.map((b, i) => <rect key={i} x={b.x * W} width={Math.max(1, b.w * W)} y={y(b.y)} height={H - y(b.y)} fill={color} opacity={b.alt ? 0.4 : 0.9} />)}
+      </svg>
+      <figcaption className="flex justify-between text-[10px] text-neutral-400"><span>{viz.from}</span><span className="text-neutral-200">{viz.title}</span><span>{viz.to}</span></figcaption>
+    </figure>
+  );
 }
 
-function MiniCurve({ id, params, color }: { id: RackModuleId; params: Record<string, number>; color: string }) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const sig = JSON.stringify(params);
+const METERED: Partial<Record<RackModuleId, string[]>> = { comp: ["Réduction"], loudness: ["Réduction"], transient: ["Relief"], multiband: ["Grave", "Médium", "Aigu"] };
+// what the dynamics module is doing to the sound right now, in dB (painted straight in the DOM: no React render per frame)
+function DynMeter({ rack, id, color }: { rack: Rack; id: RackModuleId; color: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  const names = METERED[id];
   useEffect(() => {
-    const canvas = canvasRef.current;
-    const fn = curveFor(id, params);
-    if (!canvas || !fn) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    const observer = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        const cssW = entry.contentRect.width;
-        const cssH = entry.contentRect.height;
-        const dpr = window.devicePixelRatio || 1;
-        canvas.width = Math.round(cssW * dpr);
-        canvas.height = Math.round(cssH * dpr);
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        draw();
-      }
-    });
-    observer.observe(canvas);
-    const draw = () => {
-      const dpr = window.devicePixelRatio || 1;
-      const w = canvas.width / dpr;
-      const h = canvas.height / dpr;
-      ctx.clearRect(0, 0, w, h);
-      ctx.strokeStyle = "#ffffff14";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(0, h / 2 + 0.5);
-      ctx.lineTo(w, h / 2 + 0.5);
-      ctx.stroke();
-      ctx.strokeStyle = "#ffffff14";
-      ctx.beginPath();
-      ctx.moveTo(0, h / 4 + 0.5);
-      ctx.lineTo(w, h / 4 + 0.5);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(0, (3 * h) / 4 + 0.5);
-      ctx.lineTo(w, (3 * h) / 4 + 0.5);
-      ctx.stroke();
-      ctx.setLineDash([3, 3]);
-      ctx.strokeStyle = '#ffffff22';
-      ctx.beginPath();
-      ctx.moveTo(0, h - 3);
-      ctx.lineTo(w, 3);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 1.6;
-      ctx.lineJoin = "round";
-      ctx.shadowBlur = 6;
-      ctx.shadowColor = color;
-      ctx.beginPath();
-      for (let i = 0; i <= w; i++) {
-        const x = (i / w) * 2 - 1;
-        const y = Math.max(-1, Math.min(1, fn(x)));
-        const py = h / 2 - y * (h / 2 - 3);
-        if (i === 0) ctx.moveTo(i, py);
-        else ctx.lineTo(i, py);
-      }
-      ctx.stroke();
-      ctx.shadowBlur = 0;
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.arc(0.5, h / 2 - fn(0) * (h / 2 - 3), 3, 0, Math.PI * 2);
-      ctx.fill();
-      const grad = ctx.createLinearGradient(0, 0, 0, h);
-      grad.addColorStop(0, `${color}40`);
-      grad.addColorStop(1, `${color}00`);
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.moveTo(0, h / 2);
-      for (let i = 0; i <= w; i++) {
-        const x = (i / w) * 2 - 1;
-        const y = Math.max(-1, Math.min(1, fn(x)));
-        const py = h / 2 - y * (h / 2 - 3);
-        if (i === 0) ctx.lineTo(i, py);
-        else ctx.lineTo(i, py);
-      }
-      ctx.lineTo(w, h / 2);
-      ctx.closePath();
-      ctx.fill();
-    };
-    const dpr0 = window.devicePixelRatio || 1;
-    const rect0 = canvas.getBoundingClientRect();
-    canvas.width = Math.round(rect0.width * dpr0);
-    canvas.height = Math.round(rect0.height * dpr0);
-    ctx.setTransform(dpr0, 0, 0, dpr0, 0, 0);
-    draw();
-    return () => observer.disconnect();
-  }, [sig, color, id]);
-  if (!curveFor(id, params)) return null;
-  return <canvas ref={canvasRef} className="block w-full h-[44px] rounded bg-neutral-950/70 ring-1 ring-neutral-800" />;
+    if (!names) return;
+    const timer = setInterval(() => {
+      const el = box.current;
+      if (!el || document.hidden) return;
+      const m = rack.getMeter(id);
+      el.querySelectorAll<HTMLElement>("[data-band]").forEach((row, i) => {
+        const g = m?.gr[i] ?? 0, w = Math.min(100, (Math.abs(g) / 18) * 100);
+        (row.querySelector("[data-fill]") as HTMLElement).style.width = `${w}%`;
+        (row.querySelector("[data-db]") as HTMLElement).textContent = `${g > 0.5 ? "+" : ""}${Math.round(g) || 0} dB`;
+      });
+      const l = el.querySelector("[data-lufs]");
+      if (l) l.textContent = m?.lufs !== undefined && m.lufs > -60 ? `Volume perçu ${m.lufs.toFixed(1)} LUFS · monté de ${(m.up ?? 0).toFixed(1)} dB` : "En attente de son";
+    }, 60);
+    return () => clearInterval(timer);
+  }, [rack, id, names]);
+  if (!names) return null;
+  return (
+    <div ref={box} className="flex flex-col gap-1">
+      {names.map((n) => (
+        <div key={n} data-band className="flex items-center gap-2 text-[10px]">
+          <span className="hw-cap w-20 shrink-0">{n}</span>
+          <span className="h-2 flex-1 overflow-hidden rounded bg-neutral-950 ring-1 ring-neutral-800"><span data-fill className="block h-full" style={{ width: 0, background: color }} /></span>
+          <span data-db className="w-12 shrink-0 text-right font-mono text-neutral-200">0 dB</span>
+        </div>
+      ))}
+      {id === "loudness" && <span data-lufs className="font-mono text-[11px] text-neutral-200">En attente de son</span>}
+    </div>
+  );
 }
 
 function SlotVU({ rack, on, color }: { rack: Rack; on: boolean; color: string }) {
@@ -405,7 +273,6 @@ function SlotVU({ rack, on, color }: { rack: Rack; on: boolean; color: string })
   return <canvas ref={canvasRef} width={50} height={8} className="shrink-0 rounded-sm" />;
 }
 
-
 function RackModuleDetail({
   rack,
   deck,
@@ -434,27 +301,17 @@ function RackModuleDetail({
   const isXyMatrix = id === "xymatrix";
   const xTarget = isXyMatrix ? Math.round(rack.getParam(id, "xTarget")) : 0;
   const yTarget = isXyMatrix ? Math.round(rack.getParam(id, "yTarget")) : 0;
-  const FILTER_ABBR = ["LP", "HP", "BP", "CB"];
-
+  const FILTER_ABBR = ["LP", "HP", "BP", "Cb"];
 
   return (
     <div className="hw-recess flex flex-col gap-2 p-3" style={{ borderLeft: `3px solid ${color}` }}>
-      <div className="flex items-center gap-2">
-        <Toggle
-          on={on}
-          color={color}
-          onClick={() => {
-            rack.setEnabled(id, !on);
-            onChanged();
-          }}
-        />
-        <span className="text-[10px] font-black uppercase" style={{ color: on ? color : "#6b6b6b" }}>{def.label}</span>
-        <span className="text-[9px] font-bold tracking-wider" style={{ color: on ? color : "#6b6b6b" }}>{on ? "ACTIF" : "BYPASS"}</span>
-        <span className="text-[10px] text-neutral-400">{def.title}</span>
-        <div className="ml-auto flex items-center gap-1">
+      <div className="flex flex-wrap items-center gap-2" title={def.title}>
+        <RackSwitch on={on} color={color} onClick={() => { rack.setEnabled(id, !on); onChanged(); }} />
+        <span className="text-[13px] font-bold">{def.label}</span>
+        <div className="ml-auto flex flex-wrap items-center gap-1">
           <select
             aria-label="Préréglages du module"
-            className="mr-1 max-w-[110px] rounded bg-neutral-900 text-[10px] text-neutral-300"
+            className="hw-btn mr-1 max-w-[110px] px-1.5"
             value=""
             title="Préréglages de ce module (utilisables par les liaisons rythmiques)"
             onChange={(e) => {
@@ -469,26 +326,27 @@ function RackModuleDetail({
             {listModulePresets(id).map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
           <button
-            className="text-[10px] font-bold text-neutral-400 hover:text-neutral-100"
+            className="hw-btn px-2"
             title="Enregistre tout le réglage de ce module sous un nom"
-            onClick={() => {
-              const name = window.prompt(`Nom du préréglage de ${def.label} ?`);
+            onClick={async () => {
+              const name = await askText(`Nom du préréglage de ${def.label}`);
               if (!name) return;
               saveModulePreset(id, name, snapshotModule(rack, id));
               flashLcd(`${def.label} · ${name} ENREGISTRÉ`);
               onChanged();
             }}
           >
-            ENREG.
+            Garder
           </button>
           <select
             aria-label="Supprimer un préréglage"
-            className="mr-2 max-w-[70px] rounded bg-neutral-900 text-[10px] text-neutral-500"
+            className="hw-btn mr-2 max-w-[70px] px-1.5"
             value=""
             title="Supprime un préréglage de ce module"
-            onChange={(e) => {
-              if (!e.target.value || !window.confirm(`Supprimer « ${e.target.value} » ?`)) return;
-              deleteModulePreset(id, e.target.value);
+            onChange={async (e) => {
+              const name = e.target.value;
+              if (!name || !(await askYes(`Supprimer « ${name} » ?`))) return;
+              deleteModulePreset(id, name);
               onChanged();
             }}
           >
@@ -496,28 +354,29 @@ function RackModuleDetail({
             {listModulePresets(id).map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
           <button
-            className="mr-2 text-[10px] font-bold text-neutral-400 hover:text-neutral-100"
+            className="hw-btn mr-2 px-2"
             title="Remet les paramètres de ce module à leurs valeurs par défaut"
             onClick={() => {
               def.params.forEach((p) => rack.setParam(id, p.key, p.def));
+              def.flags?.forEach((f) => rack.setFlag(id, f.key, false));
               rack.setMix(id, START_MIX[id] ?? 0.5);
               flashLcd(`${def.label} RÉINITIALISÉ`);
               onChanged();
             }}
           >
-            RÉINIT.
+            Remettre à zéro
           </button>
           <button
-            className="text-[10px] leading-none text-neutral-500 hover:text-neutral-200 disabled:opacity-30"
+            className="hw-flat"
             onClick={() => onMove(id, -1)}
             disabled={pos <= 1}
             title="Déplacer à gauche"
           >
             ◀
           </button>
-          <span className="text-[9px] text-neutral-600">{pos + 1}</span>
+          <span className="text-[10px] text-neutral-600">{pos + 1}</span>
           <button
-            className="text-[10px] leading-none text-neutral-500 hover:text-neutral-200 disabled:opacity-30"
+            className="hw-flat"
             onClick={() => onMove(id, 1)}
             disabled={pos === count - 1}
             title="Déplacer à droite"
@@ -527,15 +386,38 @@ function RackModuleDetail({
         </div>
       </div>
 
+      {isXyMatrix && <p className="text-[11px] text-neutral-200">{def.title}</p>}
       <RackGuideBlock rack={rack} deck={deck} id={id} color={color} flashLcd={flashLcd} onChanged={onChanged} />
 
       {!isXyMatrix && (
-        <MiniCurve
+        <EffectView
           id={id}
-          params={{ mix: rack.getMix(id), ...Object.fromEntries(def.params.map((p) => [p.key, rack.getParam(id, p.key)])) }}
+          params={Object.fromEntries(def.params.map((p) => [p.key, rack.getParam(id, p.key)]))}
+          flags={Object.fromEntries((def.flags ?? []).map((f) => [f.key, rack.getFlag(id, f.key)]))}
           color={color}
         />
       )}
+      {on && <DynMeter rack={rack} id={id} color={color} />}
+
+      {!isXyMatrix && def.params.filter((p) => p.choices).map((p) => (
+        <div key={p.key} role="group" aria-label={p.label} className="flex flex-wrap items-center gap-1">
+          <span className="hw-cap w-20 shrink-0">{p.label}</span>
+          {p.choices!.map((c, i) => {
+            const sel = Math.round(rack.getParam(id, p.key)) === i;
+            return (
+              <button
+                key={c}
+                aria-pressed={sel}
+                className={`hw-btn px-2 ${sel ? "hw-btn-on" : ""}`}
+                style={{ ["--led" as string]: color }}
+                onClick={() => { rack.setParam(id, p.key, i); flashLcd(`${def.label} ${c.toUpperCase()}`); onChanged(); }}
+              >
+                {c}
+              </button>
+            );
+          })}
+        </div>
+      ))}
 
       <div className="flex flex-wrap items-end gap-3 min-w-0">
         <Knob
@@ -546,7 +428,6 @@ function RackModuleDetail({
           defaultValue={START_MIX[id] ?? 0.5}
           size={52}
           color={color}
-          led
           format={(v) => `${Math.round(v * 100)}%`}
           onChange={(v) => {
             rack.setMix(id, v);
@@ -555,7 +436,7 @@ function RackModuleDetail({
           }}
         />
 
-        {def.params.filter((p) => p.key !== "div" && (!isXyMatrix || !["x", "y", "xTarget", "yTarget", "xFilterType", "yFilterType"].includes(p.key))).map((p) => {
+        {def.params.filter((p) => p.key !== "div" && !p.choices && (!isXyMatrix || !["x", "y", "xTarget", "yTarget", "xFilterType", "yFilterType"].includes(p.key))).map((p) => {
           const isTarget = armed !== null && rack.isMacroTarget(armed, { id, key: p.key });
           return (
             <div
@@ -570,8 +451,7 @@ function RackModuleDetail({
                 borderRadius: 6,
                 padding: 1,
                 cursor: armed !== null ? "pointer" : undefined,
-                outline: isTarget ? `2px solid ${color}` : armed !== null ? "1px dashed #555" : "none",
-              }}
+                outline: isTarget ? `2px solid ${color}` : armed !== null ? "1px dashed #555" : "none" }}
             >
               <Knob
                 label={p.label}
@@ -581,7 +461,6 @@ function RackModuleDetail({
                 defaultValue={p.def}
                 size={48}
                 color={color}
-                led
                 format={p.fmt}
                 onChange={(v) => {
                   if (RACK_DEF.get(id)?.sync?.key === p.key) rack.setParam(id, "div", 0); // turned by hand: free time
@@ -600,16 +479,16 @@ function RackModuleDetail({
           {(def.flags ?? []).map((f) => (
             <button
               key={f.key}
+              aria-pressed={rack.getFlag(id, f.key)}
               onClick={() => {
                 rack.setFlag(id, f.key, !rack.getFlag(id, f.key));
                 onChanged();
               }}
-              className="hw-btn px-2 py-1 text-[10px] font-bold"
+              className="hw-btn px-2"
               style={{
                 ["--led" as string]: color,
-                color: rack.getFlag(id, f.key) ? "#0a0a0a" : color,
-                background: rack.getFlag(id, f.key) ? color : "transparent",
-              }}
+                color: rack.getFlag(id, f.key) ? "var(--sk-on)" : color,
+                background: rack.getFlag(id, f.key) ? color : "transparent" }}
             >
               {f.label}
             </button>
@@ -617,14 +496,14 @@ function RackModuleDetail({
         </div>
       )}
 
-
       {isXyMatrix && (() => {
         const xFilterType = Math.round(rack.getParam(id, "xFilterType"));
+        const yFilterType = Math.round(rack.getParam(id, "yFilterType"));
         return (
           <div className="flex flex-col gap-2">
             <div className="flex items-center gap-2">
               <div className="flex flex-col gap-1">
-                <span className="text-[9px] font-bold uppercase text-neutral-500">Effet Y</span>
+                <span className="hw-cap ">Effet Y</span>
                 {XY_TARGETS.map((t, i) => (
                   <button
                     key={t}
@@ -633,13 +512,13 @@ function RackModuleDetail({
                       flashLcd(`XY MATRIX — Y = ${t}`);
                       onChanged();
                     }}
-                    className={`hw-btn px-2 py-1 text-[10px] font-bold ${yTarget === i ? "hw-btn-on" : ""}`}
+                    className={`hw-btn px-2 ${yTarget === i ? "hw-btn-on" : ""}`}
                     style={{ ["--led" as string]: color }}
                   >
                     {t}
                   </button>
                 ))}
-                <span className="mt-1 text-[9px] font-bold uppercase" style={{ color: yTarget === 0 ? "#9a9a9a" : "#4a4a4a" }}>
+                <span className="hw-cap mt-1">
                   Type Y
                 </span>
                 <div className="flex gap-0.5">
@@ -653,7 +532,7 @@ function RackModuleDetail({
                         flashLcd(`XY MATRIX — Filtre Y = ${t}`);
                         onChanged();
                       }}
-                      className={`hw-btn px-1.5 py-1 text-[10px] font-bold ${xFilterType === i ? "hw-btn-on" : ""}`}
+                      className={`hw-btn px-1.5 ${yFilterType === i ? "hw-btn-on" : ""}`}
                       style={{ ["--led" as string]: color }}
                     >
                       {FILTER_ABBR[i]}
@@ -676,9 +555,9 @@ function RackModuleDetail({
                 }}
               />
             </div>
-            <div className="flex items-center justify-end gap-3 pr-1">
-              <div className="flex items-center gap-1">
-                <span className="mr-1 text-[9px] font-bold uppercase text-neutral-500">Effet X</span>
+            <div className="flex flex-wrap items-center gap-3 pr-1">
+              <div className="flex flex-wrap items-center gap-1">
+                <span className="hw-cap mr-1 ">Effet X</span>
                 {XY_TARGETS.map((t, i) => (
                   <button
                     key={t}
@@ -687,7 +566,7 @@ function RackModuleDetail({
                       flashLcd(`XY MATRIX — X = ${t}`);
                       onChanged();
                     }}
-                    className={`hw-btn px-2 py-1 text-[10px] font-bold ${xTarget === i ? "hw-btn-on" : ""}`}
+                    className={`hw-btn px-2 ${xTarget === i ? "hw-btn-on" : ""}`}
                     style={{ ["--led" as string]: color }}
                   >
                     {t}
@@ -695,7 +574,7 @@ function RackModuleDetail({
                 ))}
               </div>
               <div className="flex items-center gap-1">
-                <span className="text-[9px] font-bold uppercase" style={{ color: xTarget === 0 ? "#9a9a9a" : "#4a4a4a" }}>
+                <span className="hw-cap">
                   Type X
                 </span>
                 {XY_FILTER_TYPES.map((t, i) => (
@@ -708,7 +587,7 @@ function RackModuleDetail({
                       flashLcd(`XY MATRIX — Filtre X = ${t}`);
                       onChanged();
                     }}
-                    className={`hw-btn px-1.5 py-1 text-[10px] font-bold ${xFilterType === i ? "hw-btn-on" : ""}`}
+                    className={`hw-btn px-1.5 ${xFilterType === i ? "hw-btn-on" : ""}`}
                     style={{ ["--led" as string]: color }}
                   >
                     {FILTER_ABBR[i]}
@@ -739,7 +618,7 @@ export function RackPanel({
   const [store, setStore] = useState<Record<string, RackPreset>>({});
   const [armed, setArmed] = useState<number | null>(null);
   const [selected, setSelected] = useState<RackModuleId | null>(null);
-  const [presetName, setPresetName] = useState("INIT");
+  const [presetName, setPresetName] = useState("Init");
   const [lcd, setLcd] = useState<string | null>(null);
   const lcdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -761,8 +640,8 @@ export function RackPanel({
   const activeCount = rack.order.filter((id) => rack.isOn(id)).length;
   const lcdText = armed !== null ? `ASSIGN M${armed + 1}…` : lcd ?? `${presetName.toUpperCase()} · ${activeCount} ON`;
 
-  const savePreset = () => {
-    const name = window.prompt("Nom du preset de rack ?");
+  const savePreset = async () => {
+    const name = await askText("Nom du préréglage de rack");
     if (!name) return;
     const next = { ...store, [name]: rack.export() };
     setStore(next);
@@ -797,83 +676,88 @@ export function RackPanel({
     <div className="flex flex-col gap-2 min-w-0 [contain:inline-size]">
       <div className="hw-recess flex flex-col gap-2 p-3">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[10px] font-bold uppercase tracking-[0.25em] text-neutral-500">RACK DSP</span>
+          <span className="hw-cap">Rack DSP</span>
           <Lcd text={lcdText} color={color} />
           <button
             onClick={allOff}
-            className="hw-btn px-2 py-1 text-[10px] font-bold text-red-400"
-            style={{ ["--led" as string]: "#ef4444" }}
+            className="hw-btn px-2"
+            style={{ ["--led" as string]: "var(--sk-bad)" }}
             title="Coupe tous les effets d'un coup (l'EQ reste actif — toujours inline comme du vrai matériel)"
           >
-            ⏻ TOUT OFF
+            Tout off
           </button>
           <div className="ml-auto flex flex-wrap items-center gap-1">
-            {FACTORY.map((f) => (
+            {FACTORY.map((f) => {
+              const closed = f.mods.filter((id) => !visible.includes(id));
+              return (
               <button
                 key={f.name}
+                disabled={closed.length > 0}
                 onClick={() => {
+                  for (const id of rack.order) if (id !== "eq" && !f.mods.includes(id)) rack.setEnabled(id, false);
                   f.apply(rack);
                   setPresetName(f.name);
                   force();
                 }}
-                className="hw-btn px-2 py-1 text-[10px] font-bold"
-                style={{ ["--led" as string]: color, color }}
-                title={`Preset d'usine : ${f.name}`}
+                className="hw-btn px-2"
+                style={{ ["--led" as string]: color }}
+                title={closed.length ? `Ouvre d'abord dans Modules : ${closed.map((id) => RACK_MODULES.find((m) => m.id === id)?.label).join(", ")}` : `Préréglage d'usine : ${f.name}`}
               >
                 {f.name}
               </button>
-            ))}
+              );
+            })}
             {Object.keys(store).map((n) => (
-              <span key={n} className="flex items-center rounded ring-1 ring-neutral-700">
+              <span key={n} className="flex items-center">
                 <button
                   onClick={() => {
                     rack.import(store[n]);
                     setPresetName(n);
                     force();
                   }}
-                  className="px-2 py-1 text-[10px] font-bold text-neutral-200"
+                  className="hw-btn px-2"
                   title={`Charger le preset « ${n} »`}
                 >
                   {n}
                 </button>
-                <button
+                <button data-danger
                   onClick={() => deletePreset(n)}
-                  className="px-1 py-1 text-[10px] text-neutral-500 hover:text-red-400"
+                  className="hw-flat"
                   title="Supprimer ce preset"
                 >
-                  ✕
+                  ×
                 </button>
               </span>
             ))}
             <button
               onClick={savePreset}
-              className="hw-btn px-2 py-1 text-[10px] font-bold"
-              style={{ ["--led" as string]: color, color }}
+              className="hw-btn px-2"
+              style={{ ["--led" as string]: color }}
               title="Sauvegarder l'état du rack comme preset"
             >
-              SAUVER
+              Sauver
             </button>
             <button
               onClick={() => {
                 rack.import({ order: [...rack.order], modules: {}, macros: [] });
                 rack.clearTargets();
-                setPresetName("INIT");
+                setPresetName("Init");
                 force();
               }}
-              className="hw-btn px-2 py-1 text-[10px] font-bold"
-              style={{ ["--led" as string]: color, color }}
+              className="hw-btn px-2"
+              style={{ ["--led" as string]: color }}
               title="Réinitialiser tous les modules à leurs valeurs par défaut"
             >
-              RESET
+              RAZ
             </button>
           </div>
         </div>
 
         <RackSpectrum rack={rack} color={color} />
 
-        <div className="hw-recess flex flex-wrap items-end gap-3 p-2 min-w-0" title="Une macro pilote plusieurs paramètres d'un coup : clique LIER, puis clique les paramètres à lier">
-          <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-neutral-500">Macros</span>
-          <span className="text-[9px] text-neutral-500">un bouton, plusieurs paramètres</span>
+        <div className="hw-recess flex flex-wrap items-end gap-3 p-2 min-w-0" title="Une macro pilote plusieurs paramètres d'un coup : clique Lier, puis clique les paramètres à lier">
+          <span className="hw-cap">Macros</span>
+          <span className="text-[10px] text-neutral-500">un bouton, plusieurs paramètres</span>
           {rack.macros.map((m, i) => (
             <div key={i} className="flex flex-col items-center">
               <Knob
@@ -884,7 +768,6 @@ export function RackPanel({
                 defaultValue={0}
                 size={44}
                 color={color}
-                led
                 onChange={(v) => {
                   rack.setMacro(i, v);
                   flashLcd(`MACRO M${i + 1} ${Math.round(v * 100)}%`);
@@ -893,66 +776,69 @@ export function RackPanel({
               />
               <button
                 onClick={() => setArmed(armed === i ? null : i)}
-                className="hw-btn px-2 py-0.5 text-[9px] font-bold"
-                style={{ ["--led" as string]: color, color: armed === i ? "#0a0a0a" : color, background: armed === i ? color : "transparent" }}
+                aria-pressed={armed === i} className="hw-btn px-2" style={{ ["--led" as string]: color }}
                 title="Mode assignation : clique ensuite un paramètre pour le lier/délier à cette macro"
               >
-                {m.targets.length ? `${m.targets.length} lié${m.targets.length > 1 ? "s" : ""}` : "LIER"}
+                {m.targets.length ? `${m.targets.length} lié${m.targets.length > 1 ? "s" : ""}` : "Lier"}
               </button>
             </div>
           ))}
           {armed !== null && (
-            <span className="text-[9px] text-amber-300">
+            <span className="text-[10px] text-warn">
               Assignation M{armed + 1} : clique un paramètre ci-dessous
             </span>
           )}
         </div>
 
-        <div className="grid grid-cols-4 sm:grid-cols-5 gap-1.5 min-w-0">
+        <div className="grid min-w-0 grid-cols-[repeat(auto-fill,minmax(84px,1fr))] gap-1.5">
           {visible.map((id, pos) => {
             const def = RACK_MODULES.find((m) => m.id === id)!;
             const on = rack.isOn(id);
             const isSelected = id === current;
             return (
-              <button
+              <div
                 key={id}
-                type="button"
-                onClick={() => setSelected(id)}
                 className={`hw-pad ${on ? "hw-pad-loaded" : ""}`}
                 style={{
                   ["--rgb" as string]: color,
-                  height: 56,
-                  opacity: on ? 1 : 0.6,
-                  border: isSelected ? `2px solid ${color}` : "none",
-                }}
+                  height: 72,
+                  display: "flex",
+                  flexDirection: "column",
+                  padding: 4,
+                  gap: 2,
+                  border: isSelected ? `2px solid ${color}` : "none" }}
               >
-                <div className="flex h-full flex-col items-center justify-between p-1">
-                  <span className="text-[9px] opacity-70">{pos + 1}</span>
-                  <span className="text-[10px] font-bold uppercase truncate">{def.label}</span>
+                <button
+                  type="button"
+                  aria-pressed={isSelected}
+                  aria-label={`Régler ${def.label}`}
+                  title={def.title}
+                  onClick={() => setSelected(id)}
+                  className="flex min-h-0 w-full flex-1 flex-col items-center justify-between text-ink"
+                >
+                  <span className="max-w-full truncate text-[11px] font-bold">{pos + 1} {def.label.split(" · ")[0]}</span>
                   {rack.getTarget(id) >= 0 && deck.stemNames[rack.getTarget(id)] && (
-                    <span className="text-[8px] font-bold uppercase leading-none text-neutral-300">{stemLabel(deck.stemNames[rack.getTarget(id)])}</span>
+                    <span className="text-[10px] leading-none">{stemLabel(deck.stemNames[rack.getTarget(id)])}</span>
                   )}
                   <SlotVU rack={rack} on={on} color={color} />
-                  <span
-                    role="switch"
-                    aria-checked={on}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      rack.setEnabled(id, !on);
-                      force();
-                    }}
-                    title={on ? "Activé : clic pour désactiver" : "Désactivé : clic pour activer"}
-                    className="rounded px-1 text-[8px] font-black leading-tight"
-                    style={{
-                      color: on ? "#0a0a0a" : "#8a8a8a",
-                      background: on ? color : "#2a2a2a",
-                      boxShadow: on ? `0 0 3px ${color}` : "none",
-                    }}
-                  >
-                    {on ? "ON" : "OFF"}
-                  </span>
-                </div>
-              </button>
+                </button>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={on}
+                  aria-label={`Allumer ${def.label}`}
+                  onClick={() => {
+                    rack.setEnabled(id, !on);
+                    setSelected(id);
+                    force();
+                  }}
+                  title={on ? "Activé : clic pour désactiver" : "Désactivé : clic pour activer"}
+                  className={`hw-btn w-full shrink-0 ${on ? "hw-btn-on" : ""}`}
+                 
+                >
+                  {on ? "On" : "Off"}
+                </button>
+              </div>
             );
           })}
         </div>
@@ -975,8 +861,8 @@ export function RackPanel({
           />
         )}
 
-        <span className="text-[9px] leading-tight text-neutral-600">
-          Clique un module pour le régler. Pastille ON/OFF = activer ou couper. ◀ ▶ = changer l&apos;ordre de la chaîne. Dosage = part de l&apos;effet dans le son. Réglages sauvés par morceau.
+        <span className="text-[10px] leading-tight text-neutral-600">
+          Clique un module pour le régler. On/Off = activer ou couper. ◀ ▶ = changer l&apos;ordre de la chaîne. Dosage = part de l&apos;effet dans le son. Réglages sauvés par morceau.
         </span>
       </div>
     </div>

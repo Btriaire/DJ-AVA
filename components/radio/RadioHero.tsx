@@ -1,74 +1,32 @@
 "use client";
+// The header of the Explorer and of the Sets, with the one thing to do now on its round button.
+import type { ReactNode } from "react";
+import { AmbientHero, PlayDisc } from "../prep/AmbientHero";
 
-import { useState } from "react";
-import { loadLibrary, type LibTrack, type Playlist } from "@/lib/library";
-import { pickOneClick, saveOneClick } from "@/lib/oneClick";
-import { Mosaic } from "../prep/parts";
-import { useStored } from "../prep/Blocks";
-import { AmbientHero, QuickSets, PlayDisc } from "../prep/AmbientHero";
+export interface RadioHeroProps {
+  name: string; artists: number; summary: string; busy: boolean; progress: string; ratio: number; shows: number; facts: string; prepDone: boolean; canSend: boolean; setupVisible: boolean; cover: ReactNode;
+  onLaunch: (fresh: boolean) => void; onCancel: () => void; onEdit: () => void; onPlayFirst: () => void; onSeeShows: () => void; onPrepareAll: () => void;
+}
+const GHOST = "hw-btn prep-tap px-3";
 
-const COUNT_OPTIONS = ["10", "20", "30", "50"] as const;
-type CountOption = typeof COUNT_OPTIONS[number];
-
-export function RadioHero({ tracks, playlists, onLaunch }: { tracks: LibTrack[]; playlists: Playlist[]; onLaunch?: (playlistId: string) => void }) {
-  const [count, setCount] = useStored<CountOption>("djsynth.oneclick.count", "20", COUNT_OPTIONS);
-  const [last, setLast] = useState<{ n: number; at: string } | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [ambient, setAmbient] = useState<string | null>(null);
-
-  const handleClick = () => {
-    if (tracks.length < 2 || !onLaunch) return;
-    const ids = pickOneClick(loadLibrary().tracks, Number(count));
-    const id = saveOneClick(ids);
-    if (id) {
-      const now = new Date();
-      const time = now.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
-      setLast({ n: ids.length, at: time });
-      setError(null);
-      onLaunch(id);
-    } else {
-      setError("Pas assez de titres dans la bibliothèque");
-    }
-  };
-
-  const recentTracks = [...tracks].sort((a, b) => b.addedAt - a.addedAt).slice(0, 4);
-  const isDisabled = tracks.length < 2 || !onLaunch;
-  const subtitle = `${count} titres qui s'enchaînent (tempo et tonalité), lancés tout de suite sur les platines`;
-
+export function RadioHero(p: RadioHeroProps) {
+  const say = (t: string) => <span className="text-[14px] text-neutral-100">{t}</span>;
+  const edit = !p.setupVisible && <button type="button" className={GHOST} onClick={p.onEdit}>Modifier la radio</button>;
   return (
-    <AmbientHero
-      label="Radio-AVA, accès rapide"
-      ambient={ambient ?? "var(--prep-accent)"}
-      cover={
-        <>
-          <div className="hidden sm:block">
-            <Mosaic tracks={recentTracks} size={112} accent="var(--prep-accent)" />
-          </div>
-          <div className="sm:hidden">
-            <Mosaic tracks={recentTracks} size={88} accent="var(--prep-accent)" />
-          </div>
-        </>
-      }
-      overline="Playlist instantanée"
-      title="One click"
-      subtitle={subtitle}
-      actions={
-        <>
-          <PlayDisc size={56} onClick={handleClick} disabled={isDisabled} label={`One click : lancer ${count} titres`} />
-          <div role="group" aria-label="Nombre de titres" className="prep-seg">
-            {COUNT_OPTIONS.map((option) => (
-              <button key={option} type="button" onClick={() => setCount(option)} aria-pressed={count === option}>
-                {option}
-              </button>
-            ))}
-          </div>
-          <span className="text-[10px] uppercase tracking-[0.2em] text-neutral-500">titres</span>
-        </>
-      }
-    >
-      {last && <div className="text-xs text-neutral-400 mt-1">Dernier one click : {last.n} titres à {last.at}</div>}
-      {error && <div className="text-xs text-red-400 mt-1">{error}</div>}
-      <QuickSets tracks={tracks} playlists={playlists} onLaunch={onLaunch} onAmbient={setAmbient} />
-    </AmbientHero>
+    <AmbientHero level={1} label="Radio-AVA" overline="Radio-AVA" title={p.name} cover={p.cover}
+      subtitle={p.shows ? p.facts : p.artists ? p.summary : "Donne des artistes ou un style : la radio cherche les titres et compose des sets qui s'enchaînent."}
+      actions={p.busy ? <>
+        <div className="h-2 w-56 overflow-hidden rounded-full bg-black/50" role="progressbar" aria-label="Avancement" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(p.ratio * 100)}><div className="h-full rounded-full bg-led" style={{ width: `${Math.max(4, p.ratio * 100)}%` }} /></div>
+        {say(p.progress)}<button type="button" className={GHOST} onClick={p.onCancel}>Arrêter la radio</button>
+      </> : p.shows ? <>
+        <PlayDisc label="Jouer la première émission" onClick={p.onPlayFirst} disabled={!p.canSend} />{say(p.prepDone ? "Jouer : tout est prêt" : "Jouer la première émission")}
+        <button type="button" className={GHOST} onClick={p.onSeeShows}>Voir les émissions</button>
+        {!p.prepDone && <button type="button" className={GHOST} onClick={p.onPrepareAll} title="Télécharge les titres, fabrique les annonces, prépare les stems : aucun trou au démarrage">Tout préparer</button>}
+        {edit}
+        <button type="button" className={GHOST} onClick={() => p.onLaunch(false)} title="Recompose avec les titres déjà connus : presque instantané">Relancer</button>
+        <button type="button" className={GHOST} onClick={() => p.onLaunch(true)} title="Cherche des titres que tu n'as pas encore">Nouveaux titres</button>
+      </> : <>
+        <PlayDisc label="Lancer la radio" onClick={() => p.onLaunch(false)} disabled={!p.artists} />{say(p.artists ? "Lancer la radio" : "Ajoute au moins un nom ci-dessous pour la lancer")}{p.artists > 0 && edit}
+      </>} />
   );
 }

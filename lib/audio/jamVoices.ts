@@ -255,6 +255,9 @@ export class BassVoice {
   private ctx: BaseAudioContext;
   tone = 0.3;
   env = 0.5;
+  lfoRate = 2; // Hz of the filter LFO
+  lfoDepth = 0; // 0..1: the cutoff moves up to 900 Hz either way
+  reso = 0.5; // 0..1: the resonance of the filter, 0.5 is the voice as it was made
   character: BassCharacter = "acid";
   private prev: { amp: GainNode; oscs: OscillatorNode[]; filter?: BiquadFilterNode; end: number; freq: number } | null = null;
 
@@ -295,6 +298,16 @@ export class BassVoice {
     }
 
     const nodes = this.buildNodes(ctx, freq, when, end, vel, opts, dur);
+    if (nodes.filter) {
+      nodes.filter.Q.value = nodes.filter.Q.value * (0.4 + 1.2 * this.reso); // RÉSO: 0.5 leaves the voice as it was made
+      if (this.lfoDepth >= 0.01) {
+        const lfo = new OscillatorNode(ctx, { type: "sine", frequency: this.lfoRate });
+        const depth = new GainNode(ctx, { gain: 900 * this.lfoDepth });
+        lfo.connect(depth).connect(nodes.filter.frequency);
+        lfo.start(when);
+        lfo.stop(end + 0.02);
+      }
+    }
     this.prev = { amp: nodes.amp, oscs: nodes.oscs, filter: nodes.filter, end, freq };
   }
 
@@ -475,6 +488,7 @@ export class BassVoice {
       amp.gain.exponentialRampToValueAtTime(0.001, actualEnd);
     }
 
+    amp.connect(this.out); // the voice was never wired to its output: the synth bass line was silent
     oscs.forEach(o => { o.start(when); o.stop(end + 0.01); });
     return { oscs, filter, amp };
   }

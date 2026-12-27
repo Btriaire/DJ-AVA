@@ -72,17 +72,17 @@ export function DeckTimers({ deckA, deckB, colorA, colorB }: Props) {
     return (
       <div className="flex items-center gap-1.5">
         <div className="flex flex-col items-center leading-none">
-          <span className="text-[7px] font-bold uppercase tracking-[0.2em] text-neutral-600">
+          <span className="hw-cap !text-[10px]">
             {label}
           </span>
-          <span className="hw-led font-mono text-base font-bold tabular-nums" style={{ color }}>
+          <span className="font-mono text-base font-bold tabular-nums" style={{ color }}>
             {t.m}:{t.s}
-            <span style={{ opacity: 0.6 }}>.{t.cs}</span>
+            .{t.cs}
           </span>
         </div>
         <button
           onClick={onRaz}
-          className="hw-btn px-1.5 py-0.5 text-[9px] text-neutral-300"
+          className="hw-btn px-1.5"
           title="Remettre ce chrono à zéro"
         >
           RAZ
@@ -92,13 +92,13 @@ export function DeckTimers({ deckA, deckB, colorA, colorB }: Props) {
   };
 
   return (
-    <div className="hw-screen flex items-center gap-3 px-3 py-1.5">
+    <div className="hw-screen flex items-center gap-3 px-2.5 py-1">
       {/* eslint-disable-next-line react-hooks/refs -- valeur d'animation ou d'horloge lue au rendu ; en faire un état re-rendrait à chaque frame */}
       {cell("Deck A", colorA, accA.current, () => {
         accA.current = 0;
         force((n) => n + 1);
       })}
-      <div className="h-8 w-px bg-[#19324a]" />
+      <div className="h-7 w-px bg-line" />
       {/* eslint-disable-next-line react-hooks/refs -- valeur d'animation ou d'horloge lue au rendu ; en faire un état re-rendrait à chaque frame */}
       {cell("Deck B", colorB, accB.current, () => {
         accB.current = 0;

@@ -35,7 +35,7 @@ export class SessionModule {
       this.open = open;
       if (open) this.applySettings();
       else this.cancelTimer();
-    });
+    }, engine.lifeSignal);
   }
 
   private restoreSettings(): void {

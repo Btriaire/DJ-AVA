@@ -5,6 +5,8 @@ import { nextGrid } from "./stemJam";
 import { HIT_DIVS } from "./loopLevels";
 import type { ReleaseSec } from "./padRelease";
 import { pickHits, slicePeaks, type DrumHit, type DrumKind, type DrumPrep } from "../drumPrep";
+import { spectrumOfBuffer, type PadSpectrumData } from "../padSpectrum";
+import { perEngine, tickEvery } from "./perEngine";
 
 export class DrumLab extends JamModule {
   prep: DrumPrep | null = null;
@@ -24,7 +26,7 @@ export class DrumLab extends JamModule {
   constructor(engine: DJEngine) {
     super(engine, "drums");
     this.gateModule("drumlab");
-    setInterval(() => this.tick(), 100);
+    tickEvery(engine, 100, () => this.tick());
   }
 
   private key(d: Deck): string {
@@ -151,6 +153,15 @@ export class DrumLab extends JamModule {
     return peaks;
   }
 
+  // the spectrum of the best hit of this kind, drawn behind its pad (computed once per song)
+  spectrumOf(kind: "kick" | "snare" | "hat"): PadSpectrumData | null {
+    const hit = this.pools[kind]?.[0];
+    const d = this.deck();
+    const i = this.stem(d);
+    const buf = hit && i >= 0 ? d.getStemBuffer(i) : null;
+    return hit && buf ? spectrumOfBuffer(buf, hit.t, kind === "kick" ? 0.3 : kind === "snare" ? 0.25 : 0.12) : null;
+  }
+
   setLevel(v: number) {
     this.level = v;
     jamChanged();
@@ -242,33 +253,4 @@ export class DrumLab extends JamModule {
   }
 }
 
-const cache = new WeakMap<DJEngine, DrumLab>();
-export function drumLab(engine: DJEngine): DrumLab {
-  let lab = cache.get(engine);
-  if (!lab) {
-    lab = new DrumLab(engine);
-    try {
-      const saved = localStorage.getItem("djsynth.drumlab.v1");
-      if (saved) {
-        lab.restore(JSON.parse(saved));
-      }
-    } catch (e) {
-      console.error("Failed to restore drum lab", e);
-    }
-    cache.set(engine, lab);
-    const mine = lab;
-    let lastSnapshot = JSON.stringify(mine.snapshot());
-    setInterval(() => {
-      const snapshot = JSON.stringify(mine.snapshot());
-      if (snapshot !== lastSnapshot) {
-        try {
-          localStorage.setItem("djsynth.drumlab.v1", snapshot);
-          lastSnapshot = snapshot;
-        } catch (e) {
-          console.error("Failed to save drum lab", e);
-        }
-      }
-    }, 2000);
-  }
-  return lab;
-}
+export const drumLab = perEngine((engine) => new DrumLab(engine), "djsynth.drumlab.v1");

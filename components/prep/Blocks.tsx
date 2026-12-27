@@ -4,6 +4,8 @@
 // segmented filter, step badge, summary figure and the stems progress bar.
 
 import { useState, type ReactNode, type Ref } from "react";
+import { ARC_LABEL, ARC_ORDER } from "@/lib/setWizard";
+import { arcTarget, type SetArc } from "@/lib/setBuilder";
 import { Icon } from "./parts";
 
 // ---- remembered choices (localStorage, never required) ----------------------------
@@ -45,7 +47,7 @@ export function useStoredOpen(key: string, fallback = true): [boolean, (v: boole
 
 export function StepBadge({ n }: { n: number }) {
   return (
-    <span aria-hidden className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--prep-accent)] text-[11px] font-black text-[#05070a]">
+    <span aria-hidden className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-led text-[11px] font-black text-[#05070a]">
       {n}
     </span>
   );
@@ -55,12 +57,28 @@ export function StepBadge({ n }: { n: number }) {
 export function SegFilter<T extends string>({ label, hint, value, options, onChange }: { label: string; hint?: string; value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void }) {
   return (
     <div className="flex min-w-0 max-w-full items-center gap-2" title={hint}>
-      <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-neutral-500">{label}</span>
+      <span className="hw-cap">{label}</span>
       <div className="prep-seg" role="group" aria-label={label}>
         {options.map(([k, l]) => (
           <button key={k} type="button" aria-pressed={value === k} onClick={() => onChange(k)}>{l}</button>
         ))}
       </div>
+    </div>
+  );
+}
+
+// the shapes the energy of a set can take, each with its curve
+export function ArcPick({ value, onPick, disabled }: { value: SetArc; onPick: (a: SetArc) => void; disabled?: boolean }) {
+  return (
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(104px,1fr))] gap-2" role="group" aria-label="Forme du set">
+      {ARC_ORDER.map((a) => (
+        <button key={a} type="button" aria-pressed={value === a} disabled={disabled} onClick={() => onPick(a)} className="hw-btn flex flex-col items-center gap-1 px-2 py-2">
+          <svg viewBox="0 0 100 24" preserveAspectRatio="none" className="h-7 w-full" aria-hidden>
+            <polyline points={Array.from({ length: 24 }, (_, i) => `${(i * 100) / 23},${22 - arcTarget(a, i / 23) * 20}`).join(" ")} fill="none" stroke="currentColor" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+          </svg>
+          {ARC_LABEL[a]}
+        </button>
+      ))}
     </div>
   );
 }
@@ -81,11 +99,11 @@ export function Section({ title, step, hint, count, summary, open, onToggle, sec
   children: ReactNode;
 }) {
   return (
-    <section ref={sectionRef} className={`prep-card min-w-0 scroll-mt-4 ${className}`}>
+    <section ref={sectionRef} className={`hw-panel min-w-0 scroll-mt-4 ${className}`}>
       <button type="button" onClick={onToggle} aria-expanded={open} className="prep-tap flex w-full items-center gap-2 px-3 py-2.5 text-left">
         {step !== undefined && <StepBadge n={step} />}
-        <h2 className="text-[12px] font-black uppercase tracking-[0.2em] text-neutral-100">{title}</h2>
-        {count !== undefined && <span className="rounded-full bg-white/5 px-2 py-px font-mono text-[10px] text-neutral-400">{count}</span>}
+        <h2 className="hw-cap">{title}</h2>
+        {count !== undefined && <span className="rounded bg-white/5 px-2 py-px font-mono text-[10px] text-neutral-400">{count}</span>}
         {hint && <span className="hidden min-w-0 truncate text-[11px] text-neutral-500 sm:inline">{hint}</span>}
         {!open && summary && <span className="ml-auto min-w-0 truncate text-[11px] text-neutral-500">{summary}</span>}
         <span className={`${open || !summary ? "ml-auto" : ""} text-neutral-500 transition-transform ${open ? "rotate-180" : ""}`}>

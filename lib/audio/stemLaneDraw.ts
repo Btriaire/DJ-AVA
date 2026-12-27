@@ -14,21 +14,20 @@ export function drawRuler(ctx: CanvasRenderingContext2D, o: { w: number; duratio
   if (o.duration <= 0) return;
 
   ctx.save();
-  ctx.font = "10px ui-sans-serif, system-ui";
-  ctx.fillStyle = "#94a3b8";
+  ctx.font = "10px Helvetica Neue, Arial, sans-serif";
+  ctx.fillStyle = ctx.strokeStyle = "#c4c9d1";
   ctx.textAlign = "center";
   ctx.textBaseline = "bottom";
 
-  for (let s = 0; s <= o.duration; s += 0.5) {
+  for (let s = 0; s <= o.duration; s += 30) {
     const x = s / o.duration * o.w;
-    if (s % 30 === 0) {
-      ctx.beginPath();
-      ctx.moveTo(x, RULER_H);
-      ctx.lineTo(x, RULER_H - 4);
-      ctx.stroke();
-      if (s % 60 === 0) {
-        ctx.fillText(fmtTime(s), x, RULER_H - 4);
-      }
+    ctx.beginPath();
+    ctx.moveTo(x, RULER_H);
+    ctx.lineTo(x, RULER_H - 4);
+    ctx.stroke();
+    if (s % 60 === 0) {
+      const t = fmtTime(s), half = ctx.measureText(t).width / 2;
+      ctx.fillText(t, Math.max(half, Math.min(o.w - half, x)), RULER_H - 4); // the first and the last stay whole
     }
   }
 

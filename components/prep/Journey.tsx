@@ -1,4 +1,5 @@
 "use client";
+import type { ReactNode } from "react";
 import type { LibTrack, Playlist } from "@/lib/library";
 import { Icon } from "./parts";
 
@@ -10,7 +11,9 @@ export interface JourneyStep {
   label: string;
   detail: string;
   state: "done" | "current" | "todo";
-  onClick?: () => void;
+  title?: string;
+  mark?: string; // instead of its number
+  onClick?: () => void; // none: not open yet
 }
 
 export interface JourneyInput {
@@ -38,34 +41,22 @@ export function buildJourney(i: JourneyInput): JourneyStep[] {
   ];
 }
 
-export function Journey({ steps }: { steps: JourneyStep[] }) {
+export function Journey({ steps, label = "Parcours : de la recherche à la lecture", children }: { steps: JourneyStep[]; label?: string; children?: ReactNode }) {
   return (
-    <nav aria-label="Parcours : de la recherche à la lecture" className="prep-card flex flex-wrap items-stretch gap-1.5 p-1.5">
-      {steps.map((s, i) => {
-        const cur = s.state === "current";
-        return (
-          <button
-            key={s.key}
-            type="button"
-            onClick={s.onClick}
-            disabled={!s.onClick}
-            aria-current={cur ? "step" : undefined}
-            className="flex min-w-[140px] flex-1 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left disabled:cursor-default"
-            style={cur ? { background: "color-mix(in srgb, var(--prep-accent) 14%, transparent)", boxShadow: "inset 0 0 0 1px var(--prep-accent)" } : undefined}
-          >
-            <span
-              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-black ${s.state === "todo" ? "border border-[var(--prep-line)] text-neutral-500" : "text-[#05070a]"}`}
-              style={s.state === "done" ? { background: "#34d399" } : cur ? { background: "var(--prep-accent)" } : undefined}
-            >
-              {s.state === "done" ? <Icon name="check" size={13} /> : i + 1}
-            </span>
-            <span className="min-w-0">
-              <span className="block text-[12px] font-bold text-neutral-100">{s.label}</span>
-              <span className="block truncate text-[10px] text-neutral-500">{s.detail}</span>
-            </span>
-          </button>
-        );
-      })}
+    <nav aria-label={label} className="flex flex-wrap items-stretch gap-2">
+      {steps.map((s, i) => (
+        <button key={s.key} type="button" onClick={s.onClick} disabled={!s.onClick} title={s.title} aria-current={s.state === "current" ? "step" : undefined} className="hw-btn flex min-w-[140px] flex-1 items-center gap-2.5 px-2.5 py-1.5 text-left">
+          <span aria-hidden className="hw-screen flex h-7 w-7 shrink-0 flex-col items-center justify-center gap-[3px]">
+            <span className="hw-lamp" data-on={s.state !== "todo" || undefined} style={s.state === "done" ? { ["--led" as string]: "var(--sk-ok)" } : undefined} />
+            <span className="text-[11px] leading-none">{s.state === "done" ? <Icon name="check" size={10} /> : s.mark ?? i + 1}</span>
+          </span>
+          <span className="min-w-0">
+            <span className="block truncate">{s.label}</span>
+            <span className="block truncate text-[11px] font-normal">{s.detail}</span>
+          </span>
+        </button>
+      ))}
+      {children}
     </nav>
   );
 }

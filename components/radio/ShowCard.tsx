@@ -105,7 +105,7 @@ export function ShowCard({
   }, [show.plan, stemTech]);
 
   return (
-    <article className="prep-card flex flex-col gap-3 p-3" style={{ boxShadow: `inset 3px 0 0 ${accent}` }}>
+    <article className="hw-panel flex flex-col gap-3 p-3" style={{ boxShadow: `inset 3px 0 0 ${accent}` }}>
       <div className="flex items-start gap-3">
         <Mosaic tracks={tracks.slice(0, 4)} size={56} accent={accent} />
         <div className="min-w-0 flex-1">
@@ -134,31 +134,28 @@ export function ShowCard({
                 }}
               >
                 <span className="truncate">{show.name}</span>
-                <Icon name="edit" size={12} className="shrink-0 text-neutral-600 group-hover:text-neutral-200" />
+                <Icon name="edit" size={12} className="shrink-0 text-neutral-200 group-hover:text-neutral-200" />
               </button>
             </h3>
           )}
-          <div className="text-[11px] text-neutral-500">
+          <div className="text-[12px] text-neutral-200">
             {`${health.count} titres · ${fmtDur(health.seconds)}`}{health.bpmMin > 0 ? ` · ${health.bpmMin}–${health.bpmMax} BPM` : ""}
           </div>
           <div
-            className="mt-1 w-fit rounded-full px-2 py-px text-[10px] font-black uppercase tracking-wider"
-            style={{
-              backgroundColor: `color-mix(in srgb, ${STATUS_COLOR[health.status]} 18%, transparent)`,
-              color: STATUS_COLOR[health.status],
-            }}
+            className="hw-cap mt-1 flex items-center gap-1.5"
             title={health.next.detail}
           >
+            <i aria-hidden="true" className="hw-lamp" data-on style={{ ["--led" as string]: STATUS_COLOR[health.status] }} />
             {STATUS_LABEL[health.status]}
           </div>
           <div className="mt-1 flex flex-wrap gap-1">
             {artists.map(artist => (
-              <span key={artist} className="rounded-full bg-white/5 px-2 py-px text-[10px] text-neutral-400">
+              <span key={artist} className="rounded bg-white/5 px-2 py-px text-[12px] text-neutral-200">
                 {artist}
               </span>
             ))}
             {allArtists.length > artists.length && (
-              <span className="rounded-full bg-white/5 px-2 py-px text-[10px] text-neutral-400">
+              <span className="rounded bg-white/5 px-2 py-px text-[12px] text-neutral-200">
                 +{allArtists.length - artists.length}
               </span>
             )}
@@ -166,7 +163,93 @@ export function ShowCard({
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px]">
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Que faire de ce set">
+        <button
+          type="button"
+          className="hw-btn flex items-center gap-1.5 px-3"
+          onClick={onSave}
+          disabled={saved}
+          title={saved ? "Enregistré" : "Enregistrer"}
+        >
+          {saved ? (
+            <>
+              <Icon name="check" />
+              Enregistré
+            </>
+          ) : (
+            <>
+              <Icon name="save" />
+              Enregistrer
+            </>
+          )}
+        </button>
+
+        <button
+          type="button"
+          className="hw-go flex items-center gap-1.5 px-4"
+          onClick={() => onSend("relay")}
+          disabled={!canSend || tracks.length < 2}
+          title="Automix : les deux decks s'enchaînent seuls"
+        >
+          <Icon name="play" />
+          Relais A→B→A
+        </button>
+
+        <button
+          type="button"
+          className="hw-btn flex items-center gap-1.5 px-3"
+          onClick={() => onSend("A")}
+          disabled={!canSend || tracks.length < 2}
+          title="Met le set en file sur ce deck, en boucle"
+        >
+          Deck A
+        </button>
+
+        <button
+          type="button"
+          className="hw-btn flex items-center gap-1.5 px-3"
+          onClick={() => onSend("B")}
+          disabled={!canSend || tracks.length < 2}
+          title="Met le set en file sur ce deck, en boucle"
+        >
+          Deck B
+        </button>
+
+        <button
+          type="button"
+          className="hw-btn flex items-center gap-1.5 px-3"
+          onClick={() => onSend("open")}
+          disabled={!canSend || tracks.length < 2}
+          title="Ouvre le set dans l'onglet Playlist sans le lancer"
+        >
+          <Icon name="send" />
+          Ouvrir dans Playlist
+        </button>
+
+        {onRegenerate && show.artist && (
+          <button
+            type="button"
+            className="hw-btn flex items-center gap-1.5 px-3"
+            onClick={onRegenerate}
+            title={`Remplace cette liste par de nouveaux titres de ${show.artist}`}
+          >
+            <Icon name="refresh" />
+            Régénérer la liste
+          </button>
+        )}
+
+        {canPrepareStems && (
+          <button
+            type="button"
+            className="hw-btn flex items-center gap-1.5 px-3"
+            onClick={() => onPrepareStems(missingStems)}
+          >
+            <Icon name="stems" />
+            Préparer les stems
+          </button>
+        )}
+      </div>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12px]">
         {health.smooth > 0 && (
           <span className="font-mono text-[#34d399]">{health.smooth} fluides</span>
         )}
@@ -176,30 +259,30 @@ export function ShowCard({
         {health.clash > 0 && (
           <span className="font-mono text-[#f87171]">{health.clash} dissonantes</span>
         )}
-        <span className="font-mono" style={{ color: health.stemsReady === health.count ? "#34d399" : "#9ca3af" }}>
+        <span className="font-mono" style={{ color: health.stemsReady === health.count ? "#34d399" : "var(--sk-soft)" }}>
           stems {health.stemsReady}/{health.count}
         </span>
-        {stemStates.run > 0 && <span className="font-mono text-[#ffcc00]">{`${stemStates.run} en cours`}</span>}
-        {stemStates.queued > 0 && <span className="font-mono text-neutral-400">{`${stemStates.queued} en file`}</span>}
+        {stemStates.run > 0 && <span className="font-mono text-led">{`${stemStates.run} en cours`}</span>}
+        {stemStates.queued > 0 && <span className="font-mono text-neutral-200">{`${stemStates.queued} en file`}</span>}
         {stemStates.error > 0 && <span className="font-mono text-[#f87171]">{`${stemStates.error} en erreur`}</span>}
         {stemWait && (stemStates.queued > 0 || stemStates.run > 0) && (
-          <span className="text-amber-400" title="Les stems repartent dès que possible">
-            {stemWait === "memory" ? "en attente : mémoire presque pleine" : "en attente : une platine joue"}
+          <span className="text-warn" title="Les stems repartent dès que possible">
+            en attente : mémoire presque pleine
           </span>
         )}
       </div>
 
       {show.plan.length > 0 && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-[var(--prep-line)] px-3 py-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-line px-3 py-2">
           <div className="min-w-0 flex-1">
-            <div className="text-[10px] uppercase tracking-[0.15em] text-neutral-500">Plan de mix DJ</div>
+            <div className="hw-cap">Plan de mix DJ</div>
             <div className="text-[12px] text-neutral-200" title="Chaque enchaînement a son style, sa durée et son calage, décidés d'après les tempos et les tonalités. Ouvre l'ordre pour les modifier.">
               {planSummary}
             </div>
           </div>
           <button
             type="button"
-            className="prep-btn-ghost flex items-center gap-1.5 px-3 py-1.5 text-xs"
+            className="hw-btn flex items-center gap-1.5 px-3"
             onClick={onPrepare}
             disabled={prep?.state === "running" || prep?.state === "done" || tracks.length < 2}
             title="Télécharge les titres dans le cache de l'appli (démarrage instantané, pas de trou) et fabrique les annonces de la voix DJ sur le serveur MaRuche (environ une minute par phrase)"
@@ -218,7 +301,7 @@ export function ShowCard({
 
       <button
         type="button"
-        className="prep-btn-ghost self-start flex items-center gap-1.5 px-3 py-1.5 text-xs"
+        className="hw-btn self-start flex items-center gap-1.5 px-3"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
       >
@@ -241,92 +324,6 @@ export function ShowCard({
         />
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          className="prep-btn-ghost flex items-center gap-1.5 px-3 py-1.5 text-xs"
-          onClick={onSave}
-          disabled={saved}
-          title={saved ? "Enregistré" : "Enregistrer"}
-        >
-          {saved ? (
-            <>
-              <Icon name="check" />
-              Enregistré
-            </>
-          ) : (
-            <>
-              <Icon name="save" />
-              Enregistrer
-            </>
-          )}
-        </button>
-
-        <button
-          type="button"
-          className="prep-btn-accent flex items-center gap-1.5 px-4 py-2 text-xs"
-          onClick={() => onSend("relay")}
-          disabled={!canSend || tracks.length < 2}
-          title="Automix : les deux decks s'enchaînent seuls"
-        >
-          <Icon name="play" />
-          Relais A→B→A
-        </button>
-
-        <button
-          type="button"
-          className="prep-btn-ghost flex items-center gap-1.5 px-3 py-1.5 text-xs"
-          onClick={() => onSend("A")}
-          disabled={!canSend || tracks.length < 2}
-          title="Met le set en file sur ce deck, en boucle"
-        >
-          Deck A
-        </button>
-
-        <button
-          type="button"
-          className="prep-btn-ghost flex items-center gap-1.5 px-3 py-1.5 text-xs"
-          onClick={() => onSend("B")}
-          disabled={!canSend || tracks.length < 2}
-          title="Met le set en file sur ce deck, en boucle"
-        >
-          Deck B
-        </button>
-
-        <button
-          type="button"
-          className="prep-btn-ghost flex items-center gap-1.5 px-3 py-1.5 text-xs"
-          onClick={() => onSend("open")}
-          disabled={!canSend || tracks.length < 2}
-          title="Ouvre le set dans l'onglet Playlist sans le lancer"
-        >
-          <Icon name="send" />
-          Ouvrir dans Playlist
-        </button>
-
-        {onRegenerate && show.artist && (
-          <button
-            type="button"
-            className="prep-btn-ghost flex items-center gap-1.5 px-3 py-1.5 text-xs"
-            onClick={onRegenerate}
-            title={`Remplace cette liste par de nouveaux titres de ${show.artist}`}
-          >
-            <Icon name="refresh" />
-            Régénérer la liste
-          </button>
-        )}
-
-        {canPrepareStems && (
-          <button
-            type="button"
-            className="prep-btn-ghost flex items-center gap-1.5 px-3 py-1.5 text-xs"
-            onClick={() => onPrepareStems(missingStems)}
-          >
-            <Icon name="stems" />
-            Préparer les stems
-          </button>
-        )}
-      </div>
     </article>
   );
 }

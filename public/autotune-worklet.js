@@ -84,7 +84,12 @@ class AutotuneProcessor extends AudioWorkletProcessor {
         bestLag = lag;
       }
     }
-    this.detectedHz = bestLag > 0 && best > 0.3 ? this.sr / bestLag : 0;
+    if (bestLag <= 0 || best <= 0.3) { this.detectedHz = 0; return; }
+    // a whole number of samples is up to 16 cents off at 440 Hz: the parabola through the 3 points around the peak gives the true lag
+    const ac = (lag) => { let sum = 0; for (let i = 0; i < n - lag; i++) sum += buf[i] * buf[i + lag]; return sum; };
+    const a = ac(bestLag - 1), b = ac(bestLag), c = ac(bestLag + 1), den = a - 2 * b + c;
+    const shift = den < 0 ? Math.max(-0.5, Math.min(0.5, (0.5 * (a - c)) / den)) : 0;
+    this.detectedHz = this.sr / (bestLag + shift);
   }
 
   // pick the nearest allowed note and set targetRatio = noteHz / detectedHz
@@ -171,9 +176,11 @@ class AutotuneProcessor extends AudioWorkletProcessor {
       this.phase += 1 - this.ratio;
       if (this.phase >= gs) this.phase -= gs;
       if (this.phase < 0) this.phase += gs;
+      // nothing to correct: the read point drifts to where only one tap plays (two frozen taps 15 ms apart sound like a tube)
+      if (Math.abs(goal - 1) < 1e-4 && Math.abs(this.ratio - 1) < 1e-3) this.phase += Math.max(-0.004, Math.min(0.004, (gs * 0.5 - this.phase) * 0.001));
       const p2 = (this.phase + gs * 0.5) % gs;
-      const w1 = Math.sin((Math.PI * this.phase) / gs);
-      const w2 = Math.sin((Math.PI * p2) / gs);
+      const w1 = Math.sin((Math.PI * this.phase) / gs) ** 2; // the two windows always add up to 1
+      const w2 = 1 - w1;
 
       let rp1 = this.wpos - this.phase;
       let rp2 = this.wpos - p2;

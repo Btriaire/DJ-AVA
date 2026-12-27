@@ -65,16 +65,15 @@ export function XyPad({ x, y, color, size = 140, onChange, xLabel = "X", yLabel 
           cursor: "crosshair",
           userSelect: "none",
           WebkitUserSelect: "none",
-          touchAction: "none",
-        }}
+          touchAction: "none" }}
         title="Glisse le doigt/curseur — X et Y contrôlent 2 effets à la fois"
       >
         {/* grid */}
         {[0.25, 0.5, 0.75].map((f) => (
-          <span key={"v" + f} style={{ position: "absolute", left: f * size, top: 0, bottom: 0, width: 1, background: "rgba(255,255,255,0.06)" }} />
+          <span key={"v" + f} style={{ position: "absolute", left: f * size, top: 0, bottom: 0, width: 1, background: "var(--sk-lane)" }} />
         ))}
         {[0.25, 0.5, 0.75].map((f) => (
-          <span key={"h" + f} style={{ position: "absolute", top: f * size, left: 0, right: 0, height: 1, background: "rgba(255,255,255,0.06)" }} />
+          <span key={"h" + f} style={{ position: "absolute", top: f * size, left: 0, right: 0, height: 1, background: "var(--sk-lane)" }} />
         ))}
         {/* crosshair through the puck */}
         <span style={{ position: "absolute", left: px, top: 0, bottom: 0, width: 1, background: color + "55" }} />
@@ -91,12 +90,11 @@ export function XyPad({ x, y, color, size = 140, onChange, xLabel = "X", yLabel 
             marginTop: -8,
             borderRadius: "50%",
             background: `radial-gradient(circle at 35% 30%, #fff8, ${color})`,
-            boxShadow: `0 0 10px ${color}, 0 0 2px #000 inset`,
-            border: "1px solid rgba(255,255,255,0.4)",
-          }}
+            boxShadow: "0 1px 3px #000",
+            border: "1px solid rgba(255,255,255,0.4)" }}
         />
       </div>
-      <div className="flex w-full justify-between px-0.5 font-mono text-[8px] font-bold" style={{ color }}>
+      <div className="flex w-full justify-between px-0.5 font-mono text-[10px] font-bold" style={{ color }}>
         <span>{xLabel} {Math.round(x * 100)}%</span>
         <span>{yLabel} {Math.round(y * 100)}%</span>
       </div>

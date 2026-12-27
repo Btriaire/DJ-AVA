@@ -4,6 +4,7 @@ import { JamModule, jamChanged, type PadDef } from "./jamModules";
 import { heardShift, jamScale, onJamTick, songToCtx, voiceLead, type ChordColor } from "./stemJam";
 import { SampledInstrument } from "./sampledInstrument";
 import { HARMONY_STYLES, chordLabel, chordNotes, darkNote, harmonyStep, strongestChords, type BarChord, type HarmonyOpts, type HarmonyStyleId } from "./chordHarmonyNotes";
+import { perEngine, tickEvery } from "./perEngine";
 export { HARMONY_STYLES };
 
 type Note = [number, number, number, number];
@@ -36,7 +37,7 @@ export class ChordHarmony extends JamModule {
     this.sampled.out.connect(this.outGain);
     this.gateModule("session");
     onJamTick(engine, (d, from, to) => { if (this.active) this.tick(d, from, to); });
-    setInterval(() => this.watch(), 100);
+    tickEvery(engine, 100, () => this.watch());
   }
 
   setStyle(s: HarmonyStyleId | null): void {
@@ -324,24 +325,4 @@ export class ChordHarmony extends JamModule {
   }
 }
 
-const chordHarmonyCache = new WeakMap<DJEngine, ChordHarmony>();
-export function chordHarmony(engine: DJEngine): ChordHarmony {
-  if (!chordHarmonyCache.has(engine)) {
-    const m = new ChordHarmony(engine);
-    try {
-      const o = JSON.parse(localStorage.getItem("djsynth.harmony.v1") || "{}");
-      m.restore(o);
-      m.setLevel(m.level);
-    } catch { }
-    chordHarmonyCache.set(engine, m);
-    setInterval(() => {
-      try {
-        const s = JSON.stringify(m.snapshot());
-        if (s !== localStorage.getItem("djsynth.harmony.v1")) {
-          localStorage.setItem("djsynth.harmony.v1", s);
-        }
-      } catch { }
-    }, 2000);
-  }
-  return chordHarmonyCache.get(engine)!;
-}
+export const chordHarmony = perEngine((engine) => new ChordHarmony(engine), "djsynth.harmony.v1", (m) => { m.setLevel(m.level); });

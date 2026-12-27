@@ -1,5 +1,5 @@
 // Real instruments: FluidR3 GM (Frank Wen, CC BY 3.0), Musyng Kite and FatBoy (CC BY-SA 3.0) soundfonts, one mp3 per note (MaRuche/Codestral)
-export type InstrumentFamily = "Acoustique" | "Claviers" | "Percussions mélodiques" | "Cordes" | "Voix" | "Vents" | "Guitares" | "Nappes" | "Basses" | "Cuivres" | "Orchestre" | "Monde";
+export type InstrumentFamily = "Acoustique" | "Claviers" | "Percussions mélodiques" | "Cordes" | "Voix" | "Vents" | "Guitares" | "Nappes" | "Basses" | "Cuivres" | "Orchestre" | "Monde" | "Mes instruments";
 
 export interface Instrument {
   id: string;
@@ -158,6 +158,7 @@ export const INSTRUMENTS: Instrument[] = [
 ];
 
 export function instrument(id: string): Instrument | undefined {
+  if (id.startsWith("own:")) return { id, label: id.slice(id.lastIndexOf("|") + 1), family: "Mes instruments", lo: 0, hi: 127, pad: true }; // the user's own, read from their folder
   return INSTRUMENTS.find(i => i.id === id);
 }
 

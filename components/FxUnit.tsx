@@ -1,9 +1,10 @@
 "use client";
 
 import { useRef, useState, useEffect, useSyncExternalStore } from "react";
-import { Knob } from "./Knob";
+import { HwKnob as Knob } from "./hw/HwKnob";
 import { useFrameLoop } from "./frameLoop";
 import { FxXyPad } from "./FxXyPad";
+import { FxIcon } from "./hw/FxIcon";
 import { FXRack, FX_META, BEAT_DIVS, BEAT_LABELS, type FxName } from "@/lib/audio/FXRack";
 import { subscribeAutomation, getAutomationVersion } from "@/lib/audio/deckAutomation";
 
@@ -92,11 +93,11 @@ export function FxUnit({ rack, ids, color, storageKey }: { rack: FXRack; ids: Fx
   return (
     <div className="hw-panel flex flex-col gap-2.5 p-2.5">
       <div className="flex items-center gap-2">
-        <span className="text-[10px] font-black uppercase tracking-[0.25em]" style={{ color }}>FX</span>
-        <span ref={led} className="h-2 w-2 rounded-full" style={{ background: color, boxShadow: `0 0 6px ${color}`, opacity: 0.18 }} title="Tempo de la platine" />
+        <span className="hw-cap">FX</span>
+        <span ref={led} className="h-2 w-2 rounded-full" style={{ background: color, opacity: 0.18 }} title="Tempo de la platine" />
         <span className="font-mono text-[11px] text-neutral-400">♩ {rack.getBpm().toFixed(1)}</span>
         {active > 0 && <span className="text-[10px] font-bold text-neutral-300">{active} actif{active > 1 ? "s" : ""}</span>}
-        <button type="button" className="hw-btn ml-auto px-2 py-1 text-[10px] font-bold" disabled={active === 0} onClick={allOff} title="Coupe tous les effets">OFF</button>
+        <button type="button" className="hw-btn ml-auto px-2" disabled={active === 0} onClick={allOff} title="Coupe tous les effets">Off</button>
       </div>
       <div className="flex flex-wrap items-start gap-3">
         <div className="grid w-[228px] shrink-0 grid-cols-3 gap-1.5">
@@ -109,14 +110,8 @@ export function FxUnit({ rack, ids, color, storageKey }: { rack: FXRack; ids: Fx
                 type="button"
                 aria-pressed={on}
                 title={m.title}
-                className="relative flex h-[56px] flex-col items-center justify-center gap-0.5 rounded text-[10px] font-black uppercase touch-none select-none"
-                style={{
-                  background: on ? `linear-gradient(180deg, ${m.color}, color-mix(in srgb, ${m.color} 62%, #000))` : "linear-gradient(180deg, #202024, #0f0f12)",
-                  color: on ? "#0a0a0a" : "#8a8a92",
-                  boxShadow: on ? `0 0 16px ${m.color}99, 0 0 4px ${m.color}, inset 0 1px 0 rgba(255,255,255,0.45)` : "inset 0 1px 0 rgba(255,255,255,0.06), 0 2px 4px rgba(0,0,0,0.6)",
-                  outline: selected === id ? `2px solid ${m.color}` : undefined,
-                  outlineOffset: 1,
-                }}
+                className={`hw-pad flex h-16 flex-col items-center justify-center gap-0.5 text-[11px] font-bold touch-none select-none ${selected === id ? "outline-2 outline-offset-1 outline-ink" : ""}`}
+                style={{ ["--rgb" as string]: color }}
                 onPointerDown={(e) => {
                   // capture can fail (pointer already gone): the press must still register
                   try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
@@ -128,36 +123,35 @@ export function FxUnit({ rack, ids, color, storageKey }: { rack: FXRack; ids: Fx
                 onKeyDown={(e) => { if (e.repeat || (e.key !== " " && e.key !== "Enter")) return; e.preventDefault(); down(id, e.timeStamp); }}
                 onKeyUp={(e) => { if (e.key !== " " && e.key !== "Enter") return; e.preventDefault(); up(id, e.timeStamp); }}
               >
-                <span className="text-base leading-none">{m.glyph}</span>
+                <FxIcon id={id} size={18} />
                 <span>{m.label}</span>
-                {m.trigger && <span className="absolute right-1 top-0.5 text-[8px]">●</span>}
+                {m.trigger && <span className="text-[10px] font-normal leading-none">maintenir</span>}
               </button>
             );
           })}
         </div>
         <div className="flex min-w-[200px] flex-1 flex-col gap-2">
           <div className="flex min-w-0 items-baseline gap-2">
-            <span className="shrink-0 text-sm font-black uppercase tracking-[0.15em]" style={{ color: meta.color }}>{meta.label}</span>
+            <span className="shrink-0 text-[14px] font-bold">{meta.label}</span>
             <span className="text-[11px] leading-snug text-neutral-300">Tu entends : {meta.title.charAt(0).toLowerCase() + meta.title.slice(1)}</span>
           </div>
           {meta.beat !== null && (
             <div className="flex items-center gap-1.5">
-              <button type="button" className="hw-btn px-2 py-1 text-[11px] font-bold" disabled={beatIdx <= 0} onClick={() => { rack.setBeat(selected, beatIdx - 1); persist(); rerender(); }}>◀</button>
-              <span className="hw-recess min-w-[56px] rounded px-2 py-1 text-center font-mono text-[12px] font-bold" style={{ color: meta.color }}>{BEAT_LABELS[beatIdx]}</span>
-              <button type="button" className="hw-btn px-2 py-1 text-[11px] font-bold" disabled={beatIdx >= BEAT_DIVS.length - 1} onClick={() => { rack.setBeat(selected, beatIdx + 1); persist(); rerender(); }}>▶</button>
+              <button type="button" className="hw-btn px-2" disabled={beatIdx <= 0} onClick={() => { rack.setBeat(selected, beatIdx - 1); persist(); rerender(); }}>◀</button>
+              <span className="hw-lcd min-w-[56px] px-2 py-1 text-center font-mono text-[12px] font-bold">{BEAT_LABELS[beatIdx]}</span>
+              <button type="button" className="hw-btn px-2" disabled={beatIdx >= BEAT_DIVS.length - 1} onClick={() => { rack.setBeat(selected, beatIdx + 1); persist(); rerender(); }}>▶</button>
               <span className="text-[10px] text-neutral-500">temps</span>
             </div>
           )}
           <div className="flex items-end gap-3">
             <Knob
-              label="LEVEL"
+              label="Niveau"
               value={levels[selected] ?? 0.85}
               min={0.05}
               max={1}
               defaultValue={0.85}
               color={color}
               size={56}
-              led
               format={pct}
               onChange={(v) => {
                 const lv = Math.max(0.05, v);
@@ -176,9 +170,8 @@ export function FxUnit({ rack, ids, color, storageKey }: { rack: FXRack; ids: Fx
                 min={0}
                 max={1}
                 defaultValue={meta.p1.def}
-                color={meta.color}
+                color={color}
                 size={46}
-                led
                 format={meta.p1.fmt}
                 onChange={(v) => { rack.setParam(selected, "p1", v); persist(); rerender(); }}
               />
@@ -191,9 +184,8 @@ export function FxUnit({ rack, ids, color, storageKey }: { rack: FXRack; ids: Fx
                 min={0}
                 max={1}
                 defaultValue={meta.p2.def}
-                color={meta.color}
+                color={color}
                 size={46}
-                led
                 format={meta.p2.fmt}
                 onChange={(v) => { rack.setParam(selected, "p2", v); persist(); rerender(); }}
               />
@@ -202,9 +194,9 @@ export function FxUnit({ rack, ids, color, storageKey }: { rack: FXRack; ids: Fx
           <FxXyPad
             x={meta.p1 ? rack.getParam(selected, "p1") : 0.5}
             y={levels[selected] ?? 0.85}
-            color={meta.color}
+            color={color}
             labelX={meta.p1?.label ?? "—"}
-            labelY="LEVEL"
+            labelY="Niveau"
             fmtX={meta.p1?.fmt ?? pct}
             fmtY={pct}
             defX={meta.p1?.def ?? 0.5}

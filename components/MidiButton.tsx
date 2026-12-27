@@ -36,10 +36,10 @@ export function MidiButton({ engine }: { engine: DJEngine }) {
   if (!midi.state.supported) {
     return (
       <span
-        className="rounded px-1.5 py-1 text-[8px] font-bold uppercase text-neutral-600"
+        className="px-1.5 text-[11px] text-soft"
         title="Web MIDI non supporté par ce navigateur (essaie Chrome/Edge)"
       >
-        MIDI ✕
+        Sans MIDI
       </span>
     );
   }
@@ -49,21 +49,16 @@ export function MidiButton({ engine }: { engine: DJEngine }) {
   return (
     <button
       onClick={() => midi.toggle()}
-      className={`opxy-iconbtn relative ${on ? "opxy-iconbtn-on" : ""}`}
+      aria-pressed={on}
+      className="hw-btn flex items-center gap-1.5 px-2.5"
       title={
         on
           ? `MIDI actif${dev ? ` — ${dev}` : ""}. Touches → synthé · pads → sampler · molette/encodeurs → réglages. Clique pour couper.`
           : "Connecter un clavier MIDI (Arturia MiniLab…). Nécessite localhost ou HTTPS."
       }
     >
-      <span
-        className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full"
-        style={{
-          background: on ? (flash ? "#ffe000" : "#ffcc00") : "#444",
-          boxShadow: on && flash ? "0 0 5px #ffe000" : "none",
-        }}
-      />
-      <span className="text-[9px] font-bold tracking-wide">MIDI</span>
+      <i aria-hidden="true" className="hw-lamp" data-on={on || undefined} style={flash ? { ["--led" as string]: "var(--sk-ink)" } : undefined} />
+      MIDI
     </button>
   );
 }

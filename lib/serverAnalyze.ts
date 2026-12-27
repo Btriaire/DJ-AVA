@@ -1,8 +1,9 @@
+import { clipFile } from "@/lib/clip";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { spawn } from "node:child_process";
-import { totalmem } from "node:os";
+import { spawn, type ChildProcess } from "node:child_process";
+import { createInterface } from "node:readline";
 import { downloadAudioClip } from "@/lib/youtube";
 
 // Server-side tempo / key analysis (ffmpeg + scripts/analyze_audio.py), shared by the upload route and the radio.
@@ -13,30 +14,46 @@ export async function convertToWav(inputPath: string, outputPath: string): Promi
 
   await new Promise((resolve, reject) => {
     const ffmpeg = spawn(ffmpegPath, args);
+    ffmpeg.on('error', reject);
     ffmpeg.on('close', (code) => code === 0 ? resolve(undefined) : reject(new Error(`FFmpeg failed with code ${code}`)));
   });
 }
 
-export async function analyzeAudio(wavPath: string): Promise<Record<string, unknown>> {
-  const pythonPath = process.env.PYTHON3_PATH || join(process.cwd(), '.venv-stems', 'bin', 'python');
-  const scriptPath = join(process.cwd(), 'scripts', 'analyze_audio.py');
+// One analyser stays open and takes the songs one after the other: loading librosa takes about 3 s, reading an excerpt less than one.
+// It is closed after 45 s without work (hundreds of MB), and ends by itself with the server (its input closes).
+interface Analyser { proc: ChildProcess; jobs: { resolve: (r: Record<string, unknown>) => void; reject: (e: Error) => void }[]; timer?: ReturnType<typeof setTimeout> }
+const held = globalThis as { djsynthAnalyser?: Analyser | null };
 
+function analyser(): Analyser {
+  if (held.djsynthAnalyser) return held.djsynthAnalyser;
+  const python = process.env.PYTHON3_PATH || join(process.cwd(), '.venv-stems', 'bin', 'python');
+  const proc = spawn(python, [join(process.cwd(), 'scripts', 'analyze_audio.py'), '--serve'], { stdio: ['pipe', 'pipe', 'ignore'] });
+  const me: Analyser = { proc, jobs: [] };
+  const end = (e: Error) => { if (held.djsynthAnalyser === me) held.djsynthAnalyser = null; clearTimeout(me.timer); for (const j of me.jobs.splice(0)) j.reject(e); };
+  proc.on('error', end);
+  proc.on('close', (code) => end(new Error(`Python script ended with code ${code}`)));
+  proc.stdin!.on('error', () => {}); // told by 'close'
+  createInterface({ input: proc.stdout! }).on('line', (line) => {
+    if (!line.startsWith('{')) return;
+    const job = me.jobs.shift();
+    watch(me);
+    try { const r = JSON.parse(line) as Record<string, unknown>; if (r.error) job?.reject(new Error(String(r.error))); else job?.resolve(r); } catch { job?.reject(new Error('Failed to parse JSON output')); }
+  });
+  return (held.djsynthAnalyser = me);
+}
+// four minutes for a song, 45 s without any
+function watch(me: Analyser) {
+  clearTimeout(me.timer);
+  me.timer = setTimeout(() => { if (held.djsynthAnalyser === me) held.djsynthAnalyser = null; me.proc.kill(); }, me.jobs.length ? 240_000 : 45_000);
+  me.timer.unref();
+}
+
+export function analyzeAudio(wavPath: string): Promise<Record<string, unknown>> {
   return new Promise((resolve, reject) => {
-    const python = spawn(pythonPath, [scriptPath, wavPath], { timeout: 240_000 });
-    let output = '';
-
-    python.stdout.on('data', (data) => { output += data.toString(); });
-    python.on('close', (code) => {
-      if (code !== 0) return reject(new Error(`Python script failed with code ${code}`));
-
-      const lines = output.trim().split('\n');
-      const lastLine = lines[lines.length - 1];
-      try {
-        resolve(lastLine.startsWith('{') ? JSON.parse(lastLine) : { error: 'Invalid output format' });
-      } catch {
-        reject(new Error('Failed to parse JSON output'));
-      }
-    });
+    const me = analyser();
+    me.jobs.push({ resolve, reject });
+    if (me.jobs.length === 1) watch(me);
+    me.proc.stdin!.write(JSON.stringify(wavPath) + '\n');
   });
 }
 
@@ -47,8 +64,8 @@ export interface ClipAnalysis {
   keyName: string;
 }
 
-// one analysis is a python process with librosa (hundreds of MB): on a small machine only two run at a time
-const MAX_PARALLEL = totalmem() <= 9 * 1024 ** 3 ? 2 : 3;
+// mostly waiting for the network: the analyser itself takes one song at a time
+const MAX_PARALLEL = 4;
 let running = 0;
 const waiting: (() => void)[] = [];
 async function slot<T>(job: () => Promise<T>): Promise<T> {
@@ -71,13 +88,13 @@ async function analyzeClip(id: string, durationSec: number): Promise<ClipAnalysi
   const cacheDir = join(process.cwd(), ".analysis-cache");
   const cachePath = join(cacheDir, `yt-${id}.json`);
   await mkdir(cacheDir, { recursive: true });
-  const cached = await readFile(cachePath, "utf-8").catch(() => null);
-  if (cached) return JSON.parse(cached) as ClipAnalysis;
+  const cached = (await readFile(cachePath, "utf-8").then(JSON.parse).catch(() => null)) as ClipAnalysis | null; // absent or half written: analysed again
+  if (cached) return cached;
 
   const dir = await mkdtemp(join(tmpdir(), "radio-"));
   try {
     const start = durationSec > 150 ? Math.min(45, Math.max(0, durationSec / 2 - 45)) : 0;
-    const clip = await downloadAudioClip(id, dir, start, 90);
+    const clip = (await clipFile(id, durationSec)) ?? (await downloadAudioClip(id, dir, start, 90));
     if (!clip) return null;
     const wav = join(dir, "clip.wav");
     await convertToWav(clip, wav);

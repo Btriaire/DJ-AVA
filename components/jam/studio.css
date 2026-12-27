@@ -1,0 +1,46 @@
+/* the Studio module: loudness meters, the mastering button, the step grid, the captures */
+.stu-meters { display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 8px 12px; font-size: 12px; color: var(--sk-soft); background: var(--sk-well); border: 1px solid var(--sk-rim); border-radius: var(--sk-r); }
+.stu-lufs { display: flex; align-items: center; gap: 8px; }
+.stu-lufs strong { min-width: 82px; font: 700 30px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--sk-led); }
+.stu-lufs span { font-size: 10px; line-height: 1.2; }
+.stu-bar { display: grid; grid-template-columns: 48px minmax(0, 1fr) 52px; align-items: center; gap: 8px; }
+.stu-bar > div { position: relative; height: 8px; overflow: hidden; background: var(--sk-group); border-radius: 3px; }
+.stu-bar i { display: block; height: 100%; background: var(--sk-led); }
+.stu-bar b { position: absolute; top: 0; width: 3px; height: 100%; margin-left: -1px; background: var(--sk-ink); }
+.stu-bar .stu-corr { background: linear-gradient(90deg, oklch(0.55 0.19 25), var(--sk-lane) 50%, oklch(0.6 0.13 150)); }
+.stu-bar em { font: 700 12px var(--font-mono); text-align: right; color: var(--sk-ink); }
+.stu-meters p { font-size: 11px; }
+
+.stu-main { min-width: 230px; min-height: 46px; overflow: hidden; padding: 0 18px; font-size: 14px; }
+.stu-main span { position: absolute; inset: 0 auto 0 0; background: oklch(1 0 0 / 0.45); transition: width 0.3s linear; } .stu-main b { position: relative; }
+
+.stu-eq { display: flex; justify-content: space-between; width: 100%; }
+.stu-eq label { display: flex; flex: 1; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; color: var(--sk-soft); }
+.stu-eq em { font: 700 10px var(--font-mono); }
+
+.stu-hold { min-height: 36px; padding: 0 14px; touch-action: none; user-select: none; }
+.stu-grid { display: grid; gap: 4px; min-width: 620px; }
+.stu-lane { display: grid; grid-template-columns: 62px repeat(16, minmax(24px, 1fr)) 76px; align-items: center; gap: 4px; }
+.stu-lane > span { font-size: 12px; font-weight: 700; color: oklch(0.88 0.09 var(--h)); }
+.stu-lane button { --rgb: oklch(0.8 0.13 var(--h)); height: 28px; touch-action: none; }
+.stu-grid[data-on="true"][data-now="0"] button[data-s="0"],
+.stu-grid[data-on="true"][data-now="1"] button[data-s="1"],
+.stu-grid[data-on="true"][data-now="2"] button[data-s="2"],
+.stu-grid[data-on="true"][data-now="3"] button[data-s="3"],
+.stu-grid[data-on="true"][data-now="4"] button[data-s="4"],
+.stu-grid[data-on="true"][data-now="5"] button[data-s="5"],
+.stu-grid[data-on="true"][data-now="6"] button[data-s="6"],
+.stu-grid[data-on="true"][data-now="7"] button[data-s="7"],
+.stu-grid[data-on="true"][data-now="8"] button[data-s="8"],
+.stu-grid[data-on="true"][data-now="9"] button[data-s="9"],
+.stu-grid[data-on="true"][data-now="10"] button[data-s="10"],
+.stu-grid[data-on="true"][data-now="11"] button[data-s="11"],
+.stu-grid[data-on="true"][data-now="12"] button[data-s="12"],
+.stu-grid[data-on="true"][data-now="13"] button[data-s="13"],
+.stu-grid[data-on="true"][data-now="14"] button[data-s="14"],
+.stu-grid[data-on="true"][data-now="15"] button[data-s="15"] { outline: 2px solid var(--sk-ink); outline-offset: -2px; }
+.stu-lane input { width: 100%; --cap-ink: oklch(0.8 0.15 var(--h)); }
+.stu-cap { display: grid; place-content: center; min-width: 72px; min-height: 60px; padding: 0 10px; font-size: 11px; text-align: center; } .stu-cap b { font-size: 20px; line-height: 1.1; color: var(--sk-led); }
+.stu-take { display: flex; align-items: center; gap: 10px; padding: 8px; background: var(--sk-well); border: 1px solid var(--sk-rim); border-radius: var(--sk-r); }
+.stu-take > div { flex: 1; min-width: 0; font-size: 12px; } .stu-take > div svg { display: block; width: 100%; height: 34px; fill: var(--sk-led); }
+.stu-play { width: 38px; height: 38px; margin: 4px; }

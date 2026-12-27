@@ -1,0 +1,78 @@
+/* A direct-drive club turntable seen from above. Everything is placed in % of its 453 x 353 mm chassis; text follows its width. */
+.tt { position: relative; width: 100%; container-type: inline-size; user-select: none; border-radius: 1.6cqw;
+  background:
+    linear-gradient(115deg, oklch(1 0 0 / 0.28), transparent 30%, oklch(0 0 0 / 0.07) 62%, oklch(1 0 0 / 0.12) 80%, oklch(0 0 0 / 0.09)),
+    repeating-linear-gradient(90deg, oklch(1 0 0 / 0.05) 0 1px, transparent 1px 3px, oklch(0 0 0 / 0.05) 3px 4px, transparent 4px 7px),
+    repeating-linear-gradient(90deg, oklch(0 0 0 / 0.045) 0 2px, transparent 2px 11px, oklch(1 0 0 / 0.045) 11px 12px, transparent 12px 17px),
+    linear-gradient(180deg, oklch(0.82 0.004 250), oklch(0.76 0.005 250));
+  box-shadow: inset 0 0 0 1px oklch(0.9 0.003 250 / 0.7), inset 0 2px 1px oklch(1 0 0 / 0.55), inset 0 -3px 3px oklch(0 0 0 / 0.4), 0 7px 0 oklch(0.25 0.006 250), 0 9px 2px oklch(0.12 0.005 250), 0 24px 36px oklch(0 0 0 / 0.65); }
+.tt > *, .tt-hand > * { position: absolute; }
+.tt-screw { width: 2.2%; aspect-ratio: 1; border-radius: 50%; background: linear-gradient(35deg, transparent 44%, oklch(0.2 0 0) 45% 55%, transparent 56%), radial-gradient(circle at 35% 30%, oklch(0.95 0 0), oklch(0.5 0.005 250)); box-shadow: 0 0 0 1px oklch(0.3 0.005 250 / 0.6); }
+.tt-well { border-radius: 50%; background: oklch(0.2 0.005 250); box-shadow: inset 0 5px 9px oklch(0 0 0 / 0.9), 0 1px 0 oklch(1 0 0 / 0.5); }
+.tt-platter { border-radius: 50%; background: radial-gradient(closest-side, oklch(0.16 0.004 250) 91%, oklch(0.3 0.005 250) 91.6%, oklch(0.42 0.006 250) 96%, oklch(0.24 0.005 250) 100%); box-shadow: 0 5px 12px oklch(0 0 0 / 0.75); }
+.tt-platter svg { will-change: transform; }
+.tt-rimlight, .tt-lamp { position: absolute; inset: 0; border-radius: 50%; }
+.tt-rimlight { background: conic-gradient(from 315deg, oklch(1 0 0 / 0.42), transparent 45deg, oklch(0 0 0 / 0.5) 130deg, transparent 180deg, oklch(1 0 0 / 0.2) 225deg, oklch(0 0 0 / 0.4) 290deg, oklch(1 0 0 / 0.42)); -webkit-mask: radial-gradient(closest-side, transparent 91%, #000 91.5%); mask: radial-gradient(closest-side, transparent 91%, #000 91.5%); }
+.tt-lamp { opacity: 0; background: radial-gradient(circle at 5% 77%, oklch(0.68 0.24 27 / 0.95), oklch(0.6 0.23 27 / 0.4) 12%, transparent 24%); -webkit-mask: radial-gradient(closest-side, transparent 90%, #000 91.5%); mask: radial-gradient(closest-side, transparent 90%, #000 91.5%); mix-blend-mode: screen; transition: opacity 0.4s; }
+.tt[data-run="1"] .tt-lamp { opacity: 1; }
+
+.tt-hand { border-radius: 50%; cursor: grab; touch-action: none; }
+.tt-hand:active { cursor: grabbing; }
+.tt-record { inset: 0; border-radius: 50%; will-change: transform; box-shadow: 0 0 0 1px oklch(0 0 0 / 0.8); }
+.tt-record canvas { display: block; width: 100%; height: 100%; border-radius: 50%; }
+.tt-record[data-empty] canvas { opacity: 0.55; }
+/* light on grooves: two thin fans on each side of the lamp, slightly coloured, that stay in place while the record turns */
+.tt-sheen { inset: 0; border-radius: 50%; pointer-events: none; mix-blend-mode: screen;
+  background: conic-gradient(from 0deg, transparent 18deg, oklch(0.7 0.05 250 / 0.12) 27deg, oklch(0.95 0.01 90 / 0.44) 37deg, oklch(0.75 0.05 60 / 0.14) 46deg, transparent 60deg, transparent 84deg, oklch(0.85 0.02 250 / 0.1) 96deg, transparent 108deg, transparent 198deg, oklch(0.7 0.05 250 / 0.1) 207deg, oklch(0.95 0.01 90 / 0.34) 217deg, oklch(0.75 0.05 60 / 0.12) 226deg, transparent 240deg, transparent 268deg, oklch(0.85 0.02 250 / 0.08) 278deg, transparent 290deg);
+  -webkit-mask: radial-gradient(closest-side, transparent 33.4%, #000 41%, #000 96%, transparent 99%); mask: radial-gradient(closest-side, transparent 33.4%, #000 41%, #000 96%, transparent 99%); }
+.tt-label { position: absolute; inset: 33.6%; display: flex; flex-direction: column; align-items: center; justify-content: space-between; overflow: hidden; padding: 4% 12% 5%; text-align: center; color: oklch(0.2 0.03 60); border-radius: 50%; background: radial-gradient(circle, transparent 38%, oklch(0 0 0 / 0.13) 39% 40%, transparent 41%), var(--paper); box-shadow: 0 0 0 0.35cqw oklch(0.08 0 0), inset 0 0 1.4cqw oklch(0 0 0 / 0.28); }
+.tt-label[data-side="A"] { --paper: oklch(0.86 0.07 225); }
+.tt-label[data-side="B"] { --paper: oklch(0.86 0.09 70); }
+.tt-label img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.tt-label b { white-space: nowrap; font-size: 1.7cqw; letter-spacing: 0.12em; }
+.tt-label em { position: absolute; left: 16%; top: 38%; font: 700 3.6cqw/1 var(--sk-font); }
+.tt-label span { display: -webkit-box; overflow: hidden; margin-top: auto; font: 600 1.45cqw/1.2 var(--sk-font); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.tt-label small { font-size: 1.1cqw; line-height: 1.7; white-space: nowrap; }
+.tt-label i { position: absolute; inset: 45.5%; border-radius: 50%; background: oklch(0.1 0 0); }
+.tt-spindle { inset: 48.6%; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, oklch(0.72 0.005 250) 45%, oklch(0.35 0.005 250)); box-shadow: 0.25cqw 0.4cqw 0.5cqw oklch(0 0 0 / 0.7); }
+
+.tt-arm { inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.tt-grip { pointer-events: auto; cursor: grab; touch-action: none; }
+.tt-ink { font: 700 4.4px var(--sk-font); letter-spacing: 0.06em; fill: oklch(0.15 0.01 250); }
+.tt-brand { font-size: 11px; letter-spacing: 0.08em; }
+
+.tt-strobe { left: 3.2%; top: 72%; width: 5.6%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 62% 40%, oklch(0.35 0.08 27), oklch(0.2 0.02 27) 40%, oklch(0.55 0.006 250) 44%, oklch(0.85 0.004 250) 62%, oklch(0.4 0.006 250)); box-shadow: 0 3px 5px oklch(0 0 0 / 0.5); }
+.tt[data-run="1"] .tt-strobe { background: radial-gradient(circle at 62% 40%, oklch(0.85 0.17 30), oklch(0.62 0.25 27) 34%, oklch(0.35 0.12 27) 42%, oklch(0.55 0.006 250) 46%, oklch(0.85 0.004 250) 62%, oklch(0.4 0.006 250)); }
+.tt :is(.tt-start, .tt-speeds button) { font-weight: 800; color: oklch(0.16 0.01 250); background: linear-gradient(180deg, oklch(0.93 0.003 250), oklch(0.76 0.005 250)); border-radius: 0.6cqw; box-shadow: 0 0 0 1px oklch(0.25 0.005 250), inset 0 1px 0 oklch(1 0 0 / 0.9), 0 3px 3px oklch(0 0 0 / 0.45); }
+.tt :is(.tt-start, .tt-speeds button):active { transform: translateY(1px); box-shadow: 0 0 0 1px oklch(0.25 0.005 250), inset 0 2px 4px oklch(0 0 0 / 0.4); }
+.tt :is(button, input):disabled { cursor: not-allowed; opacity: 0.75; }
+.tt-start { left: 2.4%; bottom: 3.4%; width: 8.4%; height: 10.6%; font-size: max(8px, 1.5cqw); line-height: 1.25; }
+.tt-speeds { left: 11.6%; bottom: 3.2%; display: flex; gap: 0.5cqw; }
+.tt-speeds button { min-width: 22px; min-height: 22px; width: 3.9cqw; height: 3cqw; font-size: max(9px, 1.35cqw); }
+.tt-speeds button[aria-pressed="true"] { background: linear-gradient(180deg, oklch(0.9 0.12 25), oklch(0.78 0.15 27)); }
+.tt :is(button, input):focus-visible { outline: 2px solid oklch(0.45 0.2 265); outline-offset: 2px; }
+/* the pitch fader: down is faster, as on the real one */
+.tt-pitch { --cap: url("/faders/noir-v-l.webp"); --cap-len: 3cqw; --cap-wide: 4.6cqw; --slot: 0.75cqw; direction: ltr; left: 93.8%; top: 54.5%; width: 4.6%; height: 39%; border-radius: 0.5cqw; background-color: oklch(0.3 0.006 250); box-shadow: inset 0 0 0 1px oklch(0.15 0 0), inset 0 2px 5px oklch(0 0 0 / 0.8), 0 1px 0 oklch(1 0 0 / 0.5); }
+.tt-quartz { left: 98.3%; top: 73.6%; width: 1.1%; aspect-ratio: 1; border-radius: 50%; background: oklch(0.3 0.05 150); box-shadow: 0 0 0 1px oklch(0.2 0 0); }
+.tt-quartz[data-on] { background: oklch(0.88 0.24 145); box-shadow: 0 0 0 1px oklch(0.2 0 0), 0 0 6px oklch(0.8 0.24 145); }
+
+/* the mixer between them */
+.ttm { display: flex; flex-direction: column; gap: 10px; padding: 12px 10px; color: oklch(0.94 0.005 250); background: repeating-linear-gradient(90deg, oklch(1 0 0 / 0.018) 0 1px, transparent 1px 4px), linear-gradient(180deg, oklch(0.31 0.006 250), oklch(0.2 0.006 250)); border-radius: 8px; box-shadow: inset 0 0 0 1px oklch(0.48 0.006 250), inset 0 2px 0 oklch(1 0 0 / 0.12), 0 7px 0 oklch(0.13 0.005 250), 0 22px 32px oklch(0 0 0 / 0.6); }
+.ttm-strips { display: grid; grid-template-columns: 1fr auto auto 1fr; gap: 6px; }
+.ttm-strip { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.ttm-strip > b { font-size: 13px; }
+.ttm-strip > input { height: 130px; }
+.ttm-cross { padding: 10px 8px 6px; background: oklch(0.13 0.005 250); border-radius: 6px; box-shadow: inset 0 2px 6px oklch(0 0 0 / 0.8), 0 1px 0 oklch(1 0 0 / 0.08); }
+@media (prefers-reduced-motion: reduce) { .tt-lamp { transition: none; } }
+
+/* the same record on a Console deck: a knurled aluminium grip, a ring lit up to the place in the song */
+.jog { position: relative; flex: none; width: 9rem; aspect-ratio: 1; border-radius: 50%; container-type: inline-size; user-select: none;
+  background: radial-gradient(closest-side, oklch(0.1 0 0) 86%, transparent 86.5%), radial-gradient(closest-side, transparent 97%, oklch(0 0 0 / 0.6)), repeating-conic-gradient(oklch(0.3 0.005 250) 0 1.5deg, oklch(0.62 0.006 250) 1.5deg 3deg);
+  box-shadow: 0 0 0 1px #000, inset 0 2px 2px oklch(1 0 0 / 0.35), 0 6px 14px oklch(0 0 0 / 0.65); }
+.jog > .tt-hand { position: absolute; inset: 10%; }
+.jog-ring { position: absolute; inset: 7.6%; border-radius: 50%; background: conic-gradient(var(--deck) var(--at), oklch(0.28 0.005 250) 0); }
+.jog .tt-hand { box-shadow: 0 0 0 1px #000; }
+.jog-mark { position: absolute; left: 49.1%; top: 1.5%; width: 1.8%; height: 9%; border-radius: 1px; background: oklch(0.96 0.01 95); }
+.jog .tt-label { inset: 31%; justify-content: center; padding: 0; }
+.jog .tt-label strong { font: 700 15cqw/1 var(--sk-font); }
+.jog .tt-spindle { inset: 47.6%; }

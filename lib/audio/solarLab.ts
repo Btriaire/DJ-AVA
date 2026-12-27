@@ -10,6 +10,7 @@ import { JamModule, jamChanged, type PadDef } from "./jamModules";
 import { Riser } from "./jamVoices";
 import { envelope, levelAt, percentile } from "./jamPrecision";
 import { chordAt, jamScale, nextGrid, onJamTick, songToCtx, spb, voiceLead } from "./stemJam";
+import { perEngine } from "./perEngine";
 
 export type DroneWave = "pur" | "chaud" | "riche";
 const OSC: Record<DroneWave, OscillatorType> = { pur: "sine", chaud: "triangle", riche: "sawtooth" };
@@ -393,11 +394,11 @@ export class SolarLab extends JamModule {
 
   pads(): PadDef[] {
     return [
-      { id: "play", label: "JOUE", sub: "la nappe", mode: "toggle", run: this.play.bind(this), isOn: () => this.playing },
-      { id: "gel", label: "GEL", sub: "fige le son", mode: "toggle", run: this.gel.bind(this), isOn: () => this.gelOn },
-      { id: "breath", label: "SOUFFLE", sub: "ouvre et monte", mode: "hold", run: this.breath.bind(this) },
-      { id: "drop", label: "DROP", sub: "coupe, revient sur la mesure", mode: "hold", run: this.drop.bind(this) },
-      { id: "rise", label: "MONTÉE", sub: `${this.riserBars} mesures`, mode: "hold", run: this.rise.bind(this) }
+      { id: "play", label: "Joue", sub: "la nappe", mode: "toggle", run: this.play.bind(this), isOn: () => this.playing },
+      { id: "gel", label: "Gel", sub: "fige le son", mode: "toggle", run: this.gel.bind(this), isOn: () => this.gelOn },
+      { id: "breath", label: "Souffle", sub: "ouvre et monte", mode: "hold", run: this.breath.bind(this) },
+      { id: "drop", label: "Drop", sub: "coupe, revient sur la mesure", mode: "hold", run: this.drop.bind(this) },
+      { id: "rise", label: "Montée", sub: `${this.riserBars} mesures`, mode: "hold", run: this.rise.bind(this) }
     ];
   }
 
@@ -424,27 +425,7 @@ export class SolarLab extends JamModule {
   }
 }
 
-const solarCache = new WeakMap<DJEngine, SolarLab>();
-export function solarLab(engine: DJEngine): SolarLab {
-  if (!solarCache.has(engine)) {
-    const m = new SolarLab(engine);
-    try {
-      const saved = localStorage.getItem("djsynth.solar.v1");
-      if (saved) {
-        m.restore(JSON.parse(saved));
-      }
-    } catch { /* first launch or storage blocked: the defaults stay */ }
-    solarCache.set(engine, m);
-    let last = "";
-    setInterval(() => {
-      const now = JSON.stringify(m.snapshot());
-      if (now === last) return;
-      last = now;
-      try { localStorage.setItem("djsynth.solar.v1", now); } catch { /* storage blocked: the settings last the session */ }
-    }, 2000);
-  }
-  return solarCache.get(engine)!;
-}
+export const solarLab = perEngine((engine) => new SolarLab(engine), "djsynth.solar.v1");
 
 // runnable check: the tonic drone and the OUVERTURE range
 export function solarTest(): void {

@@ -53,8 +53,8 @@ export function SessionStrip({
   return (
     <div className="hw-panel flex flex-col gap-1.5 p-2">
       <div className="flex items-center gap-2">
-        <div className="text-[10px] font-bold uppercase tracking-[0.25em] text-neutral-500">
-          SESSION
+        <div className="hw-cap">
+          Session
         </div>
         <div className="text-[10px] text-neutral-400">
           {sounds.length} sons
@@ -62,12 +62,12 @@ export function SessionStrip({
         <div className="text-[10px] text-neutral-500 ml-auto">
           Tout est un son : clique pour l&apos;ouvrir dans l&apos;éditeur.
         </div>
-        <button
-          className={`hw-btn px-2 py-1 text-[11px] font-bold ${clearConfirm ? "text-red-500" : ""}`}
+        <button data-danger={clearConfirm || undefined}
+          className={`hw-btn px-2`}
           onClick={handleClear}
           disabled={sounds.length === 0}
         >
-          {clearConfirm ? "SÛR ?" : "VIDER"}
+          {clearConfirm ? "Sûr ?" : "Vider"}
         </button>
       </div>
 
@@ -85,14 +85,13 @@ export function SessionStrip({
                 boxShadow:
                   s.id === curId
                     ? `0 0 0 1px ${color}, 0 0 10px ${color}55`
-                    : undefined,
-              }}
+                    : undefined }}
               onClick={() => onSelect(s.id)}
             >
               <div className="text-[11px] font-bold truncate" style={{ color: s.id === curId ? color : undefined }}>
                 {s.name}
               </div>
-              <div className="text-[9px] text-neutral-400">
+              <div className="text-[10px] text-neutral-400">
                 {KIND_FR[s.kind]}
                 {" · "}
                 {formatDuration(s.buf)}
@@ -103,12 +102,12 @@ export function SessionStrip({
                   </>
                 ) : null}
                 {savedIds.has(s.id) ? (
-                  <span className="text-emerald-400"> · SAUVÉ</span>
+                  <span className="text-ok"> · Sauvé</span>
                 ) : null}
               </div>
               <div className="flex gap-1 mt-auto">
                 <button
-                  className="hw-btn px-1.5 py-0.5 text-[10px] font-bold"
+                  className="hw-btn px-1.5"
                   onClick={(e) => {
                     e.stopPropagation();
                     onPlay(s);
@@ -118,14 +117,14 @@ export function SessionStrip({
                   ▶
                 </button>
                 <button
-                  className="hw-btn px-1.5 py-0.5 text-[10px] font-bold"
+                  className="hw-btn px-1.5"
                   onClick={(e) => {
                     e.stopPropagation();
                     onRemove(s.id);
                   }}
                   title="Retirer de la session"
                 >
-                  ✕
+                  ×
                 </button>
               </div>
             </div>

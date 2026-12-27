@@ -2,9 +2,10 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { RamOptimizer } from "@/components/RamOptimizer";
+import { audioMemoryLine } from "@/lib/memoryPlan";
 import { MEM_PROFILE_LABEL, freeMemoryNow, getMemSnap, setMemProfile, startMemoryGovernor, subscribeMem, type MemProfile } from "@/lib/memoryGovernor";
 
-const COLOR = { ok: "#34d399", warn: "#ffcc00", critical: "#ef4444" } as const;
+const COLOR = { ok: "var(--sk-ok)", warn: "var(--sk-warn)", critical: "var(--sk-bad)" } as const;
 
 export function MemoryGauge() {
   const snap = useSyncExternalStore(subscribeMem, getMemSnap, () => null);
@@ -17,8 +18,9 @@ export function MemoryGauge() {
   const totalGB = snap.usedMB / 1024;
   const value = totalGB < 1 ? `${snap.usedMB} Mo` : `${totalGB.toFixed(1).replace(".", ",")} Go`;
   const color = COLOR[snap.level];
-  const detail =
-    snap.level === "critical"
+  const detail = snap.macShort
+    ? "Le Mac manque de mémoire à cause d'autres programmes : DJSynth rend ce qu'il peut (le bouton RAM+ les ferme)."
+    : snap.level === "critical"
       ? "Mémoire presque pleine : les tâches lourdes (stems, analyse de la radio) sont ralenties."
       : snap.level === "warn"
         ? "Mémoire élevée : DJSynth libère ce qu'il peut tout seul."
@@ -35,14 +37,15 @@ export function MemoryGauge() {
     <span className="inline-flex items-center gap-1">
       <button
         onClick={handleClick}
-        className="hw-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-bold"
-        style={{ ["--led" as string]: color, color }}
-        title={`${detail} DJSynth : appli ${snap.appMB} Mo, serveur et outils ${snap.serverMB} Mo, sur ${Math.round(snap.totalMB / 1024)} Go de mémoire. Limites (${MEM_PROFILE_LABEL[snap.profile]}) : alerte ${snap.warnMB} Mo, critique ${snap.criticalMB} Mo. Libéré automatiquement ${snap.autoFrees} fois. Clic : libérer maintenant.`}
+        className="hw-btn inline-flex items-center gap-1.5 px-2.5"
+        style={{ ["--led" as string]: color }}
+        title={`${detail} DJSynth : appli ${snap.appMB} Mo${audioMemoryLine(snap.audioMB) ? ` (${audioMemoryLine(snap.audioMB)})` : ""}, serveur et outils ${snap.serverMB} Mo, sur ${Math.round(snap.totalMB / 1024)} Go de mémoire. Limites (${MEM_PROFILE_LABEL[snap.profile]}) : alerte ${snap.warnMB} Mo, critique ${snap.criticalMB} Mo. Libéré automatiquement ${snap.autoFrees} fois. Clic : libérer maintenant.`}
       >
+        <i aria-hidden className="hw-lamp" data-on />
         {isFreeing ? "Libéré" : `MÉM ${value}${snap.level === "critical" ? " · éco" : ""}`}
       </button>
       <select
-        className="hw-btn px-1.5 py-1.5 text-[11px] font-bold"
+        className="hw-btn px-1.5"
         value={snap.profile}
         onChange={(e) => setMemProfile(e.target.value as MemProfile)}
         aria-label="Mémoire allouée à DJSynth"

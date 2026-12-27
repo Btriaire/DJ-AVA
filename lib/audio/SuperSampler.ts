@@ -390,6 +390,9 @@ export class SuperSampler {
     };
     source.start(0, sliceStart);
     source.stop(this.ctx.currentTime + (sliceEnd - sliceStart));
+    // kept until it ends, so stopAll (Arrêter, a mode change) silences a slice too, a whole song heard by Écouter included
+    this.slices.add(source);
+    source.onended = () => { this.slices.delete(source); };
   }
 
   playStep(note: number, lengthSec: number, when: number, velocity: number = 1): void {
@@ -423,8 +426,12 @@ export class SuperSampler {
     source.stop(endTime);
   }
 
+  private slices = new Set<AudioBufferSourceNode>();
+
   stopAll(): void {
     const now = this.ctx.currentTime;
+    this.slices.forEach((src) => { try { src.stop(now + 0.005); } catch { /* already ended */ } });
+    this.slices.clear();
     this.voices.forEach(voice => {
       voice.gain.gain.cancelScheduledValues(now);
       voice.gain.gain.setValueAtTime(voice.gain.gain.value, now);
@@ -463,31 +470,14 @@ export class SuperSampler {
     source.start(0, range.start * range.buffer.duration);
     source.stop(regionDuration);
 
-    const merger = offlineCtx.createChannelMerger(2);
-    if (range.buffer.numberOfChannels === 1) {
-      gain.connect(merger, 0, 0);
-      gain.connect(merger, 0, 1);
-    } else {
-      gain.connect(merger, 0, 0);
-      gain.connect(merger, 1, 1);
-    }
-
-    const analyser = offlineCtx.createAnalyser();
-    analyser.fftSize = 2048;
-    analyser.smoothingTimeConstant = 0.6;
-    merger.connect(analyser);
-
     const limiter = offlineCtx.createDynamicsCompressor();
     limiter.threshold.value = -1;
     limiter.knee.value = 0;
     limiter.ratio.value = 20;
     limiter.attack.value = 0.002;
     limiter.release.value = 0.08;
-    analyser.connect(limiter);
-
-    const out = offlineCtx.createGain();
-    limiter.connect(out);
-    out.connect(offlineCtx.destination);
+    gain.connect(limiter);
+    limiter.connect(offlineCtx.destination);
 
     const renderedBuffer = await offlineCtx.startRendering();
 

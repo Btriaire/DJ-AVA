@@ -1,10 +1,9 @@
-"""Notes MIDI des stems. Usage: midi_notes.py <dossier des stems> -> JSON sur stdout.
+"""Notes MIDI des stems. Usage: midi_notes.py <dossier des stems> -> JSON sur stdout ; midi_notes.py test.
 basic-pitch (other, bass) puis nettoyage; batterie: attaques SuperFlux classées grosse caisse / caisse claire / charley;
 accordage du morceau (centièmes de demi-ton)."""
 import contextlib, json, os, sys, warnings
 warnings.filterwarnings("ignore")
 import numpy as np, librosa
-from basic_pitch.inference import predict
 
 d = sys.argv[1]
 def wav(name):
@@ -35,7 +34,32 @@ def clean(ev, mono):
         merged = out
     return merged
 
+def octaves(path, found, tuning):
+    """basic-pitch lit parfois une basse une octave trop haut. La vraie note est en dessous quand le son porte les
+    harmoniques impaires de l'octave du bas (mesuré : 0,11 au plus pour une note juste, 0,3 à 1 pour une fausse)."""
+    y, sr = librosa.load(path, sr=11025, mono=True)
+    out = []
+    for s, e, p, a in found:
+        x, f = y[int((s + 0.02) * sr):int(min(e, s + 0.5) * sr)], 440 * 2 ** ((p + tuning - 69) / 12) * 65536 / sr
+        if p >= 33 and len(x) >= 0.08 * sr:
+            power = np.abs(np.fft.rfft(x * np.hanning(len(x)), 65536)) ** 2
+            top = lambda k: float(power[int(f * k * 0.96):int(f * k * 1.04) + 1].max())
+            if top(0.5) + top(1.5) + top(2.5) > 0.15 * (top(1) + top(2) + top(3)): p -= 12
+        out.append([s, e, p, a])
+    return out
+
+def self_test():
+    import soundfile, tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        path, t = os.path.join(tmp, "bass.wav"), np.arange(11025) / 11025
+        for played, read, kept in ((33, 45, 33), (45, 45, 45), (28, 40, 28), (40, 40, 40), (57, 57, 57)):  # joué, lu, attendu
+            f = 440 * 2 ** ((played - 69) / 12)
+            soundfile.write(path, sum(np.sin(2 * np.pi * f * k * t) / k for k in range(1, 7)) * 0.3, 11025)
+            assert octaves(path, [[0.0, 1.0, read, 0.8]], 0)[0][2] == kept, (played, read)
+    print("midi_notes ok")
+
 def notes(path, fmin, fmax, mono):
+    from basic_pitch.inference import predict  # long à charger : seulement s'il sert
     with contextlib.redirect_stdout(sys.stderr):  # basic-pitch bavarde sur stdout
         _, _, ev = predict(path, minimum_frequency=fmin, maximum_frequency=fmax, onset_threshold=0.5, frame_threshold=0.3, minimum_note_length=80)
     raw = [[float(s), float(e), int(p), float(a)] for s, e, p, a, *_ in ev if a >= 0.3]
@@ -160,8 +184,20 @@ def nmf_drum_hits(path):
 
     return merged_hits
 
+if d == "test":
+    self_test()
+    sys.exit()
+
+old = {}
+if os.path.exists(os.path.join(d, "notes.json")):
+    with open(os.path.join(d, "notes.json")) as f: old = json.load(f)
+if old.get("rev", 0) >= 5:  # rev 6 only puts the bass at its octave: two seconds instead of a minute
+    if old["rev"] == 5 and old.get("bass") and wav("bass"): old["bass"] = octaves(wav("bass"), old["bass"], old.get("tuning", 0))
+    print(json.dumps({**old, "rev": 6}, separators=(",", ":")))
+    sys.exit()
+
 # with 6 stems guitar and piano carry the chords: their notes join "other"
-out = {"version": 1, "rev": 5}
+out = {"version": 1, "rev": 6}
 other_notes = []
 if wav("other"): other_notes.extend(notes(wav("other"), 60, 2000, False))
 if wav("guitar"): other_notes.extend(notes(wav("guitar"), 60, 2000, False))
@@ -177,4 +213,5 @@ ref = wav("other") or wav("bass")
 if ref:  # accordage: écart au la 440 en demi-tons (± 0,5)
     y, sr = librosa.load(ref, sr=22050, mono=True, duration=180)
     out["tuning"] = round(float(librosa.estimate_tuning(y=y, sr=sr)), 2)
+if out.get("bass"): out["bass"] = octaves(wav("bass"), out["bass"], out.get("tuning", 0))
 print(json.dumps(out, separators=(",", ":")))

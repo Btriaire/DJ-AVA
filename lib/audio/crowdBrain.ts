@@ -33,12 +33,6 @@ export function talkDuck(talking: boolean): number {
     return talking ? 0.35 : 1;
 }
 
-export function buildGain(secondsToPeak: number, lead: number): number {
-    if (lead <= 0 || secondsToPeak > lead) return 0;
-    const gain = 0.15 + 0.85 * (1 - secondsToPeak / lead);
-    return Math.max(0, Math.min(1, gain));
-}
-
 // Fonction pour choisir un indice différent de last
 export function variedIndex(n: number, last: number, r: number): number {
   if (n <= 1) return 0;

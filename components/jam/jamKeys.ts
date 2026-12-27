@@ -2,7 +2,8 @@
 // 1-6 Bass Lab, Q-row Vox FX (with Shift: the vocal chops), A-row the Synth chords, Z-row Beat Lab fills.
 // K L ; ' O P [ ] / . : Voix du morceau (syllabes, bégaiement, écho de fin)
 // pavé numérique : Batterie du morceau (7 8 9 / 4 5 6 / 1 2 3 / 0 .)
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useHeldKeys } from "../heldKeys";
 import type { DJEngine } from "@/lib/audio/engine";
 import { jamModules, type PadDef } from "@/lib/audio/jamModules";
 import { drumLab } from "@/lib/audio/drumLab";
@@ -48,10 +49,8 @@ export function useJamKeysEnabled(): [boolean, (v: boolean) => void] {
 }
 
 export function useJamKeys(engine: DJEngine, enabled: boolean) {
-  useEffect(() => {
-    if (!enabled) return;
+  useHeldKeys(enabled, (e) => {
     const m = jamModules(engine);
-    const held = new Map<string, { press: (id: string, on: boolean, list?: PadDef[]) => void; id: string; list: PadDef[] }>();
     const find = (code: string, shift: boolean) => {
       const at = (row: string[], mod: { press: (id: string, on: boolean, list?: PadDef[]) => void }, list: PadDef[]) => {
         const i = row.indexOf(code);
@@ -65,26 +64,10 @@ export function useJamKeys(engine: DJEngine, enabled: boolean) {
       if (KEY_ROWS.voiceChop.includes(code)) return at(KEY_ROWS.voiceChop, voiceChop(engine), voiceChop(engine).pads());
       return at(KEY_ROWS.bass, m.bass, m.bass.pads()) ?? at(KEY_ROWS.vox, m.vox, m.vox.pads()) ?? at(KEY_ROWS.synth, m.synth, m.synth.pads()) ?? at(KEY_ROWS.beat, m.beat, m.beat.pads());
     };
-    const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
-    const down = (e: KeyboardEvent) => {
-      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing(e.target) || held.has(e.code)) return;
-      const hit = find(e.code, e.shiftKey);
-      if (!hit) return;
-      e.preventDefault();
-      held.set(e.code, hit);
-      hit.press(hit.id, true, hit.list);
-    };
-    const up = (e: KeyboardEvent) => {
-      const hit = held.get(e.code);
-      if (!hit) return;
-      held.delete(e.code);
-      hit.press(hit.id, false, hit.list);
-    };
-    // leaving the window releases every held pad (a key let go elsewhere would stay stuck)
-    const blur = () => { held.forEach((h) => h.press(h.id, false, h.list)); held.clear(); };
-    window.addEventListener("keydown", down);
-    window.addEventListener("keyup", up);
-    window.addEventListener("blur", blur);
-    return () => { blur(); window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); window.removeEventListener("blur", blur); };
-  }, [engine, enabled]);
+    const hit = find(e.code, e.shiftKey);
+    if (!hit) return;
+    if (e.repeat) return true;
+    hit.press(hit.id, true, hit.list);
+    return () => hit.press(hit.id, false, hit.list);
+  });
 }

@@ -37,10 +37,9 @@ export function CdPlayerFace({ deck, color, side, trackNo, trackCount, nextName,
       style={{
         background:
           "linear-gradient(180deg, #26262a 0%, #17171a 40%, #0c0c0e 100%)",
-        border: "1px solid #000",
+        border: "1px solid var(--sk-rim)",
         boxShadow:
-          "inset 0 1px 0 rgba(255,255,255,0.10), inset 0 -2px 8px rgba(0,0,0,0.7), 0 6px 16px rgba(0,0,0,0.55)",
-      }}
+          "inset 0 1px 0 rgba(255,255,255,0.10), inset 0 -2px 8px rgba(0,0,0,0.7), 0 6px 16px rgba(0,0,0,0.55)" }}
     >
       <style>{`@keyframes cdspin { to { transform: rotate(360deg); } }`}</style>
 
@@ -51,9 +50,8 @@ export function CdPlayerFace({ deck, color, side, trackNo, trackCount, nextName,
           className="relative h-28 w-28 shrink-0 overflow-hidden rounded-full"
           style={{
             background: "radial-gradient(circle at 50% 42%, #33333a 0%, #17171a 55%, #050505 100%)",
-            border: "2px solid #000",
-            boxShadow: "inset 0 0 14px rgba(0,0,0,0.9), 0 0 0 3px #0a0a0a, 0 2px 6px rgba(0,0,0,0.6)",
-          }}
+            border: "2px solid var(--sk-rim)",
+            boxShadow: "inset 0 0 14px rgba(0,0,0,0.9), 0 0 0 3px #0a0a0a, 0 2px 6px rgba(0,0,0,0.6)" }}
         >
           {/* iridescent data surface */}
           <div
@@ -61,8 +59,7 @@ export function CdPlayerFace({ deck, color, side, trackNo, trackCount, nextName,
             style={{
               background: `conic-gradient(from 0deg, ${color}33 0deg, transparent 35deg, ${color}55 80deg, transparent 130deg, ${color}33 180deg, transparent 230deg, ${color}55 290deg, ${color}33 360deg)`,
               animation: playing ? "cdspin 1.8s linear infinite" : "none",
-              opacity: loaded ? 1 : 0.3,
-            }}
+              opacity: loaded ? 1 : 0.3 }}
           />
           {/* subtle concentric grooves */}
           <div
@@ -74,12 +71,11 @@ export function CdPlayerFace({ deck, color, side, trackNo, trackCount, nextName,
             className="absolute left-1/2 top-1/2 h-7 w-7 -translate-x-1/2 -translate-y-1/2 rounded-full"
             style={{
               background: "radial-gradient(circle at 45% 40%, #2a2a2e, #050505)",
-              boxShadow: `0 0 10px ${color}77, inset 0 0 3px #000, 0 0 0 2px #0a0a0a`,
-            }}
+              boxShadow: `0 0 10px ${color}77, inset 0 0 3px #000, 0 0 0 2px #0a0a0a` }}
           />
           <div
             className="absolute left-1/2 top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full"
-            style={{ background: "#050505", boxShadow: "inset 0 0 2px #000" }}
+            style={{ background: "var(--sk-well)", boxShadow: "inset 0 0 2px #000" }}
           />
         </div>
 
@@ -87,16 +83,15 @@ export function CdPlayerFace({ deck, color, side, trackNo, trackCount, nextName,
         <div
           className="flex min-w-0 flex-1 flex-col justify-center gap-1.5 rounded-lg px-3 py-2"
           style={{
-            background: "linear-gradient(180deg, #0a0f0a 0%, #060906 100%)",
-            boxShadow: "inset 0 0 0 1px #1a2a1a, inset 0 2px 10px rgba(0,0,0,0.8)",
-          }}
+            background: "var(--sk-well)",
+            boxShadow: "inset 0 0 0 1px #1a2a1a, inset 0 2px 10px rgba(0,0,0,0.8)" }}
         >
           <div className="flex items-center gap-2">
             <span
-              className="rounded px-1.5 py-0.5 text-[10px] font-black uppercase leading-none"
-              style={{ background: color, color: "#0a0a0a" }}
+              className="rounded px-1.5 py-0.5 text-[11px] font-bold leading-none"
+              style={{ background: color, color: "var(--sk-on)" }}
             >
-              DECK {side}
+              Deck {side}
             </span>
             {typeof trackNo === "number" && typeof trackCount === "number" && trackCount > 0 && (
               <span className="font-mono text-[10px] text-neutral-500">
@@ -124,7 +119,7 @@ export function CdPlayerFace({ deck, color, side, trackNo, trackCount, nextName,
 
           <div
             className="truncate font-mono text-base font-bold leading-tight"
-            style={{ color, textShadow: `0 0 8px ${color}, 0 0 2px ${color}` }}
+            style={{ color }}
             title={deck.name || undefined}
           >
             {playing ? "▶ " : loaded ? "❚❚ " : ""}
@@ -135,17 +130,17 @@ export function CdPlayerFace({ deck, color, side, trackNo, trackCount, nextName,
           <div className="h-2 w-full overflow-hidden rounded-full bg-black/70" style={{ boxShadow: "inset 0 0 0 1px #1a2a1a" }}>
             <div
               className="h-full rounded-full transition-[width] duration-300 ease-linear"
-              style={{ width: `${pct}%`, background: color, boxShadow: `0 0 6px ${color}` }}
+              style={{ width: `${pct}%`, background: color }}
             />
           </div>
 
           <div className="flex items-center justify-between font-mono text-[11px]">
-            <span style={{ color, textShadow: `0 0 4px ${color}` }}>{fmt(pos)}</span>
+            <span style={{ color }}>{fmt(pos)}</span>
             <span className="text-neutral-600">-{fmt(remain)}</span>
           </div>
 
           <div className="flex items-center gap-1.5 truncate font-mono text-[10px] text-neutral-500">
-            <span className="font-bold" style={{ color: nextName ? "#facc15" : "#4a4a4a" }}>⏭ SUIVANT</span>
+            <span className={`font-bold ${nextName ? "text-led" : "text-soft"}`}>Suivant</span>
             <span className="truncate">{nextName || "—"}</span>
           </div>
         </div>

@@ -1,8 +1,9 @@
 "use client";
+import { FxIcon } from "./hw/FxIcon";
 import { useRef, useState } from "react";
 import { DJEngine } from "@/lib/audio/engine";
 import { FX_LIST, FxName } from "@/lib/audio/FXRack";
-import { Knob } from "./Knob";
+import { HwKnob as Knob } from "./hw/HwKnob";
 import { useFrameLoop } from "./frameLoop";
 
 interface Props {
@@ -10,13 +11,13 @@ interface Props {
   tick: number;
 }
 
-const BOSS_FX_COLOR = "#ffcc00";
+const BOSS_FX_COLOR = "var(--sk-led)";
 const KNOB_FX: FxName[] = ["echo", "reverb", "phaser", "crush"];
 const KNOB_LABELS: Partial<Record<FxName, string>> = {
-  echo: "ÉCHO",
-  reverb: "RÉVERB",
-  phaser: "PHASER",
-  crush: "CRUSH"
+  echo: "Écho",
+  reverb: "Réverb",
+  phaser: "Phaser",
+  crush: "Crush"
 };
 
 function fmtTC(sec: number) {
@@ -104,34 +105,34 @@ export function BossFxPanel({ engine, tick }: Props) {
   const { date, time } = fmtClock(clockRef.current);
 
   return (
-    <div ref={rootRef} className="zoom-zone hw-screwed boss-panel boss-panel-v flex w-full flex-col items-stretch gap-2 p-2.5">
+    <div ref={rootRef} className="zoom-zone flex w-full flex-col items-stretch gap-2 p-2.5">
       <div className="flex flex-col items-start gap-1.5 pt-3">
-        <div className="boss-logo">BOSS</div>
+        <div className="hw-cap">Boss Master FX</div>
         <div className="flex flex-wrap items-center gap-1">
           <button
-            className={`boss-tbtn boss-tbtn-play ${playing ? "boss-tbtn-on" : ""}`}
+            className={`hw-btn px-2.5 ${playing ? "hw-btn-on" : ""}`}
             onClick={() => {
               engine.togglePlayAll();
               rerender();
             }}
             title="Lecture / pause des deux decks"
           >
-            LECTURE
+            Lecture
           </button>
           <button
-            className={`boss-tbtn boss-tbtn-rec ${recording ? "boss-tbtn-rec-on" : ""}`}
+            className={`hw-btn px-2.5 ${recording ? "hw-btn-on" : ""}`}
             // eslint-disable-next-line react-hooks/immutability -- objet audio externe mutable, hors état React
             onClick={toggleRec}
             title="Enregistrer le mix (WAV)"
           >
-            ENREG.
+            Enreg.
           </button>
           <button
-            className="boss-tbtn boss-tbtn-cut"
+            className="hw-btn px-2.5"
             onClick={cutAllFx}
             title="Couper tous les effets"
           >
-            TOUT COUPER
+            Tout couper
           </button>
         </div>
       </div>
@@ -140,29 +141,29 @@ export function BossFxPanel({ engine, tick }: Props) {
         Touche un effet pour l&apos;activer (niveau 60 %) ou le couper. Sélectionne-le pour régler son niveau.
       </div>
 
-      <div className="boss-screen relative flex flex-col">
+      <div className="hw-screen relative flex flex-col">
         <div className="flex items-center justify-between border-b border-white/10 px-2 py-1 text-neutral-300">
-          <div className="font-mono text-[8px] leading-tight text-neutral-400">
+          <div className="font-mono text-[10px] leading-tight text-neutral-400">
             <div>{date}</div>
             <div>{time}</div>
           </div>
           <div className="flex items-center gap-1 font-mono text-xs font-bold tabular-nums">
-            <span className={`boss-recdot ${recording ? "boss-recdot-on" : ""}`} />
-            <span className={recording ? "text-red-400" : "text-neutral-200"}>
+            <i aria-hidden="true" className="hw-lamp" data-on={recording || undefined} style={{ ["--led" as string]: "var(--sk-bad)" }} />
+            <span className={recording ? "text-bad" : "text-neutral-200"}>
               {fmtTC(recSec)}
             </span>
           </div>
         </div>
 
         <div className="flex h-20 items-stretch gap-[3px] px-2 py-1.5">
-          <div className="flex flex-col justify-between py-[2px] pr-0.5 font-mono text-[6px] text-neutral-600">
+          <div className="flex flex-col justify-between py-[2px] pr-0.5 font-mono text-[10px] text-neutral-600">
             {SCALE.map((s) => (
               <span key={s}>{s}</span>
             ))}
           </div>
           {meters.map((lvl, i) => (
-            <div key={i} className="boss-meter relative flex-1">
-              <div className="boss-meter-fill" style={{ height: `${Math.min(100, lvl * 135)}%` }} />
+            <div key={i} className="overflow-hidden rounded-[1px] bg-lane relative flex-1">
+              <div className="absolute inset-x-0 bottom-0 bg-led" style={{ height: `${Math.min(100, lvl * 135)}%` }} />
               {SCALE.slice(1, -1).map((_, k) => (
                 <div
                   key={k}
@@ -174,10 +175,9 @@ export function BossFxPanel({ engine, tick }: Props) {
           ))}
         </div>
 
-        <div className="grid grid-cols-3 gap-1 border-t border-white/10 px-2 py-1.5">
+        <div className="grid grid-cols-3 gap-0.5 border-t border-line px-1 py-1.5">
           {FX_LIST.map((fx) => {
             const on = engine.getMasterFx(fx.id) > 0.001;
-            const isSelected = selectedFx === fx.id;
             return (
               <button
                 key={fx.id}
@@ -186,13 +186,13 @@ export function BossFxPanel({ engine, tick }: Props) {
                   e.preventDefault();
                   setSelectedFx(fx.id);
                 }}
-                className={`boss-fxicon ${isSelected ? "border border-white" : ""}`}
-                style={on ? { backgroundColor: BOSS_FX_COLOR, color: "#111" } : undefined}
+                aria-pressed={on}
+                className={`hw-pad flex h-12 flex-col items-center justify-center gap-0.5 text-[10px] font-bold tracking-tight ${selectedFx === fx.id ? "outline-2 outline-offset-1 outline-ink" : ""}`}
+                style={{ ["--rgb" as string]: BOSS_FX_COLOR }}
                 title={fx.title}
               >
-                <span className="text-sm leading-none">{fx.glyph}</span>
-                <span className="text-[7px] uppercase tracking-wide">{fx.label}</span>
-                <span className="text-[6px]">{on ? "ON" : "OFF"}</span>
+                <FxIcon id={fx.id} size={16} />
+                <span>{fx.label}</span>
               </button>
             );
           })}
@@ -207,23 +207,22 @@ export function BossFxPanel({ engine, tick }: Props) {
               <div className="text-xs text-neutral-400">{FX_LIST.find(f => f.id === selectedFx)?.title}</div>
             </div>
             <button
-              className="boss-tbtn boss-tbtn-cut"
+              className="hw-btn px-2.5"
               onClick={() => {
                 engine.setMasterFx(selectedFx, 0);
                 rerender();
               }}
             >
-              COUPER
+              Couper
             </button>
           </div>
           <Knob
-            label="NIVEAU"
+            label="Niveau"
             value={engine.getMasterFx(selectedFx)}
             min={0}
             max={1}
             defaultValue={0}
             size={40}
-            color={BOSS_FX_COLOR}
             format={(v) => `${Math.round(v * 100)}%`}
             onChange={(v) => {
               engine.setMasterFx(selectedFx, v);
@@ -234,7 +233,7 @@ export function BossFxPanel({ engine, tick }: Props) {
       )}
 
       <div className="border-t border-white/10 pt-2">
-        <div className="text-xs font-bold mb-1">RÉGLAGES RAPIDES</div>
+        <div className="hw-cap mb-1">Réglages rapides</div>
         <div className="grid grid-cols-2 gap-2">
           {KNOB_FX.map((id) => (
             <Knob
@@ -245,7 +244,6 @@ export function BossFxPanel({ engine, tick }: Props) {
               max={1}
               defaultValue={0}
               size={32}
-              color={BOSS_FX_COLOR}
               format={(v) => `${Math.round(v * 100)}%`}
               onChange={(v) => {
                 engine.setMasterFx(id, v);

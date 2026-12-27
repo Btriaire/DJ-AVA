@@ -1,0 +1,5 @@
+/* Radio-AVA: what the shared sheet (app/technic.css) does not have */
+.ra-cols { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
+.ra-moods { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; } .ra-mood { display: grid; gap: 2px; padding: 10px 14px; text-align: left; } .ra-mood b { font-size: 14px; } .ra-mood span { font-size: 13px; font-weight: 400; line-height: 1.35; }
+.ra-all > summary { padding: 14px; font-size: 14px; font-weight: 700; cursor: pointer; } .ra-all > summary span { margin-left: 8px; font-weight: 400; color: var(--sk-soft); } .ra-all > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 0 14px 14px; }
+@media (max-width: 1100px) { .ra-cols { grid-template-columns: minmax(0, 1fr); } }

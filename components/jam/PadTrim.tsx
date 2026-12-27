@@ -1,7 +1,8 @@
 "use client";
-import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { FULL, REPEATS, isFull, snapTrim, type Repeats, type Trim } from "@/lib/audio/padTrim";
 
+const LEN = 10; // a cap, along the slot
 // The thin slider under a pad: the left handle makes the pad start later, the right one makes it end sooner.
 // Drag anywhere on it (the nearest handle follows), arrows on a handle move it one step, double-click resets.
 export function PadTrim({ value, steps, color, label, onChange }: { value: Trim; steps: number; color: string; label: string; onChange: (t: Trim) => void }) {
@@ -11,7 +12,7 @@ export function PadTrim({ value, steps, color, label, onChange }: { value: Trim;
 
   const frac = (e: PointerEvent) => {
     const r = track.current!.getBoundingClientRect();
-    return Math.min(1, Math.max(0, (e.clientX - r.left) / Math.max(1, r.width)));
+    return Math.min(1, Math.max(0, (e.clientX - r.left - LEN / 2) / Math.max(1, r.width - LEN)));
   };
   const move = (h: 0 | 1, x: number) => {
     const t: Trim = h === 0 ? [x, value[1]] : [value[0], x];
@@ -24,7 +25,7 @@ export function PadTrim({ value, steps, color, label, onChange }: { value: Trim;
     e.preventDefault();
     move(h, value[h] + d / steps);
   };
-  const pct = (x: number) => `${(x * 100).toFixed(2)}%`;
+  const run = (x: number) => `calc((100% - ${LEN}px) * ${x.toFixed(4)})`;
   const handle = (h: 0 | 1) => (
     <span
       role="slider"
@@ -35,30 +36,34 @@ export function PadTrim({ value, steps, color, label, onChange }: { value: Trim;
       aria-valuenow={Math.round(value[h] * 100)}
       aria-valuetext={`${Math.round(value[h] * 100)} %`}
       onKeyDown={key(h)}
-      className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#0a0a0a] shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
-      style={{ left: pct(value[h]), background: full ? "#a3a3a3" : color, transform: `translate(-50%, -50%) scale(${drag === h ? 1.25 : 1})`, transition: "transform 80ms" }}
+      className="fd-cap"
+      style={{ "--fd-p": value[h], ...(full ? {} : { "--cap-ink": color }) } as CSSProperties}
     />
   );
 
   return (
     <div
       ref={track}
-      className="relative mx-2 mt-1.5 h-4 cursor-ew-resize touch-none select-none"
+      className="fd-hand mx-1 mt-1.5"
+      style={{ "--cap-len": `${LEN}px`, "--cap-wide": "17px", "--fd-n": steps <= 32 ? steps : 8 } as CSSProperties}
       title="Découpe : glisse la poignée de gauche pour démarrer plus tard, celle de droite pour finir plus tôt (double-clic : tout le sample)"
       onPointerDown={(e) => {
         const x = frac(e);
-        const h: 0 | 1 = Math.abs(x - value[0]) <= Math.abs(x - value[1]) ? 0 : 1; // the nearest handle
-        e.currentTarget.setPointerCapture(e.pointerId);
+        const h: 0 | 1 = Math.abs(x - value[0]) <= Math.abs(x - value[1]) ? 0 : 1;
         setDrag(h);
+        e.currentTarget.setPointerCapture(e.pointerId);
         move(h, x);
       }}
-      onPointerMove={(e) => drag !== null && move(drag, frac(e))}
+      onPointerMove={(e) => {
+        if (drag === null) return;
+        move(drag, frac(e));
+      }}
       onPointerUp={() => setDrag(null)}
       onPointerCancel={() => setDrag(null)}
       onDoubleClick={() => onChange(FULL)}
     >
-      <div className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-white/10" />
-      <div className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full" style={{ left: pct(value[0]), width: pct(value[1] - value[0]), background: full ? "rgba(255,255,255,0.28)" : color }} />
+      <i className="fd-slot" />
+      <i className="absolute top-1/2 h-[3px] -translate-y-1/2 rounded-full" style={{ left: `calc(${LEN / 2}px + ${run(value[0])})`, width: run(value[1] - value[0]), background: full ? "rgba(255,255,255,0.28)" : color }} />
       {handle(0)}
       {handle(1)}
     </div>
@@ -69,7 +74,7 @@ export function PadTrim({ value, steps, color, label, onChange }: { value: Trim;
 export function RepeatsPicker({ value, color, onChange, compact = false }: { value: number; color: string; onChange: (v: Repeats) => void; compact?: boolean }) {
   return (
     <div className="flex items-center gap-1" role="radiogroup" aria-label="Répétitions de la boucle" title="Combien de fois une boucle se répète avant de s'arrêter seule (∞ : jusqu'à ce qu'on l'arrête)">
-      <span className={`${compact ? "text-[9px]" : "text-[10px]"} font-bold uppercase tracking-wider text-[var(--jam-text-2,#a3a3a3)]`}>Répét.</span>
+      <span className="hw-cap">Répét.</span>
       {REPEATS.map((n) => (
         <button
           key={n}
@@ -78,8 +83,8 @@ export function RepeatsPicker({ value, color, onChange, compact = false }: { val
           aria-checked={value === n}
           aria-label={n ? `${n} fois` : "à l'infini"}
           onClick={() => onChange(n)}
-          className={`rounded ${compact ? "min-w-6 px-1.5 py-0.5 text-[10px]" : "min-w-7 px-2 py-1 text-[11px]"} font-bold`}
-          style={value === n ? { background: color, color: "#0a0a0a" } : { background: "rgba(255,255,255,0.08)", color: "#d4d4d4" }}
+          className={compact ? "hw-btn !min-h-6 min-w-6 px-1" : "hw-btn min-w-7 px-1.5"}
+          style={{ ["--led" as string]: color }}
         >
           {n ? `${n}×` : "∞"}
         </button>

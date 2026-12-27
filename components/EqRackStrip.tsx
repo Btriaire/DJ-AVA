@@ -5,7 +5,7 @@ import { subscribeAutomation, getAutomationVersion } from "@/lib/audio/deckAutom
 import { EQ_FREQS } from "@/lib/audio/Rack";
 import { EQ_PRESETS, presetGains } from "@/lib/audio/eqPresets";
 import { Fader } from "./Fader";
-import { Knob } from "./Knob";
+import { HwKnob as Knob } from "./hw/HwKnob";
 import { EqGraph } from "./EqGraph";
 import { EqLabControls } from "./EqLabControls";
 import { bandEnergies, eqLabFor, linkedMove, measure, otherDeckOf } from "@/lib/audio/eqLab";
@@ -16,6 +16,7 @@ import { setDeckPlan } from "@/lib/planStore";
 import { emitDj } from "@/lib/audio/djEvents";
 import { stemLabel } from "./RackGuideBlock";
 import { DigitalVU } from "./EqVisuals";
+import { RackSwitch } from "./RackSwitch";
 
 // ---- persistent EQ presets (5 numbered slots, like a hardware EQ) ----
 const EQ_LS_KEY = "djsynth.eqpresets.v1";
@@ -36,42 +37,7 @@ function saveEqPresets(arr: (EqPreset | null)[]) {
 
 // ---- LCD readout ----
 function Lcd({ text, color }: { text: string; color: string }) {
-  return (
-    <span
-      className="inline-flex items-center rounded px-2 py-0.5 font-mono text-[9px] font-bold tracking-wider"
-      style={{
-        color, background: "#0a0d0a", textShadow: `0 0 5px ${color}`,
-        minWidth: 110, letterSpacing: "0.12em", whiteSpace: "nowrap", overflow: "hidden",
-        boxShadow: "inset 0 0 0 1px #1a2a1a",
-      }}
-    >{text}</span>
-  );
-}
-
-// ---- on/off rocker bypass switch ----
-function Toggle({ on, color, onClick }: { on: boolean; color: string; onClick: () => void }) {
-  return (
-    <button onClick={onClick} className="relative shrink-0 select-none"
-      style={{ width: 20, height: 28, borderRadius: 4, padding: 2,
-        background: "linear-gradient(180deg,#2a2a2a,#070707)",
-        boxShadow: "inset 0 0 0 1px #000, 0 1px 2px rgba(0,0,0,.7)" }}
-      title={on ? "ON — clic pour bypass" : "BYPASS — clic pour activer"}
-    >
-      <span className="absolute inset-[2px] flex flex-col items-center justify-between rounded-[3px] py-[3px]"
-        style={{
-          background: on
-            ? "linear-gradient(180deg,#040404 0%,#141414 48%,#2e2e2e 100%)"
-            : "linear-gradient(180deg,#2e2e2e 0%,#141414 52%,#040404 100%)",
-          boxShadow: on
-            ? "inset 0 3px 4px rgba(0,0,0,.85), inset 0 -1px 1px rgba(255,255,255,.10)"
-            : "inset 0 -3px 4px rgba(0,0,0,.85), inset 0 1px 1px rgba(255,255,255,.10)",
-        }}
-      >
-        <span style={{ width: 2, height: 7, borderRadius: 1, background: on ? color : "#5a5a5a", boxShadow: on ? `0 0 5px ${color}` : "none" }} />
-        <span style={{ width: 7, height: 7, borderRadius: "50%", border: `1.5px solid ${on ? "#3a3a3a" : "#9a9a9a"}` }} />
-      </span>
-    </button>
-  );
+  return <span className="hw-lcd inline-block min-w-[110px] overflow-hidden whitespace-nowrap px-2 py-1 font-mono text-[11px] font-bold uppercase" style={{ color }}>{text}</span>;
 }
 
 // ---- main exported component ----
@@ -250,6 +216,34 @@ function startAdapt() {
     return f.toString();
   });
 
+  const presetKey = (preset: (typeof EQ_PRESETS)[number]) => {
+    const g = presetGains(preset.pts, EQ_FREQS);
+    return (
+      <button
+        key={preset.id}
+        onClick={() => { applyPreset(preset.pts); flashLcd(`PRESET ${preset.name}`); }}
+        className={`hw-btn flex w-16 flex-col items-center justify-center gap-0.5 p-1 ${isPresetActive(preset.pts) ? "hw-btn-on" : ""}`}
+        style={{ ["--led" as string]: color, minHeight: 44 }}
+        title={preset.title}
+      >
+        <svg viewBox="0 0 56 20" width={56} height={20} className="shrink-0">
+          <path
+            d={g.map((v, k) => {
+              const x = 2 + k * (52 / 14);
+              const y = 10 - (v / 18) * 8;
+              return `${k === 0 ? "M" : "L"} ${x} ${y}`;
+            }).join(" ")}
+            stroke={color}
+            strokeWidth={1.5}
+            fill="none"
+          />
+          <line x1={0} y1={10} x2={56} y2={10} stroke="#ffffff22" strokeWidth={0.5} />
+        </svg>
+        <span className="text-[10px] font-bold leading-tight">{preset.name}</span>
+      </button>
+    );
+  };
+
   return (
     <div
       className="hw-recess flex w-full flex-col gap-2 rounded p-3"
@@ -257,25 +251,25 @@ function startAdapt() {
     >
       {/* ── header row ── */}
       <div className="flex flex-wrap items-center gap-2">
-        <Toggle on={eqOn} color={color} onClick={() => { rack.setEnabled("eq", !eqOn); rerender(); }} />
-        <span className="text-[10px] font-black uppercase tracking-widest" style={{ color: eqOn ? color : "#6b6b6b" }}>
+        <RackSwitch on={eqOn} color={color} onClick={() => { rack.setEnabled("eq", !eqOn); rerender(); }} />
+        <span className="hw-cap">
           Égaliseur 15 bandes
         </span>
-        <span className="text-[8px] text-neutral-500">2/3 d&apos;octave</span>
+        <span className="text-[10px] text-neutral-500">2/3 d&apos;octave</span>
 
         {/* live digital VU bar (input level to the EQ) */}
         <div className="flex items-center gap-1 rounded bg-black/40 px-1.5 py-1">
-          <span className="text-[7px] uppercase text-neutral-600">IN</span>
+          <span className="hw-cap">In</span>
           <DigitalVU level={deck.getLevel()} />
         </div>
 
         {/* LCD readout */}
-        <Lcd text={lcd ?? (eqOn ? "EQ ACTIF" : "EQ BYPASS")} color={color} />
+        <Lcd text={lcd ?? (eqOn ? "EQ EN MARCHE" : "EQ COUPE")} color={color} />
 
         {/* A/B button */}
         <button
           onClick={toggleAb}
-          className={`hw-btn px-1.5 py-0.5 text-[8px] font-black ${ab === "A" ? "hw-btn-on" : ""}`}
+          className={`hw-btn px-1.5 ${ab === "A" ? "hw-btn-on" : ""}`}
           style={{ ["--led" as string]: color }}
           title="Comparaison A/B"
         >{ab}</button>
@@ -283,18 +277,17 @@ function startAdapt() {
         {/* AUTO GAIN button */}
         <button
           onClick={() => { rack.setFlag("eq", "auto", !rack.getFlag("eq", "auto")); rerender(); }}
-          className={`hw-btn px-1.5 py-0.5 text-[8px] font-black ${rack.getFlag("eq", "auto") ? "hw-btn-on" : ""}`}
+          className={`hw-btn px-1.5 ${rack.getFlag("eq", "auto") ? "hw-btn-on" : ""}`}
           style={{ ["--led" as string]: color }}
           title="Compense automatiquement le niveau quand tu renforces ou creuses beaucoup"
-        >AUTO GAIN</button>
+        >Auto gain</button>
 
         {/* FLAT button */}
         <button
           onClick={resetEq}
-          className="hw-btn px-1.5 py-0.5 text-[8px] font-black"
-          style={{ ["--led" as string]: "#6b6b6b", color: "#9b9b9b" }}
+          className="hw-btn px-1.5"
           title="Remet toutes les bandes à 0 dB"
-        >FLAT</button>
+        >Flat</button>
       </div>
 
       {/* ── response graph ── */}
@@ -314,48 +307,45 @@ function startAdapt() {
 
       {/* ── which curve: the whole deck or one stem (each stem keeps its own EQ) ── */}
       <div className="flex flex-wrap items-center gap-1">
-        <span className="w-20 shrink-0 text-[9px] font-bold uppercase tracking-wider text-neutral-400">Sur quoi</span>
+        <span className="hw-cap w-[98px] shrink-0">Sur quoi</span>
         {[-1, ...deck.stemNames.map((_, i) => i)].map((c) => (
           <button
             key={c}
             aria-pressed={curve === c}
             onClick={() => { setCurve(c); flashLcd(c < 0 ? "EQ TOUT LE MORCEAU" : `EQ ${stemLabel(deck.stemNames[c]).toUpperCase()}`); }}
-            className="rounded px-2 py-1 text-[10px] font-bold"
-            style={curve === c ? { background: color, color: "#0a0a0a" } : { background: "rgba(255,255,255,0.08)", color: "#d4d4d4" }}
+            className={`hw-btn px-2 ${curve === c ? "hw-btn-on" : ""}`}
+            style={{ ["--led" as string]: color }}
             title={c < 0 ? "La courbe de tout le deck" : "La courbe de ce stem seul : chaque stem garde la sienne"}
           >
             {c < 0 ? "Tout le morceau" : stemLabel(deck.stemNames[c])}
             {c >= 0 && rack.stemEqUsed(c) && <span className="ml-1" aria-hidden>·</span>}
           </button>
         ))}
-        {curve >= 0 && !deck.stemsActive && <span className="text-[10px] text-amber-300">Active les stems pour entendre cette courbe.</span>}
+        {curve >= 0 && !deck.stemsActive && <span className="text-[10px] text-warn">Active les stems pour entendre cette courbe.</span>}
         {deck.stemNames.length === 0 && <span className="text-[10px] text-neutral-400">Prépare les stems pour une courbe par stem.</span>}
         <button
           onClick={() => { setLinking((v) => !v); flashLcd(linking ? "LIEN FINI" : "CLIQUE LES BANDES À LIER"); }}
-          className="ml-auto rounded px-2 py-1 text-[10px] font-bold"
-          style={linking || linked.size > 1 ? { background: color, color: "#0a0a0a" } : { background: "rgba(255,255,255,0.08)", color: "#d4d4d4" }}
-          title="Lie plusieurs bandes : en bouger une bouge les autres du même nombre de dB. Clique LIER puis les noms des bandes sous les faders"
+          className={`hw-btn ml-auto px-2 ${linking || linked.size > 1 ? "hw-btn-on" : ""}`}
+          aria-pressed={linking || linked.size > 1} style={{ ["--led" as string]: color }}
+          title="Lie plusieurs bandes : en bouger une bouge les autres du même nombre de dB. Clique Lier puis les noms des bandes sous les faders"
         >
           LIER{linked.size > 1 ? ` (${linked.size})` : ""}
         </button>
         {linked.size > 0 && (
-          <button onClick={() => setLinked(new Set())} className="rounded px-2 py-1 text-[10px] font-bold" style={{ background: "rgba(255,255,255,0.08)", color: "#d4d4d4" }}>
-            DÉLIER
+          <button onClick={() => setLinked(new Set())} className="hw-btn px-2">
+            Délier
           </button>
         )}
       </div>
 
 <div className="flex flex-wrap items-center gap-1">
-  <span className="w-20 shrink-0 text-[9px] font-bold uppercase tracking-wider text-neutral-400">Adaptatif</span>
+  <span className="hw-cap w-[98px] shrink-0">Adaptatif</span>
   <button
     type="button"
     onClick={() => (adaptOn ? stopAdapt() : startAdapt())}
     aria-pressed={adaptOn}
-    className="rounded px-2 py-1 text-[10px] font-bold"
-    style={{
-      backgroundColor: adaptOn ? '#fbbf24' : '',
-      color: adaptOn ? '#0a0a0a' : '',
-    }}
+    className={`hw-btn px-2 ${adaptOn ? "hw-btn-on" : ""}`}
+   
     title="Mesure le mix toutes les 2 s et corrige les bandes doucement : équilibre, voix démasquée"
   >
     {adaptOn ? 'ADAPTATIF · actif' : 'Corriger le mix'}
@@ -365,22 +355,22 @@ function startAdapt() {
       {/* ── 15 bandes Prep: recipes computed at preparation from the song's own spectra ── */}
       {deck.fxMap && deck.stemMap && (
         <div className="flex flex-wrap items-center gap-1">
-          <span className="w-20 shrink-0 text-[9px] font-bold uppercase tracking-wider text-neutral-400" title="Suit les sections du morceau : drop, break, partie chantée">Plan</span>
+          <span className="hw-cap w-[98px] shrink-0" title="Suit les sections du morceau : drop, break, partie chantée">Plan</span>
           <button
             type="button"
             onClick={() => (planOn ? stopPlan() : startPlan())}
             aria-pressed={planOn}
-            className="rounded px-2 py-1 text-[10px] font-bold"
-            style={planOn ? { background: "#fbbf24", color: "#0a0a0a" } : { background: "rgba(255,255,255,0.08)", color: "#d4d4d4" }}
+            className={`hw-btn px-2 ${planOn ? "hw-btn-on" : ""}`}
+           
             title="Applique les recettes au fil du morceau : grave au drop, stéréo au break, voix devant dans les parties chantées"
           >
-            {planOn ? "PLAN ON · arrêter" : "Planifier le morceau"}
+            Planifier le morceau
           </button>
         </div>
       )}
       <div className="flex flex-wrap items-center gap-1">
         {activeRc ? (
-          <span className="text-[10px] font-bold" style={{ color: "#fbbf24" }} title="La recette est appliquée à la cible du bouton actif">
+          <span className="text-[10px] font-bold" style={{ color: "var(--sk-led)" }} title="La recette est appliquée à la cible du bouton actif">
             Actif : {activeRc.label} · appliquée
           </span>
         ) : (
@@ -388,7 +378,7 @@ function startAdapt() {
         )}
       </div>
       <div className="flex flex-wrap items-center gap-1">
-        <span className="w-20 shrink-0 text-[9px] font-bold uppercase tracking-wider text-neutral-400" title="Recettes calculées à la préparation, à partir des spectres réels du morceau">15 bandes Prep</span>
+        <span className="hw-cap w-[98px] shrink-0" title="Recettes calculées à la préparation, à partir des spectres réels du morceau">15 bandes Prep</span>
         {deck.fxMap ? (
           buildRecipes(deck.fxMap).map((rc) => {
             const idx = rc.stem ? deck.stemNames.indexOf(rc.stem) : curve;
@@ -406,8 +396,8 @@ function startAdapt() {
                   flashLcd(`${rc.label.toUpperCase()} · ${rc.bars} mes.`);
                   rerender();
                 }}
-                className="rounded px-2 py-1 text-[10px] font-bold disabled:opacity-40"
-                style={activeRc?.id === rc.id && activeRc.curve === target ? { background: "#fbbf24", color: "#0a0a0a", boxShadow: "0 0 0 2px rgba(251,191,36,0.35)" } : { background: "rgba(255,255,255,0.08)", color: "#d4d4d4" }}
+                className={`hw-btn px-2 ${activeRc?.id === rc.id && activeRc.curve === target ? "hw-btn-on" : ""}`}
+                aria-pressed={activeRc?.id === rc.id && activeRc.curve === target}
               >
                 {rc.label}
               </button>
@@ -442,65 +432,13 @@ function startAdapt() {
 
       {/* ── factory presets ── */}
       <div className="flex gap-1.5 overflow-x-auto pb-1 [contain:inline-size]">
-        {EQ_PRESETS.filter((p) => !p.live).map((preset) => {
-          const g = presetGains(preset.pts, EQ_FREQS);
-          return (
-            <button
-              key={preset.id}
-              onClick={() => { applyPreset(preset.pts); flashLcd(`PRESET ${preset.name}`); }}
-              className={`hw-btn flex w-16 flex-col items-center justify-center gap-0.5 p-1 ${isPresetActive(preset.pts) ? "hw-btn-on" : ""}`}
-              style={{ ["--led" as string]: color, height: 44 }}
-              title={preset.title}
-            >
-              <svg viewBox="0 0 56 20" width={56} height={20}>
-                <path
-                  d={g.map((v, k) => {
-                    const x = 2 + k * (52 / 14);
-                    const y = 10 - (v / 18) * 8;
-                    return `${k === 0 ? "M" : "L"} ${x} ${y}`;
-                  }).join(" ")}
-                  stroke={color}
-                  strokeWidth={1.5}
-                  fill="none"
-                />
-                <line x1={0} y1={10} x2={56} y2={10} stroke="#ffffff22" strokeWidth={0.5} />
-              </svg>
-              <span className="text-[10px] font-bold">{preset.name}</span>
-            </button>
-          );
-        })}
+        {EQ_PRESETS.filter((p) => !p.live).map(presetKey)}
       </div>
 
       {/* ── presets for live and concert recordings ── */}
-      <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-neutral-400" title="Préréglages pour les morceaux enregistrés en live ou en concert">En live / concert</span>
+      <span className="hw-cap" title="Préréglages pour les morceaux enregistrés en live ou en concert">En live / concert</span>
       <div className="flex gap-1.5 overflow-x-auto pb-1 [contain:inline-size]">
-        {EQ_PRESETS.filter((p) => p.live).map((preset) => {
-          const g = presetGains(preset.pts, EQ_FREQS);
-          return (
-            <button
-              key={preset.id}
-              onClick={() => { applyPreset(preset.pts); flashLcd(`PRESET ${preset.name}`); }}
-              className={`hw-btn flex w-16 flex-col items-center justify-center gap-0.5 p-1 ${isPresetActive(preset.pts) ? "hw-btn-on" : ""}`}
-              style={{ ["--led" as string]: color, height: 44 }}
-              title={preset.title}
-            >
-              <svg viewBox="0 0 56 20" width={56} height={20}>
-                <path
-                  d={g.map((v, k) => {
-                    const x = 2 + k * (52 / 14);
-                    const y = 10 - (v / 18) * 8;
-                    return `${k === 0 ? "M" : "L"} ${x} ${y}`;
-                  }).join(" ")}
-                  stroke={color}
-                  strokeWidth={1.5}
-                  fill="none"
-                />
-                <line x1={0} y1={10} x2={56} y2={10} stroke="#ffffff22" strokeWidth={0.5} />
-              </svg>
-              <span className="text-[10px] font-bold">{preset.name}</span>
-            </button>
-          );
-        })}
+        {EQ_PRESETS.filter((p) => p.live).map(presetKey)}
       </div>
 
       {/* ── settings ── */}
@@ -514,7 +452,6 @@ function startAdapt() {
           onChange={(v) => { rack.setParam("eq", "q", v); rerender(); }}
           color={color}
           size={48}
-          led
           format={(v) => `${((2 / Math.LN2) * Math.asinh(1 / (2 * 0.7 * Math.pow(6, v)))).toFixed(2)} oct`}
         />
         <Knob
@@ -526,7 +463,6 @@ function startAdapt() {
           onChange={(v) => { rack.setMix("eq", v); rerender(); }}
           color={color}
           size={48}
-          led
           format={(v) => `${Math.round(v * 100)}%`}
         />
 
@@ -540,25 +476,19 @@ function startAdapt() {
                 onClick={() => (eqSaveMode ? saveEqSlot(n) : recallEqSlot(n))}
                 disabled={!eqSaveMode && !filled}
                 title={eqSaveMode ? `Enregistrer dans ${n + 1}` : filled ? `Rappeler preset ${n + 1}` : "Vide"}
-                className="hw-btn flex h-6 w-6 items-center justify-center text-[10px] font-black"
-                style={{
-                  ["--led" as string]: color,
-                  color: filled ? color : "#5b5b5b",
-                  outline: active ? `1px solid ${color}` : undefined,
-                  boxShadow: filled ? `0 0 5px ${color}55` : undefined,
-                  opacity: !eqSaveMode && !filled ? 0.45 : 1,
-                }}
+                aria-pressed={active}
+                className="hw-btn flex w-6 items-center justify-center"
+                style={{ ["--led" as string]: color, borderBottomColor: filled ? color : undefined }}
               >{n + 1}</button>
             );
           })}
           <button
             onClick={() => setEqSaveMode((s) => !s)}
-            className="hw-btn px-1.5 py-0.5 text-[8px] font-black"
-            title="Mode sauvegarde preset"
-            style={eqSaveMode
-              ? { ["--led" as string]: "#ff5252", color: "#ff5252", boxShadow: "0 0 6px #ff525288" }
-              : { ["--led" as string]: color, color }}
-          >{eqSaveMode ? "CHOISIR…" : "SAVE"}</button>
+            aria-pressed={eqSaveMode}
+            className="hw-btn px-1.5"
+            title="Garder ce réglage : clique ensuite la case où le ranger"
+            style={{ ["--led" as string]: "var(--sk-bad)" }}
+          >{eqSaveMode ? "Choisir…" : "Garder"}</button>
         </div>
       </div>
 
@@ -566,7 +496,7 @@ function startAdapt() {
       <div className="flex flex-col gap-1">
         <button
           onClick={toggleFaders}
-          className="hw-btn w-full text-[9px] font-bold"
+          className="hw-btn w-full"
           style={{ ["--led" as string]: color }}
         >
           FADERS {fadersOpen ? "▴" : "▾"}
@@ -585,22 +515,24 @@ function startAdapt() {
                   max={18}
                   step={0.1}
                   vertical
+                  label={`Égaliseur ${freqLabels[i]}`}
+                  neutral={0}
                   onChange={(v) => {
                     if (linked.has(i)) lab.apply(curve, linkedMove(lab.read(curve), i, v, linked));
                     else view.setGain(i, v);
                     flashLcd(`EQ ${freqLabels[i]} ${v > 0 ? "+" : ""}${v.toFixed(1)} dB`);
                     rerender();
                   }}
-                  className="!h-[170px]"
+                  className="h-[170px]"
                 />
                 <button
                   type="button"
                   aria-pressed={linked.has(i)}
                   disabled={!linking}
                   onClick={() => setLinked((prev) => { const n = new Set(prev); if (n.has(i)) n.delete(i); else n.add(i); return n; })}
-                  className="rounded px-0.5 text-[8px] font-bold uppercase"
-                  style={linked.has(i) ? { background: color, color: "#0a0a0a" } : { color: eqOn ? color : "#6b6b6b" }}
-                  title={linking ? "Clique pour lier ou délier cette bande" : "Clique LIER pour lier des bandes"}
+                  className={`hw-btn px-0.5 ${linked.has(i) ? "hw-btn-on" : ""}`}
+                  style={{ ["--led" as string]: color }}
+                  title={linking ? "Clique pour lier ou délier cette bande" : "Clique Lier pour lier des bandes"}
                 >
                   {freqLabels[i]}
                 </button>

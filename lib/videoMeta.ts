@@ -128,6 +128,6 @@ export function metaFromYtDlp(data: Record<string, unknown>): VideoMeta {
 
   // Remove empty fields
   return Object.fromEntries(
-    Object.entries(meta).filter(([_, value]) => value !== undefined && value !== null && value !== '')
+    Object.entries(meta).filter(([, value]) => value !== undefined && value !== null && value !== '')
   ) as VideoMeta;
 }

@@ -102,7 +102,8 @@ export function findSyllables(f: VoiceFrames, phrases: VoicePhrase[]): VoiceSeg[
   const maxDb = maxOf(f.db);
   const segs: VoiceSeg[] = [];
 
-  function levelOf(from: number, to: number): number {
+  function levelOf(from: number, last: number): number {
+    const to = Math.min(last, f.db.length); // the rounded chunks of a long phrase can end past the track
     let sumDb = 0;
 
     for (let i = from; i < to; i++) {
@@ -193,27 +194,6 @@ export function findSyllables(f: VoiceFrames, phrases: VoicePhrase[]): VoiceSeg[
   }
 
   return segs;
-}
-
-export function pickChops(segs: VoiceSeg[], n = 8): VoiceSeg[] {
-  const candidates = segs.filter(seg => seg.dur >= 0.12 && seg.dur <= 0.9);
-  const scoredCandidates = candidates.map(seg => ({ seg, score: seg.level * Math.min(seg.dur, 0.5) }));
-  scoredCandidates.sort((a, b) => b.score - a.score);
-
-  const selected: VoiceSeg[] = [];
-
-  for (const candidate of scoredCandidates) {
-    if (selected.every(s => Math.abs(s.t - candidate.seg.t) >= 1.0)) {
-      selected.push(candidate.seg);
-
-      if (selected.length >= n) {
-        break;
-      }
-    }
-  }
-
-  selected.sort((a, b) => a.t - b.t);
-  return selected;
 }
 
 function voiceGate(db: number[]): { peak: number; floor: number; on: number; off: number } {
@@ -494,6 +474,12 @@ export function voicePrepTest(): void {
       voice(x, t, 0.25, amp * (0.6 + 0.4 * ((k % 3) / 2)));
     }
   };
+  const testEnd = () => { // a long held phrase that stops with the track: every level is a real number
+    const f: VoiceFrames = { hop: 0.01, db: new Array(230).fill(-12), hi: new Array(230).fill(0.1) };
+    const segs = findSyllables(f, [{ start: 0, end: 2.3, level: 1 }]);
+    if (!segs.length || segs.some((s) => !Number.isFinite(s.level))) throw new Error("voice prep: level at the end of the track");
+  };
+  testEnd();
   const testA = () => {
     const x = new Float32Array(12 * sr).fill(0);
     syllables(x, 1.0, 8, 0.5);

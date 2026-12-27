@@ -1,11 +1,11 @@
 "use client";
+import { STEM_COLOR, STEM_FR } from "@/lib/atelier/types";
 import { useSyncExternalStore, useState, useEffect } from "react";
 import type { DJEngine } from "@/lib/audio/engine";
 import { getPrepState, subscribePrep, cancelPrep, forgetPrep, enqueuePrep, PREP_SHIFTS, PREP_STEMS_BY_MODEL, type PrepReady } from "@/lib/stemPrep";
 import { PrepModelSwitch } from "./prep/PrepModelSwitch";
 import { loadLibrary, idbGetBlob, type LibTrack } from "@/lib/library";
 
-const STEM_FR: Record<string, string> = { vocals: "Voix", drums: "Batterie", bass: "Basse", other: "Autres", guitar: "Guitare", piano: "Piano" };
 const is6 = (r: PrepReady) => r.model === "htdemucs_6s";
 
 export function StemPrepPanel({ engine }: { engine: DJEngine }) {
@@ -61,26 +61,19 @@ export function StemPrepPanel({ engine }: { engine: DJEngine }) {
   };
 
   return (
-    <div className="hw-screwed hw-panel relative flex flex-col gap-3 p-3">
+    <div className="hw-panel relative flex flex-col gap-3 p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-[10px] font-bold uppercase tracking-[0.25em] text-neutral-500">PRÉPARATION DES STEMS</span>
-        <div
-          className="hw-btn px-2 py-1 text-[10px] font-bold hw-btn-on"
-          style={{ ["--led" as string]: "#34d399" }}
-          title={`${PREP_SHIFTS} passes de séparation, pistes WAV sans perte`}
-        >
-          Qualité élevée · WAV
-        </div>
+        <span className="text-[11px] text-soft" title={`${PREP_SHIFTS} passes de séparation, pistes WAV sans perte`}>Qualité élevée · WAV</span>
         <PrepModelSwitch compact />
         <span className="text-[10px] text-neutral-400 ml-auto">
           {prep.jobs.length} en file · {prep.ready.length} prêts
         </span>
         <button
-          className="hw-btn px-2 py-1 text-[10px] font-bold"
+          className="hw-btn px-2"
           onClick={toggleFold}
           title="Replier / déplier la préparation des stems"
         >
-          {isFolded ? "▾ déplier" : "▴ replier"}
+          {isFolded ? "Déplier" : "Replier"}
         </button>
       </div>
 
@@ -94,27 +87,27 @@ export function StemPrepPanel({ engine }: { engine: DJEngine }) {
 
           <div className="flex flex-wrap gap-1.5">
             <button
-              className="hw-btn px-2.5 py-1.5 text-[11px] font-bold"
+              className="hw-btn px-2.5"
               onClick={() => {
                 const n = enqueuePrep(library.filter((t) => t.source === "local" || !!t.url));
                 flash(n ? `${n} morceau(x) mis en préparation` : `Tout est déjà prêt`);
               }}
             >
-              PRÉPARER TOUTE LA BIBLIOTHÈQUE
+              Préparer toute la bibliothèque
             </button>
             <button
-              className="hw-btn px-2.5 py-1.5 text-[11px] font-bold"
+              className="hw-btn px-2.5"
               title="Retire de la file les morceaux qui n'ont pas encore commencé"
               onClick={() => prep.jobs.filter((j) => j.status === "queued").forEach((j) => cancelPrep(j.trackId))}
             >
-              VIDER L&apos;ATTENTE
+              Vider l&apos;attente
             </button>
           </div>
 
-          {msg && <div className="text-[11px] text-emerald-300">{msg}</div>}
+          {msg && <div className="text-[11px] text-ok">{msg}</div>}
 
           <div>
-            <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-neutral-500">À PRÉPARER</span>
+            <span className="hw-cap">À préparer</span>
             {prep.jobs.length === 0 ? (
               <p className="text-[11px] text-neutral-400">Aucun morceau en attente.</p>
             ) : (
@@ -122,7 +115,7 @@ export function StemPrepPanel({ engine }: { engine: DJEngine }) {
                 {prep.jobs.map((job) => (
                   <div key={job.trackId} className="hw-recess flex items-center gap-2 p-2">
                     <div
-                      className={`h-2.5 w-2.5 rounded-full ${job.status === "running" ? "animate-pulse bg-amber-400" : job.status === "error" ? "bg-red-400" : "bg-neutral-500"}`}
+                      className={`h-2.5 w-2.5 rounded-full ${job.status === "running" ? "animate-pulse bg-warn" : job.status === "error" ? "bg-bad" : "bg-neutral-500"}`}
                     />
                     <span className="text-[11px] font-bold truncate flex-1">{job.name}</span>
                     <div className="h-1.5 w-28 rounded bg-black ring-1 ring-white/5">
@@ -133,7 +126,7 @@ export function StemPrepPanel({ engine }: { engine: DJEngine }) {
                     </span>
                     {job.status === "error" && job.error !== "fichier introuvable" && (
                       <button
-                        className="hw-btn px-2 py-1 text-[10px] font-bold"
+                        className="hw-btn px-2"
                         title="Relancer la préparation de ce morceau"
                         onClick={() => {
                           cancelPrep(job.trackId);
@@ -141,16 +134,16 @@ export function StemPrepPanel({ engine }: { engine: DJEngine }) {
                           if (t) enqueuePrep([t]);
                         }}
                       >
-                        RELANCER
+                        Relancer
                       </button>
                     )}
                     <button
-                      className="hw-btn px-2 py-1 text-[10px]"
+                      className="hw-btn px-2"
                       title={job.status === "queued" ? "Retirer de la file" : "Annuler la préparation de ce morceau"}
                       disabled={job.status === "running"}
                       onClick={() => cancelPrep(job.trackId)}
                     >
-                      ✕
+                      ×
                     </button>
                   </div>
                 ))}
@@ -159,7 +152,7 @@ export function StemPrepPanel({ engine }: { engine: DJEngine }) {
           </div>
 
           <div>
-            <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-neutral-500">PRÊTS · {prep.ready.length}</span>
+            <span className="hw-cap">Prêts · {prep.ready.length}</span>
             {prep.ready.length === 0 ? (
               <p className="text-[11px] text-neutral-400">
                 Aucun stem préparé pour l&apos;instant. Les morceaux que tu charges sont préparés automatiquement.
@@ -170,7 +163,7 @@ export function StemPrepPanel({ engine }: { engine: DJEngine }) {
                   .sort((a, b) => b.preparedAt - a.preparedAt)
                   .map((r) => (
                     <div key={r.trackId} className="hw-recess flex flex-wrap items-center gap-2 p-2">
-                      <div className="h-2.5 w-2.5 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]" />
+                      <div className="h-2.5 w-2.5 rounded-full bg-ok" />
                       <span className="text-[12px] font-bold truncate min-w-0 flex-1">{r.name}</span>
                       {r.durationSec && (
                         <span className="font-mono text-[10px] text-neutral-400">
@@ -181,43 +174,33 @@ export function StemPrepPanel({ engine }: { engine: DJEngine }) {
                         {PREP_STEMS_BY_MODEL[is6(r) ? "htdemucs_6s" : "htdemucs"].map((stem) => (
                           <span
                             key={stem}
-                            className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded"
-                            style={{
-                              background:
-                                stem === "drums" ? "#fb923c" :
-                                stem === "bass" ? "#a78bfa" :
-                                stem === "other" ? "#38bdf8" :
-                                stem === "guitar" ? "#f472b6" :
-                                stem === "piano" ? "#a3e635" :
-                                "#fdba74",
-                            }}
+                            className="flex items-center gap-1 text-[11px]"
                           >
+                            <i aria-hidden="true" className="hw-lamp" data-on style={{ ["--led" as string]: STEM_COLOR[stem] }} />
                             {STEM_FR[stem] ?? stem}
                           </span>
                         ))}
                       </div>
                       <div className="flex gap-1">
                         <button
-                          className="hw-btn px-2.5 py-1.5 text-[11px] font-bold"
-                          style={{ ["--led" as string]: "#38bdf8" }}
+                          className="hw-btn px-2.5"
                           title="Charge ce morceau et ses pistes sur la platine A"
                           onClick={() => loadPrepared(r, "A")}
                         >
-                          CHARGER A
+                          Charger A
                         </button>
                         <button
-                          className="hw-btn px-2.5 py-1.5 text-[11px] font-bold"
-                          style={{ ["--led" as string]: "#f59e0b" }}
+                          className="hw-btn px-2.5"
                           onClick={() => loadPrepared(r, "B")}
                         >
-                          CHARGER B
+                          Charger B
                         </button>
                         <button
-                          className="hw-btn px-2 py-1 text-[10px]"
+                          className="hw-btn px-2"
                           title="Retirer de la liste (le calcul reste en cache sur le serveur)"
                           onClick={() => forgetPrep(r.trackId)}
                         >
-                          ✕
+                          ×
                         </button>
                       </div>
                     </div>
@@ -226,7 +209,7 @@ export function StemPrepPanel({ engine }: { engine: DJEngine }) {
             )}
           </div>
 
-          <p className="text-[9px] text-neutral-600">
+          <p className="text-[10px] text-neutral-600">
             Les stems sont lus depuis le cache serveur : aucun recalcul au chargement.
           </p>
         </>

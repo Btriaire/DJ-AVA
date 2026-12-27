@@ -28,7 +28,7 @@ interface KFilterConfig {
   initialState: KFilterState;
 }
 
-function createKFilterCoefficients(fs: number): KFilterCoefficients {
+export function createKFilterCoefficients(fs: number): KFilterCoefficients {
   // Stage 1: High-shelf filter
   const f0Stage1 = 1681.974450955533;
   const G = 3.999843853973347;
@@ -110,7 +110,9 @@ function applyKFilter(
   }
 }
 
-function calculateLufs(buffer: AudioBuffer): number {
+type Samples = Pick<AudioBuffer, "sampleRate" | "numberOfChannels" | "length" | "getChannelData">;
+
+function blockEnergiesOf(buffer: Samples): number[] {
   const fs = buffer.sampleRate;
   const blockSize = Math.round(0.4 * fs);
   const stepSize = Math.round(0.1 * fs);
@@ -151,6 +153,10 @@ function calculateLufs(buffer: AudioBuffer): number {
     }
   }
 
+  return blockEnergies;
+}
+
+function gatedLufs(blockEnergies: number[]): number {
   if (blockEnergies.length === 0) {
     return -Infinity;
   }
@@ -174,6 +180,30 @@ function calculateLufs(buffer: AudioBuffer): number {
 
   const totalEnergy = relativeGated.reduce((sum, e) => sum + e, 0) / relativeGated.length;
   return -0.691 + 10 * Math.log10(totalEnergy);
+}
+
+const calculateLufs = (buffer: AudioBuffer): number => gatedLufs(blockEnergiesOf(buffer));
+
+// The same loudness, five seconds of music at a time with a pause between: a whole song measured in one go froze the
+// window for many seconds. No true peak here, it is by far the longest part.
+export async function measureLufsGently(buffer: Samples, pause: () => Promise<unknown> = () => new Promise((r) => setTimeout(r, 0))): Promise<number> {
+  const step = Math.round(0.1 * buffer.sampleRate), piece = step * 50, energies: number[] = [];
+  for (let at = 0; at < buffer.length; at += piece) {
+    const from = at, end = Math.min(buffer.length, at + piece + step * 3); // the last blocks of 0.4 s reach into the next piece
+    if (at > 0 && end - at < step * 4) break;
+    energies.push(...blockEnergiesOf({ sampleRate: buffer.sampleRate, numberOfChannels: buffer.numberOfChannels, length: end - from, getChannelData: (c) => buffer.getChannelData(c).subarray(from, end) }));
+    await pause();
+  }
+  return gatedLufs(energies);
+}
+
+export async function selfTest(): Promise<void> {
+  const rate = 8000, length = rate * 23, data = [0, 1].map((c) => Float32Array.from({ length }, (_, i) => (0.1 + 0.4 * Math.abs(Math.sin(i / rate / 5))) * Math.sin((i * (300 + c * 90) * 2 * Math.PI) / rate)));
+  const song = { sampleRate: rate, numberOfChannels: 2, length, getChannelData: (c: number) => data[c] };
+  let pauses = 0;
+  const slow = await measureLufsGently(song as unknown as Samples, async () => { pauses++; }), whole = gatedLufs(blockEnergiesOf(song as unknown as Samples));
+  if (Math.abs(slow - whole) > 0.05) throw new Error(`loudness: in pieces ${slow}, in one go ${whole}`);
+  if (pauses < 4) throw new Error("loudness: the window is given back between two pieces");
 }
 
 function calculateTruePeak(buffer: AudioBuffer): number {

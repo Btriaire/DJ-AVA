@@ -14,6 +14,6 @@ export async function GET(req: NextRequest) {
   const o = { ultra: q.get("ultra") === "1", lossless: q.get("wav") === "1", denoiseVocals: q.get("denoise") === "1" };
   // read=1: the cache only (what a deck does when it loads); otherwise it is made once, here
   if (q.get("read") === "1") upgradeStemNotes(hash, m, o);
-  const map = q.get("read") === "1" ? readStemNotes(hash, m, o) : await analyseStemNotes(hash, m, o).catch(() => null);
+  const map = q.get("read") === "1" ? readStemNotes(hash, m, o) : await analyseStemNotes(hash, m, o, false, true).catch(() => null);
   return NextResponse.json({ notes: map });
 }

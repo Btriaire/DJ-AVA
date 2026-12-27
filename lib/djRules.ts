@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+
 import type { AccentKind } from "@/lib/djForce";
 import type { TransitionType } from "@/lib/library";
 import type { StemTech } from "@/lib/stemMix";
@@ -51,14 +51,3 @@ export const setDjRules = (r: DjRules) => {
   }
   listeners.forEach((l) => l());
 };
-export const useDjRules = () =>
-  useSyncExternalStore(
-    (cb) => {
-      listeners.add(cb);
-      return () => {
-        listeners.delete(cb);
-      };
-    },
-    getDjRules,
-    getDjRules
-  );

@@ -15,6 +15,10 @@ import { PresetPicker, RouteCard, SOURCE_STYLE } from "./RhythmCards";
 import { HSlider, Segmented, ToggleSwitch } from "./RhythmSlider";
 import { PatchCable, SourcePads, TargetTiles } from "./RhythmPatch";
 import { RECIPES, scaleRecipe, type Intensity } from "@/lib/rhythmRecipes";
+import { RhythmPatchBay } from "./RhythmPatchBay";
+import { RhythmMatrix } from "./RhythmMatrix";
+import { RhythmRecipes } from "./RhythmRecipes";
+import { RhythmScenes } from "./RhythmScenes";
 
 // Liaisons: the rhythm detected in a song (drum attacks, bass notes, synth notes) is never played, but it can drive
 // the modules: the DJ synth in harmony, a drum voice, a pulse on a rack parameter.
@@ -123,6 +127,43 @@ const save = (r: Record<Side, RhythmRoute[]>) => {
   saveTimer = window.setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(r)); } catch { /* private window */ } }, 250);
 };
 
+// Return whether any stored route carries the given recipe tag.
+export function hasRoutesFor(tag: string): boolean {
+  const all = load();
+  return all.A.some((route) => route.recipe === tag) || all.B.some((route) => route.recipe === tag);
+}
+
+// Replace all routes carrying the given recipe tag and notify listeners.
+export function setRoutesFor(engine: DJEngine, tag: string, routes: Omit<RhythmRoute, "id" | "on">[] | null): void {
+  const all = load();
+  const sides: Side[] = ["A", "B"];
+  for (const side of sides) {
+    const filtered = all[side].filter((route) => route.recipe !== tag);
+    const additions: RhythmRoute[] =
+      routes === null
+        ? []
+        : routes.map((route) => ({
+            ...route,
+            id: newId(),
+            on: true,
+            recipe: tag,
+          }));
+    const next = filtered.concat(additions);
+    all[side] = next;
+    const d = side === "A" ? engine.deckA : engine.deckB;
+    const b = busFor(engine, d);
+    b.routes = next;
+    b.start();
+  }
+  window.clearTimeout(saveTimer);
+  try {
+    localStorage.setItem(KEY, JSON.stringify(all));
+  } catch {
+    // Ignore storage failures in private windows.
+  }
+  window.dispatchEvent(new Event("djsynth:rhythm-changed"));
+}
+
 const MASTER_KEY = "djsynth.rhythm.master";
 const loadMaster = () => { try { return localStorage.getItem(MASTER_KEY) !== "0"; } catch { return true; } };
 
@@ -161,9 +202,9 @@ export function FineSettings({ r, patch, measure }: { r: RhythmRoute; patch: (p:
   const pct = (v: number) => `${Math.round(v * 100)} %`;
   const ms = (v: number) => `${v > 0 ? "+" : ""}${v} ms`;
   const beats = (b: number) => `${b}`;
-  const box = "flex flex-col gap-2 rounded-lg border border-neutral-700 bg-black/30 p-2";
-  const title = "text-[10px] font-black uppercase tracking-[0.18em] text-neutral-500";
-  const selCls = "min-h-9 w-full rounded-md border border-neutral-700 bg-neutral-900 px-2 text-[11px] text-neutral-100";
+  const box = "hw-group flex flex-col gap-2 p-2";
+  const title = "hw-cap";
+  const selCls = "hw-btn w-full px-2";
 
   // the pattern: a row of step pads, lit when the step plays
   const patternEditor = r.grid ? (
@@ -173,18 +214,18 @@ export function FineSettings({ r, patch, measure }: { r: RhythmRoute; patch: (p:
         {Array.from({ length: steps }).map((_, i) => {
           const on = current[i] === "x";
           return (
-            <button
+            <button data-beat={i % 4 === 0 || undefined}
               key={i} type="button" aria-pressed={on} aria-label={`Pas ${i + 1}`}
-              className={`h-9 min-w-9 flex-1 rounded-md border outline-none focus-visible:ring-2 focus-visible:ring-white/60 ${on ? "border-transparent text-neutral-950" : "border-neutral-700 bg-neutral-900 text-neutral-600"} ${i % 4 === 0 ? "ring-1 ring-white/10" : ""}`}
-              style={on ? { background: color, boxShadow: `0 0 8px ${color}` } : undefined}
+              className="hw-step h-9 min-w-9 flex-1 text-[11px] font-bold"
+              style={{ ["--rgb" as string]: color }}
               onClick={() => handlePatternToggle(i)}
             >
-              <span className="text-[10px] font-bold">{i + 1}</span>
+              {i + 1}
             </button>
           );
         })}
       </div>
-      <button type="button" className="min-h-9 self-start rounded-md border border-neutral-700 px-3 text-[11px] text-neutral-300 hover:bg-neutral-800" onClick={() => patch({ pattern: undefined })}>Motif libre</button>
+      <button type="button" className="hw-btn self-start px-3" onClick={() => patch({ pattern: undefined })}>Motif libre</button>
     </div>
   ) : null;
 
@@ -211,7 +252,7 @@ export function FineSettings({ r, patch, measure }: { r: RhythmRoute; patch: (p:
             <>
               <HSlider label="Swing" min={0} max={0.6} step={0.05} value={r.swing ?? 0} reset={0} ticks={12} color={color} format={pct} onChange={(v) => patch({ swing: v })} />
               {measure && (
-                <button type="button" className="min-h-9 self-start rounded-md border border-neutral-700 px-3 text-[11px] text-neutral-300 hover:bg-neutral-800" onClick={() => { const v = measure(); if (v !== undefined) patch({ swing: v }); }}>
+                <button type="button" className="hw-btn self-start px-3" onClick={() => { const v = measure(); if (v !== undefined) patch({ swing: v }); }}>
                   Mesurer sur le morceau
                 </button>
               )}
@@ -233,7 +274,7 @@ export function FineSettings({ r, patch, measure }: { r: RhythmRoute; patch: (p:
         {(r.kind === "stemsend" || r.kind === "stemfx") && (
           <div className={box}>
             <span className={title}>{r.kind === "stemfx" ? "Durée de l'effet" : "Durée du jet"}</span>
-            <Segmented label="Temps" color={color} value={r.len ?? 1} options={[0.5, 1, 2, 4].map((b) => ({ value: b, label: String(b) }))} onChange={(v) => patch({ len: v })} />
+            <Segmented label="Temps" color={color} value={r.len ?? 1} options={[0.5, 1, 2, 4, 8].map((b) => ({ value: b, label: String(b) }))} onChange={(v) => patch({ len: v })} />
           </div>
         )}
         {r.kind === "rackpreset" && (
@@ -245,7 +286,7 @@ export function FineSettings({ r, patch, measure }: { r: RhythmRoute; patch: (p:
             )}
             <Segmented label="Glissement (temps)" color={color} value={r.morph ?? 0} options={[{ value: 0, label: "Non" }, ...[1, 2, 4, 8, 16].map((b) => ({ value: b, label: beats(b) }))]} onChange={(v) => patch({ morph: v || undefined })} />
             <label className="flex flex-col gap-0.5">
-              <span className="text-[10px] uppercase tracking-wider text-neutral-400">Alterner avec</span>
+              <span className="hw-cap">Alterner avec</span>
               <select aria-label="Alterner avec" className={selCls} value={r.alt ?? ""} onChange={(e) => patch({ alt: e.target.value || undefined })}>
                 <option value="">Pas d&apos;alternance</option>
                 {presets.map((preset) => <option key={preset} value={preset}>{preset}</option>)}
@@ -271,6 +312,8 @@ export function RhythmLinks({ engine }: { engine: DJEngine }) {
   const [master, setMaster] = useState(true);
   const [recipe, setRecipe] = useState(RECIPES[0].id);
   const [intensity, setIntensity] = useState<Intensity>("medium");
+  const [bay, setBay] = useState<Side>("A"); // the deck the patch bay shows
+  const [view, setView] = useState<"matrix" | "cables">("matrix");
   const [draft, setDraft] = useState<Omit<RhythmRoute, "id" | "on">>({ source: "bass", kind: "synth", amount: 0.7 });
 
   useEffect(() => {
@@ -279,7 +322,9 @@ export function RhythmLinks({ engine }: { engine: DJEngine }) {
     setRoutes(saved);
     setMaster(loadMaster());
     const id = window.setInterval(() => tick((n) => n + 1), 800);
-    return () => window.clearInterval(id);
+    const reload = () => setRoutes(load());
+    window.addEventListener("djsynth:rhythm-changed", reload);
+    return () => { window.clearInterval(id); window.removeEventListener("djsynth:rhythm-changed", reload); };
   }, [engine]);
 
   const toggleMaster = () => {
@@ -304,8 +349,8 @@ export function RhythmLinks({ engine }: { engine: DJEngine }) {
 
   const presetArg = (mod: string) => `${mod}:${listModulePresets(mod)[0] ?? ""}`;
   const rackParams = (mod: string) => RACK_MODULES.find((m) => m.id === mod)?.params ?? [];
-  const sel = "min-h-9 rounded-md border border-neutral-700 bg-neutral-900 px-2 text-xs text-neutral-100";
-  const lcdSel = "min-h-9 rounded-md border border-neutral-700 bg-black/70 px-2 font-mono text-[11px] text-neutral-100";
+
+  const lcdSel = "hw-btn px-2";
   const draftColor = SOURCE_STYLE[draft.source].glow;
   // what a target needs first when it is picked
   const defaultArg = (k: RouteKind): string | undefined =>
@@ -313,63 +358,53 @@ export function RhythmLinks({ engine }: { engine: DJEngine }) {
     : k === "filter" ? "self:lp" : k === "sfx" ? "impact" : k === "djknob" ? "cutoff" : k === "rackpreset" ? presetArg("reverb") : k === "rack" ? "isolator:" + (rackParams("isolator")[0]?.key ?? "") : undefined;
 
   return (
-    <section className="prep rounded-xl border border-neutral-800 bg-neutral-950/60 p-3" aria-label="Liaisons rythmiques">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="text-xs font-black uppercase tracking-[0.2em] text-neutral-200">Liaisons rythmiques</h3>
+    <section className="hw-panel p-3" aria-label="Liaisons rythmiques">
+      <div className="flex items-center gap-3">
         <button
           type="button"
           role="switch"
           aria-checked={master}
           onClick={toggleMaster}
-          className={`min-h-9 rounded-full border px-4 text-xs font-bold ${master ? "border-emerald-400 bg-emerald-400/20 text-emerald-200" : "border-neutral-600 bg-neutral-800 text-neutral-400"}`}
+          className="hw-btn hw-switch"
         >
-          {master ? "Liaisons ACTIVES" : "Liaisons COUPÉES"}
+          {master ? "Liaisons actives" : "Liaisons coupées"}
         </button>
       </div>
-      <p className="mt-1 text-[11px] text-neutral-400">Les notes détectées ne sont pas jouées : elles pilotent les modules que vous connectez.</p>
+      <p className="mt-1 text-[11px] text-neutral-400">Les notes détectées ne sont pas jouées : elles pilotent les modules que tu branches.</p>
+      <div className="mt-3 flex flex-col gap-2">
+        <div className="prep-seg self-start" role="group" aria-label="Vue des liaisons">
+          <button type="button" aria-pressed={view === "matrix"} onClick={() => setView("matrix")}>Matrice</button>
+          <button type="button" aria-pressed={view === "cables"} onClick={() => setView("cables")}>Câbles</button>
+        </div>
+        {view === "matrix"
+          ? <RhythmMatrix routes={routes[bay]} side={bay} onSide={setBay} onAdd={(r) => add(bay, r)} onPatch={(id, p) => patch(bay, id, p)} onRemove={(id) => apply(bay, routes[bay].filter((x) => x.id !== id))} defaultArg={defaultArg} />
+          : <RhythmPatchBay routes={routes[bay]} side={bay} onSide={setBay} onAdd={(r) => add(bay, r)} onPatch={(id, p) => patch(bay, id, p)} onRemove={(id) => apply(bay, routes[bay].filter((x) => x.id !== id))} defaultArg={defaultArg} />}
+      </div>
       <div className="mt-3">
         <PresetPicker
           groups={PRESET_GROUPS.map((g) => ({ title: g.title, items: g.items.map((p) => ({ label: p.label })) }))}
           onPick={(g, i, side) => add(side, PRESET_GROUPS[g].items[i].route)}
         />
       </div>
-      <div className="mt-2 flex flex-col gap-2 rounded-lg border border-neutral-700 bg-black/30 p-2">
-        <span className="text-[10px] font-black uppercase tracking-[0.18em] text-neutral-500">Recettes · le morceau transformé</span>
-        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-5">
-          {RECIPES.map((rc) => (
-            <button
-              key={rc.id} type="button" aria-pressed={recipe === rc.id} onClick={() => setRecipe(rc.id)}
-              className={`min-h-11 rounded-md border px-2 text-[11px] font-bold focus-visible:ring-2 focus-visible:ring-white/60 ${recipe === rc.id ? "border-emerald-400 bg-emerald-400/15 text-neutral-50" : "border-neutral-700 bg-neutral-900 text-neutral-300 hover:bg-neutral-800"}`}
-            >
-              {rc.label}
-            </button>
-          ))}
-        </div>
-        <p className="text-[11px] text-neutral-400">{RECIPES.find((x) => x.id === recipe)?.hint} Il faut les stems du deck.</p>
-        <Segmented label="Intensité" color="oklch(78% 0.17 150)" value={intensity} options={[{ value: "light", label: "Léger" }, { value: "medium", label: "Moyen" }, { value: "strong", label: "Fort" }]} onChange={(v) => setIntensity(v as Intensity)} />
-        <div className="grid grid-cols-2 gap-2">
-          {(["A", "B"] as const).map((side) => {
-            const rc = RECIPES.find((x) => x.id === recipe)!;
-            const has = routes[side].some((x) => x.recipe === rc.id);
-            return (
-              <div key={side} className="flex flex-col gap-1">
-                <button
-                  type="button"
-                  // a recipe already on the deck is replaced: picking another intensity and pressing again updates it
-                  onClick={() => apply(side, [...routes[side].filter((x) => x.recipe !== rc.id), ...scaleRecipe(rc, intensity, rc.id).map((r) => ({ ...r, id: newId(), on: true }))])}
-                  className="min-h-11 rounded-md border border-neutral-600 bg-neutral-800 text-xs font-black uppercase tracking-wider text-neutral-100 hover:bg-neutral-700 focus-visible:ring-2 focus-visible:ring-white/60"
-                >
-                  {has ? `Mettre à jour · deck ${side}` : `Ajouter au deck ${side}`}
-                </button>
-                {has && (
-                  <button type="button" onClick={() => apply(side, routes[side].filter((x) => x.recipe !== rc.id))} className="min-h-9 rounded-md border border-neutral-700 text-[11px] text-neutral-400 hover:bg-neutral-800">
-                    Retirer du deck {side}
-                  </button>
-                )}
-              </div>
-            );
-          })}
-        </div>
+      <div className="mt-2">
+        <RhythmRecipes
+          recipes={RECIPES}
+          recipe={recipe}
+          onRecipe={setRecipe}
+          intensity={intensity}
+          onIntensity={setIntensity}
+          has={{
+            A: routes.A.some(x => x.recipe === RECIPES.find(x => x.id === recipe)!.id),
+            B: routes.B.some(x => x.recipe === RECIPES.find(x => x.id === recipe)!.id) }}
+          onApply={(side) => {
+            const rc = RECIPES.find(x => x.id === recipe)!;
+            apply(side, [...routes[side].filter(x => x.recipe !== rc.id), ...scaleRecipe(rc, intensity, rc.id).map((r) => ({ ...r, id: newId(), on: true }))]);
+          }}
+          onRemove={(side) => {
+            const rc = RECIPES.find(x => x.id === recipe)!;
+            apply(side, routes[side].filter(x => x.recipe !== rc.id));
+          }}
+        />
       </div>
       <div className="mt-3 grid gap-3 md:grid-cols-2">
         {(["A", "B"] as const).map((side) => {
@@ -378,54 +413,25 @@ export function RhythmLinks({ engine }: { engine: DJEngine }) {
           return (
             <div key={side} className="flex min-w-0 flex-col gap-2 rounded-lg border border-neutral-800 p-2.5">
               <div className="flex items-center justify-between gap-2 text-xs">
-                <b className="text-neutral-100">Deck {side}</b>
-                <span className="flex shrink-0 gap-1">
-                  <select
-                    aria-label={`Scènes du deck ${side}`}
-                    className="min-h-9 max-w-[110px] rounded-md border border-neutral-700 bg-neutral-900 px-2 text-[11px] text-neutral-200"
-                    value=""
-                    onChange={(e) => { const sc = e.target.value ? getScene(e.target.value, newId) : undefined; if (sc) apply(side, sc); }}
-                  >
-                    <option value="">Scènes…</option>
-                    {listScenes().map((name) => <option key={name} value={name}>{name}</option>)}
-                  </select>
-                  <button
-                    type="button"
-                    className="min-h-9 rounded-md border border-neutral-700 px-2 text-[11px] text-neutral-300 hover:bg-neutral-800"
-                    onClick={() => { const name = window.prompt("Nom de la scène ?"); if (name) { saveScene(name, routes[side]); tick((n) => n + 1); } }}
-                  >
-                    Enregistrer
-                  </button>
-                  <select
-                    aria-label="Supprimer une scène"
-                    className="min-h-9 max-w-[80px] rounded-md border border-neutral-700 bg-neutral-900 px-2 text-[11px] text-neutral-500"
-                    value=""
-                    onChange={(e) => { if (e.target.value && window.confirm(`Supprimer la scène « ${e.target.value} » ?`)) { deleteScene(e.target.value); tick((n) => n + 1); } }}
-                  >
-                    <option value="">Suppr…</option>
-                    {listScenes().map((name) => <option key={name} value={name}>{name}</option>)}
-                  </select>
-                </span>
-                {routes[side].length > 0 && (
-                  <>
-                    <span className="shrink-0 rounded-full bg-neutral-800 px-2 py-0.5 text-[11px] text-neutral-300" title="Liaisons actives sur ce deck">{routes[side].filter((x) => x.on).length}/{routes[side].length}</span>
-                    <button
-                      type="button"
-                      className="min-h-9 shrink-0 rounded-md border border-neutral-700 px-2 text-[11px] text-neutral-300 hover:bg-neutral-800"
-                      onClick={() => { const allOn = routes[side].every((x) => x.on); apply(side, routes[side].map((x) => ({ ...x, on: !allOn }))); }}
-                    >
-                      {routes[side].every((x) => x.on) ? "Tout couper" : "Tout réactiver"}
-                    </button>
-                  </>
-                )}
+                <RhythmScenes
+                  side={side}
+                  scenes={listScenes()}
+                  active={routes[side].filter((x) => x.on).length}
+                  total={routes[side].length}
+                  allOn={routes[side].every((x) => x.on)}
+                  onLoad={(name) => { const sc = getScene(name, newId); if (sc) apply(side, sc); }}
+                  onSave={(name) => { saveScene(name, routes[side]); tick((n) => n + 1); }}
+                  onDelete={(name) => { deleteScene(name); tick((n) => n + 1); }}
+                  onToggleAll={() => { const allOn = routes[side].every((x) => x.on); apply(side, routes[side].map((x) => ({ ...x, on: !allOn }))); }}
+                />
                 {routes[side].some((x) => x.kind.startsWith("stem")) && !d.stemsActive && (
-                  <span className="truncate rounded-full border border-amber-400/40 bg-amber-400/10 px-2 py-0.5 text-[11px] text-amber-200" title="Les liaisons sur stems n'agissent que quand le deck joue ses stems séparés">Activez les stems du deck</span>
+                  <span className="truncate text-[11px] text-warn" title="Les liaisons sur stems n'agissent que quand le deck joue ses stems séparés">Active les stems du deck</span>
                 )}
                 {n ? (
                   <span className="truncate text-neutral-400">{`${n.drums?.length ?? 0} attaques · ${n.bass?.length ?? 0} basses · ${n.other?.length ?? 0} autres`}</span>
                 ) : (
-                  <span className="truncate rounded-full border border-amber-400/40 bg-amber-400/10 px-2 py-0.5 text-[11px] text-amber-200">
-                    {d.stemReady ? "Notes en cours d'analyse…" : "Préparez les stems du morceau"}
+                  <span className="truncate text-[11px] text-warn">
+                    {d.stemReady ? "Notes en cours d'analyse…" : "Prépare les stems du morceau"}
                   </span>
                 )}
               </div>
@@ -445,8 +451,8 @@ export function RhythmLinks({ engine }: { engine: DJEngine }) {
                   onCopyOther={() => apply(side === "A" ? "B" : "A", [...routes[side === "A" ? "B" : "A"], { ...r, id: newId() }])}
                   otherLabel={side === "A" ? "B" : "A"}
                 >
-                  <div className="flex flex-col gap-2 rounded-lg border border-neutral-700 bg-black/30 p-2 text-xs">
-                    <span className="text-[10px] font-black uppercase tracking-[0.18em] text-neutral-500">Jeu</span>
+                  <div className="hw-screen flex flex-col gap-2 p-2 text-xs">
+                    <span className="hw-cap">Jeu</span>
                     <Segmented
                       label="Grille" color={SOURCE_STYLE[r.source].glow} value={r.grid ?? 0}
                       options={[{ value: 0, label: "Libre" }, { value: 1, label: "Temps" }, { value: 2, label: "1/8" }, { value: 4, label: "1/16" }]}
@@ -454,8 +460,8 @@ export function RhythmLinks({ engine }: { engine: DJEngine }) {
                     />
                     {["synth", "synth2", "sampler", "seqrec", "plugin", "voices"].includes(r.kind) && (
                       <label className="flex flex-col gap-0.5">
-                        <span className="text-[10px] uppercase tracking-wider text-neutral-400">Transposition</span>
-                        <select aria-label="Transposition" value={r.transpose ?? 0} onChange={(e) => patch(side, r.id, { transpose: Number(e.target.value) || undefined })} className="min-h-9 w-full rounded-md border border-neutral-700 bg-neutral-900 px-2 text-[11px] text-neutral-100">
+                        <span className="hw-cap">Transposition</span>
+                        <select aria-label="Transposition" value={r.transpose ?? 0} onChange={(e) => patch(side, r.id, { transpose: Number(e.target.value) || undefined })} className="hw-btn w-full px-2">
                           {[-24, -12, -7, -5, 0, 5, 7, 12, 24].map((n) => <option key={n} value={n}>{n > 0 ? `+${n}` : n} demi-tons</option>)}
                         </select>
                       </label>
@@ -467,28 +473,27 @@ export function RhythmLinks({ engine }: { engine: DJEngine }) {
                 </RouteCard>
               ))}
               </div>
-              {!routes[side].length && <p className="text-[11px] text-neutral-500">Aucune liaison. Utilisez « Nouvelle liaison » ci-dessus.</p>}
+              {!routes[side].length && <p className="text-[11px] text-neutral-500">Aucune liaison. Utilise « Nouvelle liaison » ci-dessus.</p>}
             </div>
           );
         })}
       </div>
-      <details className="mt-3 rounded-lg border border-neutral-700 bg-black/30">
-        <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-3 text-xs font-black uppercase tracking-[0.18em] text-neutral-200">
-          <span className="h-2 w-2 rounded-full" style={{ background: draftColor, boxShadow: `0 0 6px ${draftColor}` }} aria-hidden="true" />
+      <details className="hw-group mt-3">
+        <summary className="hw-cap flex min-h-11 cursor-pointer items-center gap-2 px-3">
           Composer une liaison
         </summary>
         <div className="flex flex-col gap-3 border-t border-neutral-800 p-3">
-          <div className="rounded-md border border-neutral-700 bg-black/70 px-3 py-2 font-mono text-[12px]" style={{ color: draftColor, textShadow: `0 0 6px ${draftColor}` }} aria-live="polite">
+          <div className="hw-lcd px-3 py-2 font-mono text-[12px] text-led" aria-live="polite">
             {SOURCES.find((x) => x.id === draft.source)?.label ?? draft.source} <span aria-hidden="true">→</span> {targetLabel({ ...draft, id: "", on: true })}
           </div>
           <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_64px_minmax(0,1.4fr)]">
             <div className="flex flex-col gap-1.5">
-              <span className="text-[10px] font-black uppercase tracking-[0.18em] text-neutral-500">Entrée · ce qui joue dans le morceau</span>
+              <span className="hw-cap">Entrée · ce qui joue dans le morceau</span>
               <SourcePads sources={SOURCES} value={draft.source} onChange={(src) => setDraft({ ...draft, source: src })} />
             </div>
             <div className="hidden items-center md:flex"><PatchCable color={draftColor} /></div>
             <div className="flex flex-col gap-1.5">
-              <span className="text-[10px] font-black uppercase tracking-[0.18em] text-neutral-500">Sortie · l&apos;appareil piloté</span>
+              <span className="hw-cap">Sortie · l&apos;appareil piloté</span>
               <TargetTiles
                 groups={TARGET_GROUPS} color={draftColor} value={draft.kind}
                 label={(k) => KINDS.find((x) => x.id === k)?.label ?? k}
@@ -497,7 +502,7 @@ export function RhythmLinks({ engine }: { engine: DJEngine }) {
             </div>
           </div>
           <div className="flex flex-col gap-2 rounded-md border border-neutral-700 bg-black/40 p-2">
-            <span className="text-[10px] font-black uppercase tracking-[0.18em] text-neutral-500">Réglage de la sortie</span>
+            <span className="hw-cap">Réglage de la sortie</span>
             <div className="flex flex-wrap items-center gap-2">
           {["stemduck", "stemfilter", "stemsend", "stemfx"].includes(draft.kind) && (
             <select aria-label="Stem" className={lcdSel} value={(draft.arg ?? "").split(":")[0]} onChange={(e) => { const rest = (draft.arg ?? "").split(":")[1]; setDraft({ ...draft, arg: rest ? `${e.target.value}:${rest}` : e.target.value }); }}>
@@ -594,9 +599,9 @@ export function RhythmLinks({ engine }: { engine: DJEngine }) {
             {(["A", "B"] as const).map((s) => (
               <button
                 key={s} type="button" onClick={() => add(s, draft)}
-                className="flex min-h-12 items-center justify-center gap-2 rounded-md border border-neutral-600 bg-neutral-800 text-xs font-black uppercase tracking-wider text-neutral-100 hover:bg-neutral-700 focus-visible:ring-2 focus-visible:ring-white/60"
+                className="hw-btn flex items-center justify-center gap-2 px-2"
               >
-                <span className="h-2.5 w-2.5 rounded-full" style={{ background: draftColor, boxShadow: `0 0 8px ${draftColor}` }} aria-hidden="true" />
+                <span className="h-2.5 w-2.5 rounded-full" style={{ background: draftColor }} aria-hidden="true" />
                 Connecter au deck {s}
               </button>
             ))}

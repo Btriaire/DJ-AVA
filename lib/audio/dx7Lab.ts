@@ -5,77 +5,13 @@ import type { Deck } from "./Deck";
 import { JamModule, jamChanged, type PadDef } from "./jamModules";
 import { monoBass } from "./jamReplay";
 import { chordAt, degreeChord, degreeNames, heardShift, onJamTick, songToCtx, voiceLead } from "./stemJam";
-export type Env = [attack: number, decay: number, sustain: number, release: number];
-export type FmPatch = { label: string; ratio: number; index: number; amp: Env; mod: Env; wave: OscillatorType };
-export const FM_PATCHES = {
-  stab: { label: "STAB HOUSE", ratio: 1, index: 7, amp: [0.001, 0.25, 0, 0.2], mod: [0.001, 0.12, 0, 0.1], wave: "square" },
-  organ90: { label: "ORGUE 90", ratio: 2, index: 1.5, amp: [0.001, 0.3, 0.6, 0.15], mod: [0.001, 0.2, 0.3, 0.1], wave: "sine" },
-  ep1: { label: "E.PIANO 1", ratio: 1, index: 3.2, amp: [0.001, 1.6, 0.15, 1.4], mod: [0.001, 0.35, 0, 0.3], wave: "sine" },
-  ep2: { label: "E.PIANO 2", ratio: 2, index: 5, amp: [0.001, 1.2, 0.1, 1.1], mod: [0.001, 0.3, 0, 0.25], wave: "sine" },
-  bells: { label: "CLOCHES", ratio: 3.01, index: 14, amp: [0.001, 2.5, 0, 2.5], mod: [0.001, 0.4, 0, 0.4], wave: "sine" },
-  marimba: { label: "MARIMBA", ratio: 4, index: 6, amp: [0.001, 0.6, 0, 0.6], mod: [0.001, 0.2, 0, 0.2], wave: "sine" },
-  clav: { label: "CLAV", ratio: 3, index: 8, amp: [0.001, 0.5, 0.1, 0.4], mod: [0.001, 0.15, 0, 0.15], wave: "sine" },
-  brass: { label: "CUIVRES", ratio: 1, index: 6, amp: [0.06, 0.2, 0.8, 0.4], mod: [0.05, 0.2, 0.7, 0.4], wave: "sine" },
-  strings: { label: "NAPPE CORDES", ratio: 1, index: 2, amp: [0.4, 0.3, 0.9, 1.2], mod: [0.3, 0.3, 0.6, 0.8], wave: "sine" },
-  sbass: { label: "BASSE FM", ratio: 0.5, index: 5, amp: [0.001, 0.4, 0.5, 0.3], mod: [0.001, 0.1, 0.2, 0.2], wave: "sine" },
-  slap: { label: "SLAP", ratio: 1, index: 10, amp: [0.001, 0.3, 0.2, 0.25], mod: [0.001, 0.08, 0, 0.1], wave: "sine" },
-  koto: { label: "KOTO", ratio: 3, index: 5, amp: [0.001, 1.2, 0, 1.0], mod: [0.001, 0.3, 0, 0.3], wave: "sine" },
-} satisfies Record<string, FmPatch>;
-export type FmPatchId = keyof typeof FM_PATCHES;
+import { perEngine } from "./perEngine";
+import { Dx7Synth } from "./dx7Engine";
+import { ModuleFx } from "./moduleFx";
+import { DX7_PATCHES, dx7Patch } from "./dx7Patches";
 
-// the ADSR level 0..1 at t seconds after note-on, for a note held dur seconds (what fmNote schedules)
-export function envAt(e: Env, t: number, dur: number): number {
-  const [a, d, s, r] = e;
-  const held = (u: number) => (u < a ? u / a : s + (1 - s) * Math.exp(-(u - a) / Math.max(1e-3, d / 3)));
-  if (t < 0) return 0;
-  const off = Math.max(dur, a);
-  if (t < off) return held(t);
-  return held(off) * Math.exp(-(t - off) / Math.max(1e-3, r / 3));
-}
-
-export function fmNote(ctx: BaseAudioContext, dest: AudioNode, p: FmPatch, midi: number, at: number, dur: number, vel: number, bright = 1): void {
-  const f = 440 * 2 ** ((midi - 69) / 12);
-  const carrier = new OscillatorNode(ctx, { type: p.wave, frequency: f });
-  const modulator = new OscillatorNode(ctx, { type: "sine", frequency: f * p.ratio });
-  const modGain = new GainNode(ctx, { gain: 0 });
-  const amp = new GainNode(ctx, { gain: 0 });
-
-  modulator.connect(modGain);
-  modGain.connect(carrier.frequency);
-  carrier.connect(amp).connect(dest);
-
-  const adsr = (param: AudioParam, e: Env, at: number, dur: number, peak: number) => {
-    const [a, d, s, r] = e;
-    const off = at + Math.max(dur, a);
-    param.setValueAtTime(0, at);
-    param.linearRampToValueAtTime(peak, at + a);
-    param.setTargetAtTime(peak * s, at + a, d / 3);
-    if (param.cancelAndHoldAtTime) {
-      param.cancelAndHoldAtTime(off);
-    } else {
-      param.cancelScheduledValues(off);
-      param.setValueAtTime(param.value, off);
-    }
-    param.setTargetAtTime(0, off, r / 3);
-  };
-
-  adsr(amp.gain, p.amp, at, dur, 0.18 * vel);
-  adsr(modGain.gain, p.mod, at, dur, f * p.ratio * p.index * bright);
-
-  carrier.start(at);
-  modulator.start(at);
-
-  const off = at + Math.max(dur, p.amp[0]);
-  carrier.stop(off + 4 * p.amp[3]);
-  modulator.stop(off + 4 * p.amp[3]);
-  carrier.onended = () => {
-    carrier.disconnect();
-    modulator.disconnect();
-    modGain.disconnect();
-    amp.disconnect();
-  };
-}
-
+// the saved ids of the old two-operator voices, now played by the six-operator ones
+const LEGACY: Record<string, string> = { stab: "stab", organ90: "organ", ep1: "epiano1", ep2: "epiano2", bells: "bells", marimba: "marimba", clav: "clav", brass: "brass", strings: "strings", sbass: "bass1", slap: "slap", koto: "koto" };
 export type StabRhythm = "contretemps" | "house" | "croches" | "deuxquatre" | "charleston";
 
 export const STAB_RHYTHMS: Record<StabRhythm, { label: string; steps: number[] }> = {
@@ -94,7 +30,7 @@ export type Dx7Mode = "off" | "stabs" | "accords" | "basse";
 
 export class Dx7Lab extends JamModule {
   mode: Dx7Mode = "off";
-  patch: FmPatchId = "stab";
+  patch = "epiano1"; // id in DX7_PATCHES
   rhythm: StabRhythm = "contretemps";
   octave = 0;          // -1..1
   bright = 1;          // 0..2, FM index multiplier (BRILLANCE)
@@ -103,22 +39,19 @@ export class Dx7Lab extends JamModule {
   echo = 0;            // 0..1 (setEcho applies the echo send)
   degree: number | null = null; // a chord pad held
   private voicing: number[] | null = null;
-  private outGain: GainNode; private echoIn: GainNode; private delay: DelayNode;
+  private outGain: GainNode;
+  private space: ModuleFx;
+  reverb = 0;      // 0..1 (setReverb)
   private bassCache = new WeakMap<object, [number, number, number, number][]>();
+  private synth: Dx7Synth;
 
   constructor(engine: DJEngine) {
     super(engine, "other");
+    this.space = new ModuleFx(engine.ctx, this.bus);
     this.outGain = new GainNode(engine.ctx, { gain: 1 });
-    this.outGain.connect(this.bus);
-    this.echoIn = new GainNode(engine.ctx, { gain: 0 });
-    this.delay = new DelayNode(engine.ctx, { maxDelayTime: 2, delayTime: 0.375 });
-    this.echoIn.connect(this.delay);
-    const lowpass = new BiquadFilterNode(engine.ctx, { type: "lowpass", frequency: 3000 });
-    this.delay.connect(lowpass);
-    lowpass.connect(this.bus);
-    const feedback = new GainNode(engine.ctx, { gain: 0.35 });
-    lowpass.connect(feedback);
-    feedback.connect(this.delay);
+    this.outGain.connect(this.space.input);
+    this.synth = new Dx7Synth(engine.ctx, this.outGain);
+    this.synth.setPatch(dx7Patch(this.patch));
     this.gateModule("dx7");
     onJamTick(engine, (d, from, to) => { if (this.active) this.tick(d, from, to); });
   }
@@ -128,9 +61,32 @@ export class Dx7Lab extends JamModule {
     this.outGain.gain.setTargetAtTime(this.level, this.engine.ctx.currentTime, 0.05);
   }
 
+  setPatch(id: string) {
+    this.patch = DX7_PATCHES.some((p) => p.id === id) ? id : "epiano1";
+    this.synth.setPatch(dx7Patch(this.patch));
+    jamChanged();
+  }
+
+  setBright(v: number) {
+    this.bright = Math.max(0, Math.min(2, v));
+    this.synth.setBright(this.bright);
+  }
+
+  restore(o: Record<string, unknown> | undefined): void {
+    super.restore(o);
+    this.patch = LEGACY[this.patch] ?? (DX7_PATCHES.some((p) => p.id === this.patch) ? this.patch : "epiano1");
+    this.synth.setPatch(dx7Patch(this.patch));
+    this.synth.setBright(this.bright);
+  }
+
+  setReverb(v: number) {
+    this.reverb = Math.max(0, Math.min(1, v));
+    this.space.setReverb(this.reverb);
+  }
+
   setEcho(v: number) {
     this.echo = Math.max(0, Math.min(1, v));
-    this.echoIn.gain.setTargetAtTime(0.5 * this.echo, this.engine.ctx.currentTime, 0.05);
+    this.space.setEcho(this.echo);
   }
 
   protected routeTarget(deck: Deck) {
@@ -162,9 +118,7 @@ export class Dx7Lab extends JamModule {
   }
 
   private play(notes: number[], at: number, dur: number, vel: number) {
-    for (const n of notes) {
-      fmNote(this.engine.ctx, this.outGain, FM_PATCHES[this.patch], n, at, dur, vel, this.bright);
-    }
+    this.synth.play(notes, at, dur, vel);
     this.hit(at);
   }
 
@@ -226,7 +180,7 @@ export class Dx7Lab extends JamModule {
       })),
       {
         id: "hit",
-        label: "STAB",
+        label: "Stab",
         sub: "maintenant",
         mode: "hold" as const,
         run: (on: boolean) => {
@@ -240,51 +194,28 @@ export class Dx7Lab extends JamModule {
     ];
   }
   protected keep(): string[] {
-    return ["mode", "patch", "rhythm", "octave", "bright", "gate", "level", "echo"];
+    return ["mode", "patch", "rhythm", "octave", "bright", "gate", "level", "echo", "reverb"];
   }
   protected resetFields(): void {
     this.mode = "off";
-    this.patch = "stab";
+    this.setPatch("epiano1");
     this.rhythm = "contretemps";
     this.octave = 0;
-    this.bright = 1;
+    this.setBright(1);
     this.gate = 0.5;
     this.setLevel(1);
     this.setEcho(0);
+    this.setReverb(0);
     this.degree = null;
     this.voicing = null;
   }
 }
 
-const dx7LabCache = new WeakMap<DJEngine, Dx7Lab>();
-export function dx7Lab(engine: DJEngine): Dx7Lab {
-  if (!dx7LabCache.has(engine)) {
-    const m = new Dx7Lab(engine);
-    try {
-      const o = JSON.parse(localStorage.getItem("djsynth.dx7lab.v1") || "{}");
-      m.restore(o);
-      m.setLevel(m.level);
-      m.setEcho(m.echo);
-    } catch { /* first launch or storage blocked: the defaults stay */ }
-    dx7LabCache.set(engine, m);
-    setInterval(() => {
-      try {
-        const s = JSON.stringify(m.snapshot());
-        if (s !== localStorage.getItem("djsynth.dx7lab.v1")) {
-          localStorage.setItem("djsynth.dx7lab.v1", s);
-        }
-      } catch { /* storage blocked: the settings last the session */ }
-    }, 2000);
-  }
-  return dx7LabCache.get(engine)!;
-}
+export const dx7Lab = perEngine((engine) => new Dx7Lab(engine), "djsynth.dx7lab.v1", (m) => { m.setLevel(m.level); m.setEcho(m.echo); m.setReverb(m.reverb); });
 
-// runnable check: the envelope shape the FM notes follow, and the stab rhythms
+// runnable check: the stab rhythms and the saved voice ids
 export function dx7Test(): void {
-  const e: [number, number, number, number] = [0.01, 0.3, 0.5, 0.2];
-  if (envAt(e, -1, 1) !== 0 || Math.abs(envAt(e, 0.005, 1) - 0.5) > 1e-9) throw new Error("dx7 attack");
-  if (Math.abs(envAt(e, 0.9, 1) - 0.5) > 0.01) throw new Error("dx7 sustain");
-  if (envAt(e, 1.5, 1) > 0.01 || envAt(e, 1.05, 1) >= envAt(e, 1, 1)) throw new Error("dx7 release");
   for (const r of Object.values(STAB_RHYTHMS)) if (!r.steps.length || r.steps.some((x) => x < 0 || x > 15)) throw new Error("dx7 rhythm");
   if (rhythmSteps("deuxquatre").join() !== "4,12") throw new Error("dx7 2 and 4");
+  for (const id of Object.values(LEGACY)) if (!DX7_PATCHES.some((p) => p.id === id)) throw new Error(`dx7 legacy voice ${id}`);
 }

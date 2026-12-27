@@ -1,4 +1,7 @@
+import { tickEvery } from "./perEngine";
 import { onModuleGate } from "./moduleGate";
+import { releasePlan, toMB, type MemoryLevel } from "@/lib/memoryPlan";
+import { FREE_MEMORY_EVENT, setAudioMemoryProbe } from "@/lib/memory";
 import { Deck } from "./Deck";
 import { xfGains, type XfCurve } from "./djConsole";
 import { PadVoices } from "./padVoices";
@@ -58,21 +61,28 @@ export class DJEngine {
   readonly recorder: Recorder;
   readonly dlRecorder: Recorder; // dedicated capture for WAV download
   readonly masterFx: FXRack; // FX bus on the full mix
+  // a stage in series on the whole mix (before the safety limiter): straight through until a module (Sérénité) puts its own chain between the two
+  readonly masterInsert: { input: GainNode; output: GainNode };
+  // the very end of the mix, after the master effects: the speakers, the meters and every recorder come after it (Studio module)
+  readonly studioInsert: { input: GainNode; output: GainNode };
   get masterBus(): GainNode { return this.master; }
   // the instrument's way to the master: silent while its module is closed in the picker
   private gateOut(key: string): GainNode {
     const g = this.ctx.createGain();
     g.connect(this.master);
-    onModuleGate(key, (open) => g.gain.setTargetAtTime(open ? 1 : 0, this.ctx.currentTime, 0.02));
+    onModuleGate(key, (open) => g.gain.setTargetAtTime(open ? 1 : 0, this.ctx.currentTime, 0.02), this.life.signal);
     return g;
   }
   get meterTap(): AnalyserNode { return this.meterAnalyser; } // the post-FX output meter, read by the Classique dynamics gauge // the mix before the limiter: ambience layers and the session timer plug in here
   private chA: GainNode;
   private chB: GainNode;
+  private deckBus: GainNode; // both decks, before the modules join them
+  private dims = new Map<string, number>();
   private master: GainNode;
   private meterAnalyser: AnalyserNode;
   private meterBuf: Uint8Array<ArrayBuffer>;
   private life = new AbortController(); // removes every window listener of this engine on dispose
+  get lifeSignal(): AbortSignal { return this.life.signal; } // aborted on dispose: timers and listeners of the modules end with it
   private healTimer: ReturnType<typeof setInterval> | null = null;
   private crossfade = 0.5;
   // iOS Safari suspends a page's AudioContext as soon as the tab backgrounds
@@ -115,26 +125,35 @@ export class DJEngine {
     limiter.release.value = 0.1;
     const trim = this.ctx.createGain();
     trim.gain.value = 0.88;
-    this.master.connect(limiter);
+    const insertIn = this.ctx.createGain(), insertOut = this.ctx.createGain();
+    this.masterInsert = { input: insertIn, output: insertOut };
+    this.master.connect(insertIn);
+    insertIn.connect(insertOut);
+    insertOut.connect(limiter);
     limiter.connect(trim);
     trim.connect(this.masterFx.input);
-    this.masterFx.output.connect(this.meterAnalyser);
+    const studioIn = this.ctx.createGain(), studioOut = this.ctx.createGain();
+    this.studioInsert = { input: studioIn, output: studioOut };
+    this.masterFx.output.connect(studioIn);
+    studioIn.connect(studioOut);
+    studioOut.connect(this.meterAnalyser);
     this.meterAnalyser.connect(this.ctx.destination);
     this.bgStreamDest = this.ctx.createMediaStreamDestination();
     this.meterAnalyser.connect(this.bgStreamDest); // parallel tap, see field comment
 
     this.chA = this.ctx.createGain();
     this.chB = this.ctx.createGain();
-    this.chA.connect(this.master);
-    this.chB.connect(this.master);
+    this.deckBus = this.ctx.createGain();
+    this.chA.connect(this.deckBus);
+    this.chB.connect(this.deckBus);
+    this.deckBus.connect(this.master);
 
     this.deckA = new Deck(this.ctx);
     this.deckB = new Deck(this.ctx);
     this.deckA.setPlaybackGate(() => true);
     this.deckB.setPlaybackGate(() => true);
     // per-deck REC: record and replay what is done to each song
-    automationFor(this.deckA);
-    automationFor(this.deckB);
+    for (const d of [this.deckA, this.deckB]) { const auto = automationFor(d); tickEvery(this, 40, () => auto.tick()); }
     this.deckA.output.connect(this.chA);
     this.deckB.output.connect(this.chB);
 
@@ -156,7 +175,7 @@ export class DJEngine {
     this.djSynth = new DjSynth(this.ctx, () => this.masterClock());
     const djSynthOut = this.gateOut("djsynth");
     this.djSynth.out.connect(djSynthOut);
-    onModuleGate("soundfx", (open) => { if (!open) this.soundFx.stopAll(); });
+    onModuleGate("soundfx", (open) => { if (!open) this.soundFx.stopAll(); }, this.life.signal);
     this.padVoices = new PadVoices(this.ctx, this.master);
     this.keyPad = new SamplePad(this.ctx, this.master, () => this.keySourceInfo());
     this.superSampler = new SuperSampler(this.ctx, this.gateOut("supersampler"), () => this.masterDeck()?.fxClock()?.bpm ?? 120);
@@ -168,8 +187,8 @@ export class DJEngine {
     // recorders tap the full post-FX mix (decks + FX + synth + sampler)
     this.recorder = new Recorder(this.ctx, 30);
     this.dlRecorder = new Recorder(this.ctx, 600);
-    this.masterFx.output.connect(this.recorder.input);
-    this.masterFx.output.connect(this.dlRecorder.input);
+    this.studioInsert.output.connect(this.recorder.input);
+    this.studioInsert.output.connect(this.dlRecorder.input);
 
     this.applyCrossfade();
     this.installAutoRecovery();
@@ -245,6 +264,17 @@ export class DJEngine {
     return true;
   }
 
+  // MEMORY: gives back the stems of the decks that are not playing them (they reload from the disk cache), largest first.
+  // Called when the memory governor asks (warn or critical) or the user clicks the gauge; returns the megabytes freed.
+  freeMemory(level: MemoryLevel = "warn"): number {
+    const decks = [this.deckA, this.deckB];
+    let freed = 0;
+    for (const i of releasePlan(decks.map((d) => d.memState()), level)) freed += decks[i].releaseInactiveStems();
+    return freed;
+  }
+  // what the stems of both decks hold now, in megabytes (shown in the gauge)
+  audioMB(): number { return toMB([this.deckA, this.deckB].reduce((t, d) => t + d.memState().bytes, 0)); }
+
   // Stop everything that keeps this engine alive (timers, window listeners) so the old
   // engine can be garbage-collected after rebuildEngine().
   dispose() {
@@ -252,8 +282,7 @@ export class DJEngine {
     this.healTimer = null;
     this.life.abort();
     this.ctx.onstatechange = null;
-    this.deckA.dispose();
-    this.deckB.dispose();
+    for (const d of [this.deckA, this.deckB]) { d.unload(); d.dispose(); } // the songs of a replaced engine leave memory at once
     this.djSynth.dispose();
     this.drums.dispose();
     this.masterFx.dispose();
@@ -278,6 +307,12 @@ export class DJEngine {
     ["pointerdown", "keydown", "touchstart"].forEach((e) =>
       window.addEventListener(e, wake, { capture: true, passive: true, signal: this.life.signal })
     );
+
+    // memory: when the governor or the gauge asks, the decks give back the stems they do not play
+    window.addEventListener(FREE_MEMORY_EVENT, () => { this.freeMemory(); }, { signal: this.life.signal });
+    const probe = () => this.audioMB();
+    setAudioMemoryProbe(probe);
+    this.life.signal.addEventListener("abort", () => setAudioMemoryProbe(null, probe));
 
     // 3. coming back to the tab — resume if the OS suspended us while hidden
     document.addEventListener("visibilitychange", () => {
@@ -474,15 +509,21 @@ export class DJEngine {
   get mixInput(): AudioNode {
     return this.master;
   }
+  // a module asks the two decks to step back (0 = as they are, 1 = silent) while it plays what it made of them
+  dimDecks(module: string, amount: number, at = this.ctx.currentTime): void {
+    if (amount > 0) this.dims.set(module, amount); else if (!this.dims.delete(module)) return;
+    const now = this.ctx.currentTime;
+    if (at <= now) this.deckBus.gain.cancelScheduledValues(now); // a dip booked before the module stopped must not come after it
+    this.deckBus.gain.setTargetAtTime([...this.dims.values()].reduce((g, d) => g * (1 - d), 1), Math.max(at, now), 0.01);
+  }
   // A fresh recorder tapping the POST-FX master mix, so a module can sample a few
   // live seconds of whatever is playing (both decks + FX + synth). The caller
   // owns start()/stop(); the tap persists for the recorder's lifetime.
   makeLiveRecorder(maxSeconds = 12): Recorder {
     const r = new Recorder(this.ctx, maxSeconds);
-    this.masterFx.output.connect(r.input);
+    this.studioInsert.output.connect(r.input);
     return r;
   }
-
 
   // the DJ keyboard slices the track of deck A or B
   setKeySource(side: "A" | "B"): void {
@@ -564,7 +605,6 @@ export class DJEngine {
     return times;
   }
 
-
   masterDeck(): Deck | null {
     // Choose playing deck with BPM (A has priority if both are playing), or any deck with BPM
     return this.deckA.playing && this.deckA.fxClock() ? this.deckA :
@@ -638,6 +678,7 @@ export class DJEngine {
   setCrossfade(x: number) {
     if (Math.abs(x - this.crossfade) > 0.3) emitDj({ kind: "fade", strength: Math.abs(x - this.crossfade) });
     this.crossfade = x;
+    this.free = null;
     this.applyCrossfade();
   }
   // master input, for tools that play outside the decks (Atelier preview and keyboard)
@@ -649,8 +690,15 @@ export class DJEngine {
     return this.crossfade;
   }
 
+  // levels of the two decks set freely for a drawn transition; x is only where the crossfader is shown. Ends at setCrossfade().
+  private free: [number, number] | null = null;
+  blend(gains: [number, number], x: number) {
+    this.free = gains;
+    this.crossfade = x;
+    this.applyCrossfade();
+  }
   private applyCrossfade() {
-    const [a, b] = xfGains(this.crossfade, this.xfCurve);
+    const [a, b] = this.free ?? xfGains(this.crossfade, this.xfCurve);
     const t = this.ctx.currentTime;
     this.chA.gain.setTargetAtTime(a * this.duck, t, 0.005);
     this.chB.gain.setTargetAtTime(b * this.duck, t, 0.005);
@@ -664,7 +712,7 @@ export class DJEngine {
   }
   setDuck(g: number) {
     this.duck = g;
-    const [a, b] = xfGains(this.crossfade, this.xfCurve);
+    const [a, b] = this.free ?? xfGains(this.crossfade, this.xfCurve);
     const t = this.ctx.currentTime;
     this.chA.gain.setTargetAtTime(a * g, t, g < 1 ? 0.05 : 0.25);
     this.chB.gain.setTargetAtTime(b * g, t, g < 1 ? 0.05 : 0.25);
@@ -861,16 +909,6 @@ export function hasSavedState(): boolean {
     return typeof localStorage !== "undefined" && !!localStorage.getItem(SAVE_KEY);
   } catch {
     return false;
-  }
-}
-
-// timestamp (ms) of the last saved state, or 0 if none
-export function savedStateTime(): number {
-  try {
-    const txt = localStorage.getItem(SAVE_KEY);
-    return txt ? (JSON.parse(txt) as SavedState).savedAt || 0 : 0;
-  } catch {
-    return 0;
   }
 }
 

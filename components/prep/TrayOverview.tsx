@@ -23,7 +23,7 @@ export function StemsDonut({
   // Prepare segments with colors and labels
   const segments = [
     { value: done, color: '#34d399', label: 'Prêts' },
-    { value: running, color: 'var(--prep-accent)', label: 'En cours' },
+    { value: running, color: 'var(--sk-led)', label: 'En cours' },
     { value: queued, color: 'rgba(255,255,255,.35)', label: 'En attente' },
     { value: error, color: '#f87171', label: 'Erreurs' },
   ] as const
@@ -39,8 +39,8 @@ export function StemsDonut({
   }
 
   return (
-    <div className="prep-card flex flex-col gap-2 p-3">
-      <span className="text-[10px] font-black uppercase tracking-[0.2em] text-neutral-500">
+    <div className="hw-panel flex flex-col gap-2 p-3">
+      <span className="hw-cap">
         Stems
       </span>
       <div className="flex flex-wrap items-center gap-3">
@@ -88,7 +88,7 @@ export function StemsDonut({
             y="50%"
             dy="1.2em"
             textAnchor="middle"
-            fill="#a3a3a3"
+            fill="#c4c9d1"
             fontSize={10}
           >
             / {total}
@@ -152,10 +152,10 @@ export function TempoHistogram({
   const binLabel = (lower: number, upper: number) => `bpm:${lower}-${upper}`;
 
   return (
-    <div className="prep-card flex flex-col gap-2 p-3">
+    <div className="hw-panel flex flex-col gap-2 p-3">
       {/* Header with title and optional median */}
       <div className="flex justify-between items-center">
-        <span className="text-[10px] font-black uppercase tracking-[0.2em] text-neutral-500">
+        <span className="hw-cap">
           Tempo
         </span>
         {medianBpm !== null && (
@@ -207,7 +207,7 @@ export function TempoHistogram({
                   role="button"
                   tabIndex={cnt === 0 ? -1 : 0}
                   aria-label={ariaLabel}
-                  className="cursor-pointer outline-none"
+                  className="cursor-pointer "
                   onClick={cnt === 0 ? undefined : handleSelect}
                   onKeyDown={cnt === 0 ? undefined : handleKey}
                 >
@@ -217,7 +217,7 @@ export function TempoHistogram({
                     width={16}
                     height={height}
                     rx={2}
-                    fill="#ffcc00"
+                    fill="#5de8f6"
                     opacity={opacity}
                   />
                 </g>
@@ -294,8 +294,8 @@ export function KeyWheel({
     query.trim().toLowerCase() === `key:${key}`.toLowerCase()
 
   return (
-    <div className="prep-card flex flex-col gap-2 p-3">
-      <div className="text-[10px] font-black uppercase tracking-[0.2em] text-neutral-500">
+    <div className="hw-panel flex flex-col gap-2 p-3">
+      <div className="hw-cap">
         Tonalités
       </div>
       <div className="flex flex-wrap items-center gap-3">
@@ -336,13 +336,13 @@ export function KeyWheel({
                   role="button"
                   tabIndex={count ? 0 : -1}
                   aria-label={`${count} titre(s) en ${key}`}
-                  className="cursor-pointer outline-none"
+                  className="cursor-pointer "
                   onClick={() => count && handleActivate(key, active)}
                   onKeyDown={onKeyDown}
                 >
                   <path
                     d={arcPath(60, 60, r0, r1, a0, a1)}
-                    fill="var(--prep-accent)"
+                    fill="var(--sk-led)"
                     fillOpacity={fillOpacity}
                     stroke={stroke}
                     strokeWidth={strokeWidth}
@@ -370,7 +370,7 @@ export function KeyWheel({
             topKeys.map(([k, c]) => (
               <div
                 key={k}
-                className="whitespace-nowrap rounded-full bg-white/5 px-2 py-0.5 font-mono text-[11px] text-neutral-300"
+                className="whitespace-nowrap rounded bg-white/5 px-2 py-0.5 font-mono text-[11px] text-neutral-300"
               >
                 {k} · {c}
               </div>
@@ -439,7 +439,7 @@ export function MiniKeyWheel({ camelot, size = 30, label = true }: { camelot?: s
           y={20}
           fontSize={7}
           fontWeight={800}
-          fill={camelot ? "#e5e5e5" : "#737373"}
+          fill={camelot ? "#e5e5e5" : "#c4c9d1"}
           textAnchor="middle"
           dominantBaseline="central"
         >
@@ -464,8 +464,8 @@ export function TempoRuler({ bpm, median }: { bpm?: number; median?: number }) {
       {median !== undefined && median > 0 && <line x1={medianX} y1={2} x2={medianX} y2={12} stroke="rgba(255,255,255,.35)" strokeWidth={0.8} />}
       {bpm !== undefined && bpm > 0 && (
         <>
-          <line x1={median !== undefined && median > 0 ? medianX : 2} y1={7} x2={bpmX} y2={7} stroke="#ffcc00" strokeOpacity={0.7} strokeWidth={3} />
-          <ellipse cx={bpmX} cy={7} rx={1.8} ry={3.6} fill="#ffcc00" stroke="#0b0b0d" strokeWidth={0.6} />
+          <line x1={median !== undefined && median > 0 ? medianX : 2} y1={7} x2={bpmX} y2={7} stroke="#5de8f6" strokeOpacity={0.7} strokeWidth={3} />
+          <ellipse cx={bpmX} cy={7} rx={1.8} ry={3.6} fill="#5de8f6" stroke="#0b0b0d" strokeWidth={0.6} />
         </>
       )}
     </svg>
@@ -495,7 +495,7 @@ export function StemQuad({ state, pct }: { state: "none" | "queued" | "download"
     <div role="img" aria-label={getAriaLabel()} className="flex gap-0.5">
       {stems.map(({ name, color }) => (
         <div key={name} title={name} className="w-1.5 h-4 rounded-sm bg-[rgba(255,255,255,.08)] relative overflow-hidden">
-          {state === "done" && <div className="w-full h-full" style={{ backgroundColor: color, boxShadow: `0 0 6px ${color}` }} />}
+          {state === "done" && <div className="w-full h-full" style={{ backgroundColor: color }} />}
           {state === "run" && pct !== null && (
             <div className="absolute bottom-0 w-full" style={{ height: `${pct}%`, backgroundColor: color }} />
           )}
@@ -515,7 +515,7 @@ export function QualityBars({ level }: { level?: "HR" | "HQ" | "STD" | "LQ" }) {
     if (!level || i >= (level === "HR" ? 4 : level === "HQ" ? 3 : level === "STD" ? 2 : level === "LQ" ? 1 : 0)) {
       return "rgba(255,255,255,.15)";
     }
-    return level === "HR" || level === "HQ" ? "#34d399" : level === "STD" ? "#facc15" : "#f87171";
+    return level === "HR" || level === "HQ" ? "#34d399" : level === "STD" ? "#f5b945" : "#f87171";
   };
 
   const getLabel = () => {

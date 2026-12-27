@@ -1,5 +1,6 @@
 "use client";
 import { MAX_PAGES, mergeResults, searchUrl } from "@/lib/searchMore";
+import { askText, askYes } from "@/lib/ask";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { DJEngine } from "@/lib/audio/engine";
 import {
@@ -28,17 +29,27 @@ import { queueAnalysis } from "@/lib/analyze";
 import { pickNext, type Cue } from "@/lib/setPicker";
 import { AudiusTrack } from "@/lib/audius";
 import { CdPlayerFace } from "./CdPlayerFace";
-import { buildSet, type SetArc } from "@/lib/setBuilder";
+import type { SetArc } from "@/lib/setBuilder";
+import { mergeGroup } from "@/lib/duplicates";
+import { ARC_LABEL, computeOrder } from "@/lib/setWizard";
+import { DECK_COLOR } from "./playlist/types";
 import { PlaylistStudio } from "./playlist/PlaylistStudio";
 import type { DeckInfo, DeckLive, Side as PlSide, StemInfo, TrackMark } from "./playlist/types";
-import { fmtDur } from "./prep/parts";
 import { thumbSrc } from "@/lib/thumb";
 import { SetWizard, type SetDraft, type WizardInitial } from "./playlist/SetWizard";
 import { buildJourney } from "./prep/Journey";
 import { analyzeLibraryTrack } from "@/lib/analyzeTrack";
 import { alignDelaySec } from "@/lib/audio/beatAlign";
+import { loadCues, saveCues } from "@/lib/deckCues";
+import type { Wanted } from "@/lib/listImport";
+import { drawingOf, isDrawn } from "@/lib/drawnTransition";
+import { startDrawn, tryDrawn } from "@/lib/audio/drawnPlayer";
 import { EFFECT_TRANSITIONS, TRANSITIONS, TRANSITION_FX, crossfadeAt } from "@/lib/transitions";
-import { VOCAL_GAP_BPM, announcement, bpmDiff, DEFAULT_DJ, planMix, type DjOptions, type MixStep } from "@/lib/mixPlan";
+import { replanMix, VOCAL_GAP_BPM, announcement, bpmDiff, DEFAULT_DJ, planMix, planStep, type DjOptions, type MixStep } from "@/lib/mixPlan";
+import { MixLaunchPanel } from "@/components/MixLaunchPanel";
+import { getMixLaunch } from "@/lib/mixLaunchStore";
+import { effectiveDj, entryPoint, smartOutPoint, type MixLaunch, type MixPrep } from "@/lib/mixLaunch";
+import { loadPrep, prepOf } from "@/lib/audio/remixPrepStore";
 import { playLines, speak, stopSpeaking } from "@/lib/djVoice";
 import { INTRO_LINE, OUTRO_LINE, djLineFor } from "@/lib/djLines";
 import { prepareSet, useSetPrep, wantsStems } from "@/lib/setPrep";
@@ -46,7 +57,7 @@ import { useStemsShared } from "@/lib/stemsShared";
 import { registerDeckStep } from "@/lib/deckStep";
 import { type QueueTrack, getRelayHost, publishRelayHost, registerRelayHost, relayHostStart, relayHostStop, subscribeRelayHost } from "@/lib/relayHost";
 import { cachedLoudness, loudnessFor, matchTrimDb } from "@/lib/audio/levelMatch";
-import { getDjLive, setDjStems, showDjAction, useDjLive } from "@/lib/djLive";
+import { getDjLive, setDjStems, showDjAction } from "@/lib/djLive";
 import { nextAttack } from "@/lib/stemNotesPure";
 import { RISERS, ruleOk, nextSectionStart, sectionKindAt, voiceStateAt, ACCENT_LABEL, MASTER_MOVES, gateSetting, isGentleGenre, PROFILE as FORCE_PROFILE, accentDue, amountFor, forceOf, isCalm, isMasterMove, pickAccent, pickTransitionMove, type AccentKind, type Feel, type Genre } from "@/lib/djForce";
 import type { FxName } from "@/lib/audio/FXRack";
@@ -72,7 +83,6 @@ interface Props {
   // whether the panel starts expanded (true) instead of collapsed (false)
   defaultExpanded?: boolean;
 }
-
 
 // a "seed" single the AI auto-playlist builds a similar set around
 type Seed = { id?: string; title: string; artist?: string; genre?: string; bpm?: number | null };
@@ -115,12 +125,12 @@ const DUR_FILTERS: { key: string; label: string; min: number; max: number }[] = 
 ];
 
 const SRC_BADGE: Record<TrackSource, { label: string; color: string }> = {
-  local: { label: "FICHIER", color: "#9ca3af" },
-  audius: { label: "AUDIUS", color: "#ffcc00" },
+  local: { label: "Fichier", color: "#c4c9d1" },
+  audius: { label: "Audius", color: "#c4b5fd" },
   youtube: { label: "YT", color: "#ef4444" },
   soundcloud: { label: "SC", color: "#ff7700" },
-  deezer: { label: "DEEZER", color: "#a238ff" },
-  spotify: { label: "SPOTIFY", color: "#1ed760" },
+  deezer: { label: "Deezer", color: "#a238ff" },
+  spotify: { label: "Spotify", color: "#1ed760" },
 };
 
 // transition styles for the A→B→A auto-mix — inspired by the crossfade curves
@@ -272,8 +282,6 @@ function MediaLibraryImpl({ engine, onLoaded, stemRefresh, libRefresh, splitLayo
   const vocalHeld = useRef<Record<"A" | "B", boolean>>({ A: false, B: false }); // the voice of that deck is off for a change: no move may bring it back
   const stemLoadTried = useRef<Record<"A" | "B", string>>({ A: "", B: "" }); // the song whose stems were already asked for, per deck
   const accentRef = useRef({ A: { id: "", lastBar: Number.NEGATIVE_INFINITY, count: 0, busy: 0 }, B: { id: "", lastBar: Number.NEGATIVE_INFINITY, count: 0, busy: 0 } }); // the DJ's interventions in the song that plays on each deck
-  const djLive = useDjLive(); // the always-at-hand DJ switch (top bar)
-  const djAction = djLive.action; // what the DJ just did, shown in the Lecture tile
   const baseTrim = useRef<{ A?: number; B?: number }>({}); // trim of a deck before the volume matching touched it
   const relayArmed = useRef(true); // fade exactly once per song
   // mirror of liveIdx as state so the track list re-renders when the queue moves
@@ -312,9 +320,6 @@ function MediaLibraryImpl({ engine, onLoaded, stemRefresh, libRefresh, splitLayo
   // the hash + model/quality querystring the job was actually launched with
   const [, setStemsProgress] = useState<Map<string, number>>(new Map());
   const stemsRun = useRef<Map<string, { hash: string; model: string; qs: string }>>(new Map());
-  // ids already prepped once per side during the LIVE preload window, so the
-  // tick loop below doesn't refire the request every 400ms while it's in range
-  const stemsPrefetchedIds = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- synchronisation avec le stockage local ou une prop au montage/changement ; pas de cascade de rendus
@@ -429,13 +434,20 @@ function MediaLibraryImpl({ engine, onLoaded, stemRefresh, libRefresh, splitLayo
     } catch {
       // unreadable storage: this view's own copy is the best there is
     }
-    const next = update(base);
+    const raw = update(base);
+    // a DJ plan is made for the songs that meet: it is made again when their order changes (unless this very change brought one)
+    const next = { ...raw, playlists: raw.playlists.map((p) => {
+      const was = base.playlists.find((x) => x.id === p.id);
+      if (!was || !p.mixPlan || p.mixPlan !== was.mixPlan || p.trackIds.join() === was.trackIds.join()) return p;
+      const songs = p.trackIds.map((id) => raw.tracks.find((t) => t.id === id)).filter((t): t is LibTrack => !!t);
+      return { ...p, mixPlan: replanMix(was.trackIds, p.mixPlan, songs, { ...DEFAULT_DJ, ...p.dj }) };
+    }) };
     dataRef.current = next; // keep the ref in sync IMMEDIATELY so back-to-back
     setData(next); //          calls in the same tick each see the latest list
     if (!saveLibrary(next))
       flash("⚠ Sauvegarde impossible (stockage navigateur plein) — réessaie après avoir effacé des morceaux.");
     else if (wasLastSaveSlim())
-      flash("⚠ Stockage plein : les pochettes ont été retirées de la bibliothèque.");
+      flash("Stockage plein : les pochettes ont été retirées de la bibliothèque.");
   }
   const [audit, setAudit] = useState<LibraryAudit | null>(null);
 const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(null);
@@ -467,7 +479,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
 
   async function fixOrphans() {
     if (!audit?.orphans.length) return;
-    if (window.confirm(`Supprimer ${audit.orphans.length} fichier(s) audio qui n'appartiennent à aucune piste ? Irréversible.`)) {
+    if (await askYes(`Supprimer ${audit.orphans.length} fichier(s) audio qui n'appartiennent à aucune piste ? Irréversible.`)) {
       await removeOrphanBlobs(audit.orphans);
       setAudit({ ...audit, orphans: [] });
       flash(`${audit.orphans.length} fichier(s) orphelin(s) supprimé(s)`);
@@ -512,6 +524,15 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
     }
     return id;
   }
+  // what another DJ software knew of these songs: tempo and key where ours are missing or guessed, markers when it is the same recording
+  function listMeta(songs: { id: string; w: Wanted }[]) {
+    const known = new Map(songs.map((s) => [s.id, s.w]));
+    for (const t of dataRef.current.tracks) {
+      const w = known.get(t.id);
+      if (w?.cues && w.seconds && t.durationSec && Math.abs(w.seconds - t.durationSec) < 1.5 && loadCues(t.name).every((c) => c === null)) saveCues(t.name, w.cues);
+    }
+    persist((d) => ({ ...d, tracks: d.tracks.map((t) => { const w = known.get(t.id); return w && (w.bpm || w.camelot) ? { ...t, ...(w.bpm && (!t.bpm || t.bpmEstimated) ? { bpm: w.bpm, bpmEstimated: false } : {}), camelot: t.camelot ?? w.camelot } : t; }) }));
+  }
   function addFoundToSet(t: AudiusTrack) {
     const plId = activePl;
     if (!plId) {
@@ -551,7 +572,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
           deck: null,
           art,
           durationSec,
-          // eslint-disable-next-line react-hooks/purity -- appel dans un gestionnaire d'événement, hors rendu
+          // eslint-disable-next-line react-hooks/purity -- handlers and external audio objects, not render
           addedAt: Date.now(),
         });
       }
@@ -604,9 +625,9 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
   async function loadToDeck(t: LibTrack, side: "A" | "B") {
     setBusy(t.id + side);
     const deck = side === "A" ? engine.deckA : engine.deckB;
-    // eslint-disable-next-line react-hooks/immutability -- objet audio externe mutable, hors état React
+    // eslint-disable-next-line react-hooks/immutability -- handlers and external audio objects, not render
     deck.loading = true; // the deck panel shows a loading bar until ready
-    // eslint-disable-next-line react-hooks/purity -- appel dans un gestionnaire d'événement, hors rendu
+    // eslint-disable-next-line react-hooks/purity -- handlers and external audio objects, not render
     deck.loadStartedAt = performance.now();
     try {
       if (t.source === "local") {
@@ -760,7 +781,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
       flash("La bibliothèque est déjà vide");
       return;
     }
-    if (!skipConfirm && !confirm("Effacer TOUS les morceaux de la bibliothèque ? (les playlists seront vidées)"))
+    if (!skipConfirm && !(await askYes("Effacer tous les morceaux de la bibliothèque ? (les playlists seront vidées)", "Tout effacer")))
       return;
     persist((d) => ({
       tracks: [],
@@ -777,8 +798,8 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
   }
 
   // --- sets (ordered playlists that auto-mix with a configurable transition) ---
-  function newPlaylist() {
-    const name = prompt("Nom du set ?")?.trim();
+  async function newPlaylist() {
+    const name = await askText("Nom du set");
     if (!name) return;
     const p = { id: uid(), name, trackIds: [] as string[], transitionSec: 12 };
     persist((d) => ({ ...d, playlists: [...d.playlists, p] }));
@@ -852,10 +873,10 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
   }
 
   // rename / duplicate / clear a set (immutable updates: persist gets the previous state)
-  function renamePlaylist(id: string) {
+  async function renamePlaylist(id: string) {
     const current = dataRef.current.playlists.find((pl) => pl.id === id)?.name;
     if (!current) return;
-    const next = prompt("Renommer le set", current)?.trim();
+    const next = await askText("Renommer le set", current);
     if (!next) return;
     persist((d) => ({ ...d, playlists: d.playlists.map((pl) => (pl.id === id ? { ...pl, name: next } : pl)) }));
   }
@@ -867,15 +888,15 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
     setActivePl(copy.id);
     flash(`Set dupliqué : ${original.name}`);
   }
-  function clearPlaylist(id: string) {
+  async function clearPlaylist(id: string) {
     const name = dataRef.current.playlists.find((pl) => pl.id === id)?.name;
-    if (!name || !confirm(`Vider le set « ${name} » ?`)) return;
+    if (!name || !(await askYes(`Vider le set « ${name} » ?`, "Vider"))) return;
     persist((d) => ({ ...d, playlists: d.playlists.map((pl) => (pl.id === id ? { ...pl, trackIds: [] } : pl)) }));
     flash("Set vidé");
   }
 
   // --- set management for the Playlist view: names come from inline fields, confirmations from
-  // two-click buttons, because prompt() and confirm() never answer in the Mac app ---
+  // two-click buttons, (elsewhere: lib/ask.ts) ---
   function createSetNamed(name: string) {
     const p = { id: uid(), name, trackIds: [] as string[], transitionSec: 12 };
     persist((d) => ({ ...d, playlists: [...d.playlists, p] }));
@@ -902,13 +923,18 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
       }));
     }
   }
+  // set names stay unique: "Samedi", then "Samedi (2)"
+  function freeName(wanted: string, id?: string): string {
+    const taken = new Set(dataRef.current.playlists.filter((p) => p.id !== id).map((p) => p.name));
+    let name = wanted;
+    for (let n = 2; taken.has(name); n++) name = `${wanted} (${n})`;
+    return name;
+  }
   // a set made in the assistant: new, or the one it was last saved as; names stay unique
   function saveWizardSet(draft: SetDraft): string {
     const existing = draft.id ? dataRef.current.playlists.find((p) => p.id === draft.id) : undefined;
     const id = existing?.id ?? uid();
-    const taken = new Set(dataRef.current.playlists.filter((p) => p.id !== id).map((p) => p.name));
-    let name = draft.name;
-    for (let n = 2; taken.has(name); n++) name = `${draft.name} (${n})`;
+    const name = freeName(draft.name, id);
     const set: Playlist = { ...existing, id, name, trackIds: draft.trackIds, transitionType: draft.transitionType, transitionSec: draft.transitionSec, preloadSec: existing?.preloadSec ?? 15 };
     persist((d) => ({ ...d, playlists: existing ? d.playlists.map((p) => (p.id === id ? set : p)) : [...d.playlists, set] }));
     flash(`Set « ${name} » enregistré : ${draft.trackIds.length} titres`);
@@ -979,17 +1005,52 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
     }));
     flash(`${fresh.length} titre${fresh.length > 1 ? "s" : ""} ajouté${fresh.length > 1 ? "s" : ""} à « ${cur.name} »`);
   }
+  function reorderSet(plId: string, ids: string[]) {
+    persist((d) => ({ ...d, playlists: d.playlists.map((p) => (p.id === plId && p.trackIds.length === ids.length ? { ...p, trackIds: ids } : p)) }));
+    flash("Ordre du set mis à jour");
+  }
+  function markTracks(ids: string[], c: { stars?: number; tags?: string[]; addTags?: string[] }) {
+    const on = new Set(ids);
+    persist((d) => ({ ...d, tracks: d.tracks.map((t) => {
+      if (!on.has(t.id)) return t;
+      const tags = c.addTags ? [...new Set([...(t.tags ?? []), ...c.addTags])].slice(0, 12) : c.tags ?? t.tags;
+      return { ...t, stars: c.stars === undefined ? t.stars : c.stars || undefined, tags: tags?.length ? tags : undefined };
+    }) }));
+  }
+  async function mergeDuplicates(groups: LibTrack[][]) {
+    const extra = groups.flatMap((g) => g.slice(1));
+    if (!(await askYes(`Fusionner ${groups.length} titre(s) en double ? ${extra.length} copie(s) quittent la bibliothèque ; les notes, les étiquettes et la place dans les sets sont gardées.`, "Fusionner"))) return;
+    persist((d) => groups.reduce(mergeGroup, d));
+    flash(`${extra.length} copie(s) retirée(s)`);
+    for (const t of extra) if (t.source === "local") await idbDelBlob(t.id).catch(() => {}); // best effort, as for a deletion
+  }
+  // the set starts at a song, a few seconds before it hands over to the next one
+  function rehearse(plId: string, index: number) {
+    const ids = dataRef.current.playlists.find((p) => p.id === plId)?.trackIds ?? [];
+    playPlaylistRelay(plId, index);
+    flash("Le passage arrive dès que les deux titres sont chargés");
+    // eslint-disable-next-line react-hooks/purity -- handlers and external audio objects, not render
+    const limit = performance.now() + 60_000;
+    const timer = window.setInterval(() => {
+      const a = engine.deckA, b = engine.deckB;
+      const ready = a.origin?.id === ids[index] && b.origin?.id === ids[index + 1] && a.playing && a.audioBuffer && b.duration > 0;
+      if (!ready && performance.now() < limit) return;
+      window.clearInterval(timer);
+      if (ready) a.seek(Math.max(a.position(), a.duration - Math.max(2, relayTransitionSecOf(plId, index)) - 12));
+    }, 300);
+  }
+  const relayTransitionSecOf = (plId: string, index: number) => {
+    const p = dataRef.current.playlists.find((x) => x.id === plId);
+    return (p?.dj?.auto === false ? undefined : p?.mixPlan?.[index]?.sec) ?? p?.transitionSec ?? 12;
+  };
   // reorder a set for an energy shape (same engine as the Préparation set creator)
   function optimizePlaylist(plId: string, arc: SetArc) {
     const pl = dataRef.current.playlists.find((p) => p.id === plId);
     if (!pl) return;
-    const cues = pl.trackIds
-      .map((id) => dataRef.current.tracks.find((t) => t.id === id))
-      .filter((t): t is LibTrack => !!t)
-      .map((t) => ({ id: t.id, bpm: t.bpm ?? 0, camelot: t.camelot ?? "", durationSec: t.durationSec ?? 0 }));
-    const order = buildSet(cues, { arc });
+    const songs = pl.trackIds.map((id) => dataRef.current.tracks.find((t) => t.id === id)).filter((t): t is LibTrack => !!t);
+    const order = computeOrder(songs, arc, 0, "", null);
     persist((d) => ({ ...d, playlists: d.playlists.map((p) => (p.id === plId ? { ...p, trackIds: order } : p)) }));
-    flash(`Set réordonné (${{ flow: "fluide", rise: "montée", fall: "descente", peak: "pic", wave: "vague" }[arc]})`);
+    flash(`Set réordonné (${ARC_LABEL[arc].toLowerCase()})`);
   }
 
   // --- Audius / YouTube search ---
@@ -1032,7 +1093,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
       art: t.artwork ?? undefined,
       durationSec: t.duration || undefined,
       bpm: t.bpm ?? undefined,
-      // eslint-disable-next-line react-hooks/purity -- appel dans un gestionnaire d'événement, hors rendu
+      // eslint-disable-next-line react-hooks/purity -- handlers and external audio objects, not render
       addedAt: Date.now(),
     };
     persist((d) => ({ ...d, tracks: [lt, ...d.tracks] }));
@@ -1140,21 +1201,21 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
   function saveAutoTrack(t: AudiusTrack) {
     const lt: LibTrack = {
       id: uid(), name: `${t.title} — ${t.artist}`, source: (t.source ?? "audius") as TrackSource, url: t.id,
-      // eslint-disable-next-line react-hooks/purity -- appel dans un gestionnaire d'événement, hors rendu
+      // eslint-disable-next-line react-hooks/purity -- handlers and external audio objects, not render
       deck: null, art: t.artwork ?? undefined, durationSec: t.duration || undefined, bpm: t.bpm ?? undefined, addedAt: Date.now(),
     };
     persist((d) => ({ ...d, tracks: [lt, ...d.tracks] }));
     flash("Ajouté à la bibliothèque");
   }
   // persist the whole generated set as a real playlist (Audius tracks + playlist)
-  function saveAutoAsPlaylist() {
+  async function saveAutoAsPlaylist() {
     if (!autoTracks.length) return;
     const base = autoSeed?.title
       ? `Auto · ${autoSeed.title}`.slice(0, 40)
       : autoKeywords
         ? `Auto · ${autoKeywords}`.slice(0, 40)
         : "Playlist auto";
-    const name = (prompt("Nom de la playlist auto ?", base) || "").trim();
+    const name = await askText("Nom de la playlist auto", base);
     if (!name) return;
     const newTracks: LibTrack[] = autoTracks.map((t) => ({
       id: uid(), name: `${t.title} — ${t.artist}`, source: (t.source ?? "audius") as TrackSource, url: t.id,
@@ -1191,12 +1252,13 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
     };
     return [...list].sort(cmp[libSort]);
   }
-  function createListFromView(vis: LibTrack[]) {
+  function createListFromView(vis: LibTrack[], name?: string) {
     if (!vis.length) return;
     const base = libTheme || libGroup || "Sélection";
-    const pl: Playlist = { id: uid(), name: `${base} · ${vis.length}`, trackIds: vis.map((t) => t.id) };
+    const pl: Playlist = { id: uid(), name: freeName(name || `${base} · ${vis.length}`), trackIds: vis.map((t) => t.id) };
     persist((d) => ({ ...d, playlists: [...d.playlists, pl] }));
-    flash(`Liste « ${pl.name} » créée`);
+    setActivePl(pl.id);
+    flash(`Set « ${pl.name} » créé`);
   }
   // --- LIVE: the consecutive-play queue for a deck ---
   // If a playlist is assigned to this side, play through it IN ORDER (many
@@ -1213,6 +1275,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
     }
     return dataRef.current.tracks.filter((t) => t.deck === side);
   }
+  const liveLost = useRef({ A: 0, B: 0 }); // songs in a row that could not be read
   async function liveAdvance(side: "A" | "B") {
     const q = liveQueue(side);
     if (!q.length) {
@@ -1240,7 +1303,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
     const t = q[idx];
     await loadToDeck(t, side);
     if (curT) engine.sync(side); // match the incoming deck's tempo to the one already playing
-    if (deck.audioBuffer) deck.play(); // a failed load leaves nothing to play
+    deck.play(); // the song is still arriving: it starts through the media element. One that cannot be read is skipped by the watcher below
     wasPlaying.current[side] = true;
   }
   function toggleLive(side: "A" | "B", startIdx?: number) {
@@ -1277,6 +1340,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
     const next = { ...queueSrcRef.current, [side]: plId };
     setQueueSrc(next);
     queueSrcRef.current = next; // make liveQueue() see it synchronously
+    // eslint-disable-next-line react-hooks/immutability -- handlers and external audio objects, not render
     if (relay) stopRelay();
     (side === "A" ? setLiveA : setLiveB)(true);
     liveIdx.current[side] = (startIdx ?? 0) - 1;
@@ -1320,12 +1384,14 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
     }, 0);
   }
   // at mount (the page was opened on this view) ...
+  // eslint-disable-next-line react-hooks/immutability -- handlers and external audio objects, not render
   useEffect(() => {
     takePendingSet(pending);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- one-shot on mount
   }, []);
   // ... and every time the page sends a set while this view is already mounted (it stays mounted when hidden)
   const firstTick = useRef(true);
+  // eslint-disable-next-line react-hooks/immutability -- handlers and external audio objects, not render
   useEffect(() => {
     if (firstTick.current) {
       firstTick.current = false;
@@ -1343,13 +1409,20 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
     return pl?.preloadSec ?? 5;
   }
 
-  // eslint-disable-next-line react-hooks/immutability -- objet audio externe mutable, hors état React
+  // eslint-disable-next-line react-hooks/immutability -- handlers and external audio objects, not render
   useEffect(() => {
     if (!liveA && !liveB) return;
     const id = window.setInterval(() => {
       (["A", "B"] as const).forEach((side) => {
         if (!(side === "A" ? liveA : liveB)) return;
         const deck = side === "A" ? engine.deckA : engine.deckB;
+        if (deck.duration > 0) liveLost.current[side] = 0;
+        else if (deck.failed) { // removed, refused, offline: the next one, once round the queue at most
+          if (++liveLost.current[side] > liveQueue(side).length) return;
+          flash(`« ${deck.name} » est introuvable : on passe au suivant`);
+          void liveAdvance(side);
+          return;
+        }
         if (deck.playing) {
           wasPlaying.current[side] = true;
           // pre-load the upcoming track a few seconds before this one ends —
@@ -1390,6 +1463,8 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
     relayIdx.current[side] = relayPos.current;
     const deck = side === "A" ? engine.deckA : engine.deckB;
     await loadToDeck(q[relayIdx.current[side]], side);
+    // eslint-disable-next-line react-hooks/immutability -- handlers and external audio objects, not render
+    if (getMixLaunch().enabled && getMixLaunch().smartIn) await smartEntry(deck, q[relayIdx.current[side]]);
     if (andPlay) {
       await armStems(side, 1500); // the first song too: its prepared stems are switched on before it is heard
       deck.play();
@@ -1398,8 +1473,10 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
     // the songs to come get their stems prepared while this one plays (in the background, one at a time): the longer the
     // set runs, the more songs have them. Not when memory is tight; nothing new is computed for songs already done.
     const live = getDjLive();
+    // eslint-disable-next-line react-hooks/immutability -- handlers and external audio objects, not render
     const pl = relayPlaylist();
-    if ((live.on || wantsStems(pl?.dj)) && pl?.dj?.stems !== "off" && getMemLevel() === "ok" && q.length > 1) {
+    const djNow = effectiveDj(pl?.dj, getMixLaunch());
+    if ((live.on || wantsStems(djNow)) && djNow?.stems !== "off" && getMemLevel() === "ok" && q.length > 1) {
       enqueuePrep([1, 2, 3].map((k) => q[(relayIdx.current[side] + k) % q.length]).filter((t) => !!t && t.source !== "local"));
     }
     setRelayCur({ A: relayIdx.current.A, B: relayIdx.current.B }); // refresh list markers
@@ -1408,21 +1485,22 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
   // The loudness of a song is measured as soon as it is decoded, long before its transition: measuring takes
   // a moment of CPU, and doing it at the transition delayed the start of the blend.
   async function measureLevel(side: "A" | "B") {
-    if (relayPlaylist()?.dj?.loudness === false) return;
+    if (effectiveDj(relayPlaylist()?.dj, getMixLaunch())?.loudness === false) return;
     const deck = side === "A" ? engine.deckA : engine.deckB;
     const id = deck.origin?.id;
     for (let i = 0; i < 60 && !deck.audioBuffer; i++) await new Promise((r) => setTimeout(r, 1000));
     if (!id || deck.origin?.id !== id || !deck.audioBuffer) return;
     await new Promise((r) => setTimeout(r, 1500)); // let the decode and the first beats settle
-    if (deck.origin?.id === id) loudnessFor(id, deck.audioBuffer);
+    if (deck.origin?.id === id) await loudnessFor(id, deck.audioBuffer);
   }
   // A cued song whose stems are ready loads them and switches its deck to stem playback (while it is silent, so
   // there is no glitch). The DJ plan then mixes with them. Skipped when memory is tight or the set says no.
   async function armStems(side: "A" | "B", maxWaitMs = 12000) {
-    const mode = relayPlaylist()?.dj?.stems ?? "punchy";
+    const djNow = effectiveDj(relayPlaylist()?.dj, getMixLaunch());
+    const mode = djNow?.stems ?? "punchy";
     const deck = side === "A" ? engine.deckA : engine.deckB;
     // the top-bar DJ also wants stems when the set itself has no DJ options
-    if ((!relayPlaylist()?.dj && !getDjLive().on) || mode === "off" || deck.streamOnly) return;
+    if ((!djNow && !getDjLive().on) || mode === "off" || deck.streamOnly) return;
     const id = deck.origin?.id;
     if (maxWaitMs < 12000 && !getPreparedStems(id ?? "")) return; // about to play: never wait for stems nobody prepared
     for (let i = 0; i < maxWaitMs / 500 && !deck.stemCached; i++) await new Promise((r) => setTimeout(r, 500)); // the load settles first
@@ -1442,6 +1520,8 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
   //             song away instead of just fading its volume
   function relayFade(to: "A" | "B", secs: number, type: TransitionType = "fade", bassSwap = false, stem?: { tech: StemTech; mode: StemMode }, opts: { holdVocals?: boolean } = {}) {
     relayFading.current = true;
+    const drawn = isDrawn(type) ? startDrawn(engine, drawingOf(type), to) : null; // the drawing decides everything: no bass swap, no stem technique on top
+    if (drawn) { bassSwap = false; stem = undefined; }
     const from = engine.getCrossfade();
     const target = to === "B" ? 1 : 0;
     const outDeck = to === "B" ? engine.deckA : engine.deckB;
@@ -1522,7 +1602,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
       relayFading.current = false;
       return;
     }
-    // eslint-disable-next-line react-hooks/purity -- appel dans un gestionnaire d'événement, hors rendu
+    // eslint-disable-next-line react-hooks/purity -- handlers and external audio objects, not render
     const t0 = performance.now();
     // the outgoing deck gets its effects, loop and trim back once it is silent (it is reused for the next song)
     const fxEnd = () => {
@@ -1542,6 +1622,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
         if (bassSwap) swapDone();
         stemsEnd();
         fxEnd();
+        if (drawn) drawn.end();
         return;
       }
       const k = Math.min(1, (performance.now() - t0) / (secs * 1000));
@@ -1549,12 +1630,13 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
       applyStems(k);
       holdVocals(k);
       applyFx(k);
-      engine.setCrossfade(from + (target - from) * eased);
+      if (drawn) drawn.at(k); else engine.setCrossfade(from + (target - from) * eased);
       if (type === "filter") outDeck.setFilter(-eased); // sweep toward closed low-pass as it fades out
       if (bassSwap) swap(k);
       if (k < 1) window.setTimeout(step, 25);
       else {
         relayFading.current = false;
+        if (drawn) drawn.end();
         if (bassSwap) swapDone();
         stemsEnd();
         // effect tails ring a little after the crossfader has moved on
@@ -1621,6 +1703,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
   }
   // ---- the songs to come (shown in the line at the top of the Console, see components/NextUpBar.tsx) ----
   // The queue as a list that starts with the song playing: r[0] = now, r[1] = waiting on the other deck, and so on.
+  const lostSongs = useRef(0); // songs in a row that could not be fetched
   const skipNow = useRef(false); // "next song now": the tick of the relay starts the change at once
   function rotatedQueue(): { q: LibTrack[]; r: LibTrack[]; cur: number; fg: "A" | "B" } | null {
     const q = liveQueue("A");
@@ -1682,7 +1765,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
   const toQueueTrack = (t: LibTrack): QueueTrack => ({ id: t.id, name: t.name, bpm: t.bpm, camelot: t.camelot, art: t.art });
 
   // the order box of the relay (see lib/relayHost.ts): the Playlist view registers itself, the others publish through it
-  const hostApi = useRef<{ start: (id: string | null, idx?: number) => void; stop: () => void; zap: (k: number) => void; swap: (a: number, b: number) => void; skipNow: () => void }>({ start: () => {}, stop: () => {}, zap: () => {}, swap: () => {}, skipNow: () => {} });
+  const hostApi = useRef<{ start: (id: string | null, idx?: number) => void; follow: (id: string) => boolean; stop: () => void; zap: (k: number) => void; swap: (a: number, b: number) => void; skipNow: () => void }>({ start: () => {}, follow: () => false, stop: () => {}, zap: () => {}, swap: () => {}, skipNow: () => {} });
   useEffect(() => {
     hostApi.current = {
       start: (id, idx) => {
@@ -1697,6 +1780,25 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
           setQueueSrc(none);
           startRelay(idx);
         }
+      },
+      follow: (id) => {
+        const fg = relaySide.current, other = fg === "A" ? "B" : "A", fgDeck = fg === "A" ? engine.deckA : engine.deckB, od = other === "A" ? engine.deckA : engine.deckB;
+        const fresh = loadLibrary(), pl = fresh.playlists.find((p) => p.id === id);
+        if (!relayRef.current || relayFading.current || !relayArmed.current || od.playing || !pl || pl.trackIds.length < 2 || pl.trackIds[0] !== fgDeck.origin?.id) return false;
+        dataRef.current = fresh;
+        setData(fresh);
+        const src = { A: id, B: id };
+        queueSrcRef.current = src;
+        setQueueSrc(src);
+        relayIdx.current[fg] = 0; // the song playing is the first of the new set
+        relayPos.current = 0;
+        relayArmed.current = false; // no change starts while the waiting song is being replaced
+        relayLoadNext(other, false)
+          .then((ok) => { if (ok && relayRef.current) skipNow.current = true; }, () => {})
+          .finally(() => {
+            relayArmed.current = true;
+          });
+        return true;
       },
       stop: () => {
         if (relayRef.current) stopRelay();
@@ -1714,6 +1816,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
   // the Console's ⏮ ⏭ go through here: they follow the set sent to the deck, like the decks strip of the Sets view
   const stepRef = useRef<(side: "A" | "B", dir: 1 | -1) => Promise<boolean>>(async () => false);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/immutability -- handlers and external audio objects, not render
     stepRef.current = stepSingle;
   });
   useEffect(() => {
@@ -1722,7 +1825,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
   }, [splitLayout]);
   useEffect(() => {
     if (!splitLayout) return;
-    return registerRelayHost({ start: (id, idx) => hostApi.current.start(id, idx), stop: () => hostApi.current.stop(), zap: (k) => hostApi.current.zap(k), swap: (a, b) => hostApi.current.swap(a, b), skipNow: () => hostApi.current.skipNow() });
+    return registerRelayHost({ start: (id, idx) => hostApi.current.start(id, idx), follow: (id) => hostApi.current.follow(id), stop: () => hostApi.current.stop(), zap: (k) => hostApi.current.zap(k), swap: (a, b) => hostApi.current.swap(a, b), skipNow: () => hostApi.current.skipNow() });
   }, [splitLayout]);
   useEffect(() => {
     if (!splitLayout) return;
@@ -1756,12 +1859,34 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
     const plId = queueSrcRef.current.A;
     return plId ? dataRef.current.playlists.find((p) => p.id === plId) : undefined;
   }
-  function relayStepFor(side: "A" | "B"): MixStep | undefined {
+  function relayStepFor(side: "A" | "B", ov?: MixLaunch): MixStep | undefined {
     const pl = relayPlaylist();
     // a plan made for another order of the set (songs added, removed or moved since) is not followed
-    if (!pl?.mixPlan || pl.dj?.auto === false || pl.mixPlan.length !== pl.trackIds.length - 1) return undefined;
     const idx = relayIdx.current[side];
-    return idx >= 0 ? pl.mixPlan[idx] : undefined;
+    const stored = !pl?.mixPlan || pl.dj?.auto === false || pl.mixPlan.length !== pl.trackIds.length - 1 ? undefined : idx >= 0 ? pl.mixPlan[idx] : undefined;
+    if (!ov?.enabled || stored?.manual) return stored;
+    // the options chosen at launch rule: the step is planned now, for the two songs that meet, with them (a set's stored plan was made with its own options)
+    const other = side === "A" ? "B" : "A";
+    const here = idx >= 0 ? liveQueue(side)[idx] : undefined;
+    const next = relayIdx.current[other] >= 0 ? liveQueue(other)[relayIdx.current[other]] : undefined;
+    const dj = effectiveDj(pl?.dj, ov);
+    if (!here || !next || !dj || dj.auto === false) return stored;
+    return planStep(here, next, "flow", dj, idx);
+  }
+  // where the song that leaves should begin its blend: a bar where its voice rests, when its reading was made (Préparation)
+  function smartOutAt(side: "A" | "B", deck: typeof engine.deckA, window_: number): number | null {
+    const hash = liveQueue(side)[relayIdx.current[side]]?.stemHash;
+    if (!hash) return null;
+    const prep = prepOf(hash);
+    if (!prep) { void loadPrep(hash, deck.bpm); return null; }
+    return smartOutPoint(prep as MixPrep, deck.duration - window_ - 16, deck.duration - window_ - 0.3);
+  }
+  // the song that comes in starts at its first bar where the music is on
+  async function smartEntry(deck: typeof engine.deckA, track: LibTrack | undefined) {
+    if (!track?.stemHash) return;
+    const prep = await loadPrep(track.stemHash, track.bpm ?? 0);
+    const t = entryPoint(prep as MixPrep | null);
+    if (t > 0.5 && deck.duration > t + 30 && deck.origin?.id === track.id) deck.seek(t);
   }
   // the radio voice announces the song coming in; the music steps down while it speaks.
   // "dj": the English clips made ahead of time (a clip not ready is simply skipped); "system": the computer's voice
@@ -1914,7 +2039,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
     const rel = deck.position() - deck.beatGridOffset;
     const barIdx = Math.floor(rel / bar);
     if (rel - barIdx * bar > 0.45 || barIdx < 0) return; // only on the first beat of a bar
-    // eslint-disable-next-line react-hooks/purity -- gestionnaire d'événement, hors rendu
+     
     if (performance.now() < st.busy) return; // the previous move is still going
     // the first move comes after about half an interval, the next ones at the full interval
     if (st.lastBar === Number.NEGATIVE_INFINITY) st.lastBar = barIdx - Math.round(FORCE_PROFILE[force].everyBars / 2);
@@ -1939,7 +2064,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
     let sec = FORCE_PROFILE[force].len;
     if (wait > 0.02) setTimeout(go, wait * 1000);
     else sec = go();
-    // eslint-disable-next-line react-hooks/purity -- gestionnaire d'événement, hors rendu
+     
     st.busy = performance.now() + (wait + sec) * 1000 + 400; // the next move waits for this one to finish
     showDjAction(`${ACCENT_LABEL[kind]}${deck.name ? ` (${side})` : ""}`);
   }
@@ -2027,7 +2152,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
 
   // Watch the foreground deck; when a song is ~ending, start the other deck and
   // autofade across to it, then cue the next single on the deck that just freed up.
-  // eslint-disable-next-line react-hooks/immutability -- objet audio externe mutable, hors état React
+  // eslint-disable-next-line react-hooks/immutability -- handlers and external audio objects, not render
   useEffect(() => {
     if (!relay) return;
     const id = window.setInterval(() => {
@@ -2038,19 +2163,30 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
       const side = relaySide.current;
       const other = side === "A" ? "B" : "A";
       const pl = relayPlaylist();
-      const dj = pl?.dj;
+      const launchOpts = getMixLaunch();
+      const dj = effectiveDj(pl?.dj, launchOpts); // what was chosen at launch rules over the set's options
       // the mix plan (prepared in advance, one step per song) wins over the set's single style and length
-      const step = relayStepFor(side);
+      const step = relayStepFor(side, launchOpts);
       const FADE = step ? Math.max(step.sec, 0) : relayTransitionSec();
       const rules = dj?.rules ?? getDjRules();
-      const wanted = step?.type ?? relayTransitionType();
+      const wanted = (launchOpts.enabled && launchOpts.fixed ? (launchOpts.fixed as TransitionType) : step?.type) ?? relayTransitionType();
       const djOn = getDjLive().on; // DJ off: no effect on the change, a plain blend
       const TYPE = transitionAllowed(wanted, rules) && (djOn || !EFFECT_TRANSITIONS.includes(wanted)) ? wanted : "fade"; // a blend the user forbade since the plan was made
       const preload = livePreloadSec(other);
       const deck = side === "A" ? engine.deckA : engine.deckB;
       const otherDeck = other === "A" ? engine.deckA : engine.deckB;
-      if (!deck.playing || deck.duration <= 0) return;
-      let remain = deck.duration - deck.position();
+      // a song that cannot be fetched gives its place to the one after it (once round the set at most)
+      if (otherDeck.duration > 0) lostSongs.current = 0;
+      else if (otherDeck.failed && lostSongs.current < liveQueue(other).length) {
+        lostSongs.current++;
+        relayArmed.current = false;
+        flash(`« ${otherDeck.name} » est introuvable : on passe au suivant`);
+        relayLoadNext(other, false).catch(() => false).finally(() => { relayArmed.current = true; });
+        return;
+      }
+      const dead = deck.failed; // nothing plays: go to the other deck as soon as it is ready
+      if (!dead && (!deck.playing || deck.duration <= 0)) return;
+      let remain = dead ? 0 : deck.duration - deck.position();
 
       maybeAccent(side, deck, remain, FADE);
 
@@ -2064,14 +2200,20 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
         return;
       }
 
-
       // a beat-matched start waits for the next beat or bar: begin that much earlier so the blend keeps its length
       const lead = step?.sync && TYPE !== "cut" ? (dj?.phrase === false ? 0.8 : 2.6) : 0;
       const preFadeWindow = TYPE === "cut" ? Math.max(2, preload) : FADE + lead;
       // "next song now": as if the end were at the start of the window (the window depends on the kind of change, so a fixed
       // margin could stay out of reach, a cut for instance)
       if (skipNow.current) remain = Math.min(remain, preFadeWindow);
+      // the blend begins earlier, on a bar where the voice of the song that leaves rests, when that song was read at preparation
+      else if (launchOpts.enabled && launchOpts.smartOut && remain > preFadeWindow) {
+        const at = smartOutAt(side, deck, preFadeWindow);
+        if (at !== null && deck.position() >= at) remain = Math.min(remain, preFadeWindow);
+      }
       if (remain > preFadeWindow + 0.3) return;
+      // never fade into a song that has not arrived yet: it was silence until it did
+      if (!(otherDeck.duration > 0) && (dead || deck.duration - deck.position() > 1)) return;
       relayArmed.current = false;
       skipNow.current = false;
       // tempos too far apart: the voices of the two songs are switched off for the change
@@ -2213,8 +2355,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
     return true;
   }
 
-  const COLOR_A = "#ffcc00";
-  const COLOR_B = "#ffcc00";
+  const { A: COLOR_A, B: COLOR_B } = DECK_COLOR;
 
   // While LIVE is on for a deck, figure out which filed single is playing now and
   // which one is queued next, so the list can mark "en cours" and blink "à suivre"
@@ -2254,7 +2395,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
     nested?: boolean; // already inside an <li> (library list): render a <div>, an <li> can't hold an <li>
   }) => {
     const Row = nested ? "div" : "li";
-    const badge = SRC_BADGE[t.source];
+    const badge = SRC_BADGE[t.source] ?? SRC_BADGE.local; // an old library can miss it
     const hasStems = !!t.stemHash && stemSet.has(t.stemHash);
     const prepJob = prep.jobs.find((j) => j.trackId === t.id);
     const prepReady = prep.ready.some((r) => r.trackId === t.id);
@@ -2270,17 +2411,16 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
           ...(nextSide ? { ["--cue" as string]: cueColor(nextSide) } : {}),
           ...(curSide && !nextSide
             ? {
-                boxShadow: `inset 3px 0 0 ${cueColor(curSide)}, 0 0 8px ${cueColor(curSide)}55, inset 0 1px 0 rgba(255,255,255,0.07), 0 2px 5px rgba(0,0,0,0.5)`,
+                boxShadow: `inset 3px 0 0 ${cueColor(curSide)}, inset 0 1px 0 rgba(255,255,255,0.07), 0 2px 5px rgba(0,0,0,0.5)`,
               }
-            : {}),
-        }}
+            : {}) }}
       >
         {/* position number + reorder arrows — only inside a playlist, so the
             chain order can be arranged like a real setlist */}
         {inPl && (
           <div className="flex shrink-0 items-center gap-1">
             <span
-              className="w-5 text-right text-[11px] font-black tabular-nums text-violet-300"
+              className="w-5 text-right text-[11px] font-black tabular-nums text-led"
               title="Position dans la file"
             >
               {idx! + 1}
@@ -2289,7 +2429,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
               <button
                 onClick={() => moveInPlaylist(plId!, t.id, -1)}
                 disabled={idx === 0}
-                className="px-1 text-[10px] leading-none text-neutral-400 disabled:opacity-20"
+                className="hw-flat"
                 title="Monter dans la file"
               >
                 ▲
@@ -2297,7 +2437,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
               <button
                 onClick={() => moveInPlaylist(plId!, t.id, 1)}
                 disabled={idx === count! - 1}
-                className="px-1 text-[10px] leading-none text-neutral-400 disabled:opacity-20"
+                className="hw-flat"
                 title="Descendre dans la file"
               >
                 ▼
@@ -2305,7 +2445,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
             </div>
             <button
               onClick={() => playPlaylistRelay(plId!, idx!)}
-              className="rounded px-1.5 py-1 text-[10px] font-black leading-none text-violet-300 ring-1 ring-violet-800/60"
+              className="hw-btn px-1.5"
               title="Démarrer le set ici : Relais A→B→A à partir de ce titre — les suivants s'enchaînent dans l'ordre, en boucle"
             >
               ▶ ici
@@ -2317,15 +2457,10 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
             the plain library list ("Écouter") so more rows fit at once */}
         <div className={`${inPl ? "h-24 w-24" : "h-16 w-16"} hw-cover shrink-0 rounded-md bg-neutral-900`}>
           {t.art ? (
-            // eslint-disable-next-line @next/next/no-img-element
+             
             <img loading="lazy" decoding="async" referrerPolicy="no-referrer" src={thumbSrc(t.art, 120)} alt="" className="h-full w-full object-cover" />
           ) : (
-            <div
-              className="hw-vinyl flex h-full w-full items-center justify-center text-base font-black text-white drop-shadow"
-              style={{ ["--led" as string]: "#8a8a92" }}
-            >
-              ♫
-            </div>
+            <div className="hw-vinyl h-full w-full" />
           )}
         </div>
 
@@ -2334,17 +2469,14 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
             the order below already says everything about how it plays. */}
         {!inPl && (
           <div className="flex shrink-0 flex-col items-center gap-0.5">
-            <span className="text-[9px] uppercase leading-none text-neutral-600">Classer</span>
-            <div className="hw-well flex overflow-hidden">
+            <span className="hw-cap">Classer</span>
+            <div className="prep-seg">
               {(["A", "B"] as const).map((d) => (
-                <button
+                <button aria-pressed={t.deck === d}
                   key={d}
                   onClick={() => fileFor(t, t.deck === d ? null : d)}
-                  className="px-1.5 py-0.5 text-[10px] font-black"
-                  style={{
-                    color: t.deck === d ? "#0a0a0a" : d === "A" ? COLOR_A : COLOR_B,
-                    background: t.deck === d ? (d === "A" ? COLOR_A : COLOR_B) : "transparent",
-                  }}
+                  className={`px-2 !text-[11px]`}
+                  style={{ ["--led" as string]: d === "A" ? COLOR_A : COLOR_B }}
                   title={`Classer ce single pour le Deck ${d} (lecture en boucle solo, sans set)`}
                 >
                   {d}
@@ -2363,21 +2495,21 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
             )}
             {typeof t.bpm === "number" && (
               <span
-                className="font-mono text-amber-400"
+                className="font-mono text-warn"
                 title={t.bpmEstimated ? `BPM estimé (confiance ${Math.round((t.bpmConfidence ?? 0) * 100)} %)` : "BPM de la source"}
               >
                 {t.bpmEstimated ? "≈ " : ""}{Math.round(t.bpm)} BPM
               </span>
             )}
-            {t.camelot && <span className="font-mono text-cyan-300">{t.camelot}</span>}
+            {t.camelot && <span className="font-mono text-led">{t.camelot}</span>}
             {curSide && (
               <span className="font-black" style={{ color: cueColor(curSide) }}>
-                ▶ EN COURS {curSide}
+                En cours {curSide}
               </span>
             )}
             {nextSide && (
               <span className="font-black" style={{ color: cueColor(nextSide) }}>
-                ⏭ À SUIVRE {nextSide}
+                À suivre {nextSide}
               </span>
             )}
             <span className="font-bold" style={{ color: badge.color }}>
@@ -2385,53 +2517,52 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
             </span>
             {hasStems && (
               <span
-                className="rounded-sm px-1 font-black"
-                style={{ color: "#0a0a0a", background: "#22d3ee" }}
+                className="hw-tag"
                 title="Stems déjà séparés — rechargement instantané"
               >
-                ✂ STEMS
+                Stems
               </span>
             )}
             {!hasStems && prepReady && (
-              <span className="rounded-sm px-1 font-black text-cyan-300" title="Stems préparés : se chargent sans attendre">
-                ✂ PRÊT
+              <span className="rounded-sm px-1 font-black text-led" title="Stems préparés : se chargent sans attendre">
+                Prêt
               </span>
             )}
             {!hasStems && !prepReady && prepJob?.status === "running" && (
-              <span className="font-bold text-cyan-400" title="Séparation en cours (elle se met en pause pendant la lecture)">
-                ⏳ séparation {prepJob.progress} %
+              <span className="font-bold text-led" title="Séparation en cours (elle se met en pause pendant la lecture)">
+                séparation {prepJob.progress} %
               </span>
             )}
             {!hasStems && !prepReady && prepJob?.status === "queued" && (
-              <span className="font-bold text-cyan-500" title="Dans la file : la préparation démarre quand les platines sont à l'arrêt">
-                ⏳ en file
+              <span className="font-bold text-led" title="Dans la file : la préparation démarre quand les platines sont à l'arrêt">
+                en file
               </span>
             )}
             {!hasStems && !prepReady && prepJob?.status === "error" && prepJob.error === "fichier introuvable" && (
-              <span className="rounded-sm px-1 font-black text-red-300" title="Le fichier audio n'est plus dans le navigateur : réimporte le morceau">
-                ✂ FICHIER ABSENT
+              <span className="rounded-sm px-1 font-black text-bad" title="Le fichier audio n'est plus dans le navigateur : réimporte le morceau">
+                Fichier absent
               </span>
             )}
             {!hasStems && !prepReady && prepJob?.status === "error" && prepJob.error !== "fichier introuvable" && (
-              <button
+              <button data-danger
                 onClick={() => queueStemsPrep(t)}
-                className="rounded-sm px-1 font-black text-red-300 ring-1 ring-red-800"
+                className="hw-btn px-2"
                 title={`Échec : ${prepJob.error ?? "erreur inconnue"}. Cliquer pour relancer`}
               >
-                ✂ RÉESSAYER
+                Réessayer
               </button>
             )}
             {!hasStems && !prepReady && !prepJob && (
               <button
                 onClick={() => queueStemsPrep(t)}
-                className="rounded-sm px-1 font-black text-cyan-300 ring-1 ring-cyan-800"
+                className="hw-btn px-2"
                 title="Ajoute ce morceau à la préparation : ses stems seront prêts à charger"
               >
-                ✂ PRÉPARER
+                Préparer
               </button>
             )}
-            {t.fxA && <span style={{ color: COLOR_A }}>● FX A</span>}
-            {t.fxB && <span style={{ color: COLOR_B }}>● FX B</span>}
+            {t.fxA && <span style={{ color: COLOR_A }}>FX A</span>}
+            {t.fxB && <span style={{ color: COLOR_B }}>FX B</span>}
           </div>
         </div>
 
@@ -2440,12 +2571,12 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
             set: use the set's own ▶ Deck A/B/Relais controls instead. */}
         {!inPl && (
         <div className="flex basis-full flex-col items-center gap-0.5 sm:basis-auto sm:shrink-0">
-          <span className="text-[9px] uppercase leading-none text-neutral-600">Charger</span>
+          <span className="hw-cap">Charger</span>
           <div className="flex gap-1">
         <button
           onClick={() => loadToDeck(t, "A")}
           disabled={busy === t.id + "A"}
-          className="hw-btn px-2 py-1 text-xs disabled:opacity-40"
+          className="hw-btn px-2"
           style={{ ["--led" as string]: COLOR_A, color: COLOR_A }}
         >
           {busy === t.id + "A" ? "…" : "→ A"}
@@ -2453,7 +2584,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
         <button
           onClick={() => loadToDeck(t, "B")}
           disabled={busy === t.id + "B"}
-          className="hw-btn px-2 py-1 text-xs disabled:opacity-40"
+          className="hw-btn px-2"
           style={{ ["--led" as string]: COLOR_B, color: COLOR_B }}
         >
           {busy === t.id + "B" ? "…" : "→ B"}
@@ -2464,47 +2595,21 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
 
         {/* FX capture / apply — hidden inside a set for the same reason */}
         {!inPl && (
-        <div className="flex items-center gap-0.5 rounded bg-neutral-900/60 px-1 py-0.5">
-          <span className="text-[9px] font-bold uppercase text-neutral-500">FX</span>
-          <button
-            onClick={() => captureFx(t, "A")}
-            className="px-1 text-[11px]"
-            style={{ color: COLOR_A }}
-            title="Capturer les FX du deck A pour ce morceau"
-          >
-            ⊕A
-          </button>
-          <button
-            onClick={() => applyFx(t, "A")}
-            className="px-1 text-[11px]"
-            style={{ color: COLOR_A, opacity: t.fxA ? 1 : 0.35 }}
-            title="Appliquer les FX A enregistrés"
-          >
-            ▸A
-          </button>
-          <button
-            onClick={() => captureFx(t, "B")}
-            className="px-1 text-[11px]"
-            style={{ color: COLOR_B }}
-            title="Capturer les FX du deck B pour ce morceau"
-          >
-            ⊕B
-          </button>
-          <button
-            onClick={() => applyFx(t, "B")}
-            className="px-1 text-[11px]"
-            style={{ color: COLOR_B, opacity: t.fxB ? 1 : 0.35 }}
-            title="Appliquer les FX B enregistrés"
-          >
-            ▸B
-          </button>
+        <div className="flex basis-full flex-col items-center gap-0.5 sm:basis-auto sm:shrink-0">
+          <span className="hw-cap">Effets</span>
+          <div className="flex gap-1">
+          <button onClick={() => captureFx(t, "A")} className="hw-btn px-1.5" title="Garde les effets du deck A avec ce morceau">Garder A</button>
+          {t.fxA && <button onClick={() => applyFx(t, "A")} className="hw-btn px-1.5" style={{ color: COLOR_A }} title="Remet sur le deck A les effets gardés avec ce morceau">Mettre A</button>}
+          <button onClick={() => captureFx(t, "B")} className="hw-btn px-1.5" title="Garde les effets du deck B avec ce morceau">Garder B</button>
+          {t.fxB && <button onClick={() => applyFx(t, "B")} className="hw-btn px-1.5" style={{ color: COLOR_B }} title="Remet sur le deck B les effets gardés avec ce morceau">Mettre B</button>}
+          </div>
         </div>
         )}
 
         {plId ? (
           <button
             onClick={() => toggleInPlaylist(plId, t.id)}
-            className="hw-btn px-1.5 py-1 text-xs text-neutral-400"
+            className="hw-btn px-1.5"
             title="Retirer du set"
           >
             −
@@ -2516,8 +2621,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
             {activePl && !activePlaylist?.trackIds.includes(t.id) && (
               <button
                 onClick={() => toggleInPlaylist(activePl, t.id)}
-                className="hw-btn px-2 py-1 text-xs font-bold text-amber-300"
-                style={{ ["--led" as string]: "#ffcc00" }}
+                className="hw-btn px-2"
                 title={`Ajouter à « ${activePlaylist?.name ?? "…"} »`}
               >
                 + Set
@@ -2526,11 +2630,11 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
             <button
               type="button"
               onClick={() => del(t)}
-              className="hw-btn shrink-0 px-2 py-1 text-sm font-bold text-red-400 hover:bg-red-500/20"
-              style={{ ["--led" as string]: "#ef4444" }}
+              className="hw-btn shrink-0 px-2"
+              style={{ ["--led" as string]: "var(--sk-bad)" }}
               title="Supprimer définitivement de la bibliothèque"
             >
-              🗑 Effacer
+              Effacer
             </button>
           </>
         )}
@@ -2550,13 +2654,12 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
           <button
             key={p.id}
             onClick={() => setActivePl(p.id)}
-            className={`hw-btn px-3 py-1 text-sm ${activePl === p.id ? "hw-btn-on" : "text-neutral-300"}`}
-            style={{ ["--led" as string]: "#a78bfa" }}
+            className={`hw-btn px-3 ${activePl === p.id ? "hw-btn-on" : ""}`}
           >
             {p.name} ({p.trackIds.length})
           </button>
         ))}
-        <button onClick={newPlaylist} className="hw-btn px-3 py-1 text-sm text-violet-300">
+        <button onClick={newPlaylist} className="hw-btn px-3">
           + Nouveau set
         </button>
       </div>
@@ -2593,7 +2696,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex min-w-0 items-baseline gap-2">
-              <span className="max-w-[60vw] truncate text-xs font-bold text-violet-300" title={activePlaylist.name}>
+              <span className="max-w-[60vw] truncate text-xs font-bold text-led" title={activePlaylist.name}>
                 {activePlaylist.name}
               </span>
               <span className="shrink-0 text-[10px] text-neutral-500">
@@ -2606,26 +2709,26 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
               </span>
             </div>
             <div className="flex shrink-0 gap-1">
-              <button className="hw-btn px-2 py-0.5 text-[10px] font-bold" title="Renommer le set" onClick={() => renamePlaylist(activePlaylist.id)}>
-                RENOMMER
+              <button className="hw-btn px-2" title="Renommer le set" onClick={() => renamePlaylist(activePlaylist.id)}>
+                Renommer
               </button>
-              <button className="hw-btn px-2 py-0.5 text-[10px] font-bold" title="Dupliquer le set" onClick={() => duplicatePlaylist(activePlaylist.id)}>
-                DUPLIQUER
+              <button className="hw-btn px-2" title="Dupliquer le set" onClick={() => duplicatePlaylist(activePlaylist.id)}>
+                Dupliquer
               </button>
-              <button className="hw-btn px-2 py-0.5 text-[10px] font-bold" title="Vider le set (les morceaux restent dans la bibliothèque)" onClick={() => clearPlaylist(activePlaylist.id)}>
-                VIDER
+              <button className="hw-btn px-2" title="Vider le set (les morceaux restent dans la bibliothèque)" onClick={() => clearPlaylist(activePlaylist.id)}>
+                Vider
               </button>
               <button
-                className="hw-btn px-2 py-0.5 text-[10px] font-bold text-red-400"
+                className="hw-btn px-2"
                 title="Supprimer le set (les morceaux restent dans la bibliothèque)"
-                onClick={() => {
+                onClick={async () => {
                   const name = dataRef.current.playlists.find((pl) => pl.id === activePlaylist.id)?.name;
-                  if (name && confirm(`Supprimer le set « ${name} » ? Les morceaux restent dans la bibliothèque.`)) {
+                  if (name && await askYes(`Supprimer le set « ${name} » ? Les morceaux restent dans la bibliothèque.`)) {
                     delPlaylist(activePlaylist.id);
                   }
                 }}
               >
-                SUPPRIMER LE SET
+                Supprimer le set
               </button>
             </div>
           </div>
@@ -2633,7 +2736,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
           {/* transition duration — the crossfade length used between every
               track when this set plays as A→B→A automix */}
           <div className="flex items-center gap-2 rounded bg-neutral-800/40 px-2 py-1.5">
-            <span className="shrink-0 text-[10px] font-bold uppercase tracking-wide text-neutral-500">
+            <span className="hw-cap shrink-0">
               Transition
             </span>
             <input
@@ -2643,28 +2746,24 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
               step={1}
               value={activePlaylist.transitionSec ?? 12}
               onChange={(e) => setTransition(activePlaylist.id, parseInt(e.target.value, 10))}
-              className="flex-1 accent-violet-400"
+              aria-label="Durée de la transition" className="flex-1"
             />
-            <span className="w-10 shrink-0 text-right font-mono text-[11px] text-violet-300">
+            <span className="w-10 shrink-0 text-right font-mono text-[11px] text-led">
               {activePlaylist.transitionSec ?? 12}s
             </span>
           </div>
 
           {/* transition style — how the outgoing track hands off to the next one */}
           <div className="flex flex-wrap items-center gap-1.5 rounded bg-neutral-800/40 px-2 py-1.5">
-            <span className="shrink-0 text-[10px] font-bold uppercase tracking-wide text-neutral-500">
+            <span className="hw-cap shrink-0">
               Style
             </span>
             {TRANSITION_TYPES.map((tt) => (
-              <button
+              <button aria-pressed={(activePlaylist.transitionType ?? "fade") === tt.key}
                 key={tt.key}
                 onClick={() => setTransitionType(activePlaylist.id, tt.key)}
                 title={tt.hint}
-                className={`rounded px-2 py-1 text-[11px] font-bold transition-colors ${
-                  (activePlaylist.transitionType ?? "fade") === tt.key
-                    ? "bg-violet-500 text-white"
-                    : "bg-neutral-900/60 text-neutral-400 hover:text-violet-300"
-                }`}
+                className="hw-btn px-2"
               >
                 {tt.label}
               </button>
@@ -2675,9 +2774,9 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
               starts warming the next one, so the hand-off has no loading gap */}
           <div
             className="flex items-center gap-2 rounded bg-neutral-800/40 px-2 py-1.5"
-            title="Précharge le morceau suivant N secondes avant la fin du morceau en cours — évite tout blanc au changement (essentiel en LIVE mono-deck ; le relais A→B→A précharge déjà en avance)"
+            title="Précharge le morceau suivant N secondes avant la fin du morceau en cours — évite tout blanc au changement (essentiel en Live mono-deck ; le relais A→B→A précharge déjà en avance)"
           >
-            <span className="shrink-0 text-[10px] font-bold uppercase tracking-wide text-neutral-500">
+            <span className="hw-cap shrink-0">
               ⏱ Préchargement
             </span>
             <input
@@ -2687,45 +2786,44 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
               step={1}
               value={activePlaylist.preloadSec ?? 5}
               onChange={(e) => setPreloadSec(activePlaylist.id, parseInt(e.target.value, 10))}
-              className="flex-1 accent-violet-400"
+              aria-label="Préchargement" className="flex-1"
             />
-            <span className="w-10 shrink-0 text-right font-mono text-[11px] text-violet-300">
+            <span className="w-10 shrink-0 text-right font-mono text-[11px] text-led">
               {activePlaylist.preloadSec ?? 5}s
             </span>
           </div>
 
           {/* play this whole playlist consecutively — right now, on a deck, or as A→B→A automix */}
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wide text-neutral-600">
+            <span className="hw-cap">
               Jouer maintenant :
             </span>
             <button
-              // eslint-disable-next-line react-hooks/immutability -- objet audio externe mutable, hors état React
               onClick={() => playPlaylistLive("A", activePlaylist.id)}
               disabled={activePlaylist.trackIds.length === 0}
-              className={`hw-btn px-2 py-1 text-[11px] font-bold disabled:opacity-40 ${queueSrc.A === activePlaylist.id && liveA ? "hw-btn-on" : ""}`}
-              style={{ ["--led" as string]: COLOR_A, color: queueSrc.A === activePlaylist.id && liveA ? undefined : COLOR_A }}
+              className={`hw-btn px-2 ${queueSrc.A === activePlaylist.id && liveA ? "hw-btn-on" : ""}`}
+              style={{ ["--led" as string]: COLOR_A }}
               title="Enchaîne tous les titres du set sur le Deck A, en boucle"
             >
-              ▶ Deck A
+              Deck A
             </button>
             <button
               onClick={() => playPlaylistLive("B", activePlaylist.id)}
               disabled={activePlaylist.trackIds.length === 0}
-              className={`hw-btn px-2 py-1 text-[11px] font-bold disabled:opacity-40 ${queueSrc.B === activePlaylist.id && liveB ? "hw-btn-on" : ""}`}
-              style={{ ["--led" as string]: COLOR_B, color: queueSrc.B === activePlaylist.id && liveB ? undefined : COLOR_B }}
+              className={`hw-btn px-2 ${queueSrc.B === activePlaylist.id && liveB ? "hw-btn-on" : ""}`}
+              style={{ ["--led" as string]: COLOR_B }}
               title="Enchaîne tous les titres du set sur le Deck B, en boucle"
             >
-              ▶ Deck B
+              Deck B
             </button>
             <button
               onClick={() => playPlaylistRelay(activePlaylist.id)}
               disabled={activePlaylist.trackIds.length === 0}
-              className={`hw-btn px-2 py-1 text-[11px] font-bold disabled:opacity-40 ${relayOn && queueSrc.A === activePlaylist.id ? "hw-btn-on" : ""}`}
-              style={{ ["--led" as string]: "#a78bfa", color: relayOn && queueSrc.A === activePlaylist.id ? undefined : "#a78bfa" }}
+              className={`hw-btn px-2 ${relayOn && queueSrc.A === activePlaylist.id ? "hw-btn-on" : ""}`}
+              style={{ color: relayOn && queueSrc.A === activePlaylist.id ? undefined : "#a78bfa" }}
               title="Automix A→B→A : enchaîne le set en fondu entre les deux decks, avec la durée de transition réglée ci-dessus"
             >
-              ⇄ Relais A→B→A
+              Relais A→B→A
             </button>
           </div>
 
@@ -2771,12 +2869,12 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
           {data.tracks.some((t) => !activePlaylist.trackIds.includes(t.id)) && (
             <div className="flex items-center justify-between rounded bg-neutral-800/30 px-2 py-1.5">
               <span className="text-[10px] text-neutral-500">
-                Clique <span className="rounded bg-neutral-900/60 px-1 font-bold text-amber-300">+ Set</span> sur
+                Clique <span className="rounded bg-neutral-900/60 px-1 font-bold text-warn">+ Set</span> sur
                 n&apos;importe quel morceau (à gauche) pour l&apos;ajouter ici.
               </span>
               <button
                 onClick={() => addAllToPlaylist(activePlaylist.id)}
-                className="hw-btn shrink-0 px-2 py-0.5 text-[11px] text-violet-300"
+                className="hw-btn shrink-0 px-2"
                 title="Ajouter tous les morceaux de la bibliothèque à ce set"
               >
                 + Tout ajouter
@@ -2812,30 +2910,29 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
                             ? "Rechercher un titre Spotify (via spotDL)…"
                           : "Rechercher un titre, un artiste…"
                   }
-                  className="flex-1 rounded bg-neutral-800 px-3 py-2 text-sm outline-none ring-1 ring-neutral-700 focus:ring-[#ffcc00]"
+                  className="prep-input flex-1 px-3"
                 />
                 <button
                   onClick={() => search()}
                   disabled={loading}
-                  className="hw-btn hw-btn-on px-4 py-2 text-sm disabled:opacity-50"
-                  style={{ ["--led" as string]: SRC_BADGE[tab as TrackSource]?.color ?? COLOR_B }}
-                >
+                  className="hw-go px-4">
                   {loading ? "…" : "Chercher"}
                 </button>
               </div>
+              {(tab === "spotdl" || tab === "spotify") && (
+                <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("djsynth:explore", { detail: q.trim() }))} className="hw-btn hw-btn-on self-start px-4">
+                  Ouvrir dans l&apos;Explorer : extraits, artistes proches, albums, liens Spotify
+                </button>
+              )}
               {(tab === "youtube" || tab === "soundcloud") && (
                 <div className="flex flex-wrap items-center gap-1">
-                  <span className="mr-0.5 text-[10px] uppercase tracking-wide text-neutral-500">Durée</span>
+                  <span className="hw-cap mr-0.5">Durée</span>
                   {DUR_FILTERS.map((f) => (
                     <button
                       key={f.key}
                       onClick={() => { setDurKey(f.key); if (q.trim()) search(f.key); }}
-                      className="rounded px-2 py-1 text-[11px] transition-colors"
-                      style={
-                        durKey === f.key
-                          ? { background: tab === "soundcloud" ? "#ff7700" : "#ef4444", color: "#fff" }
-                          : { background: "rgba(255,255,255,0.05)", color: "#bbb" }
-                      }
+                      className={`hw-btn px-2 ${durKey === f.key ? "hw-btn-on" : ""}`}
+                      aria-pressed={durKey === f.key} style={{ ["--led" as string]: tab === "soundcloud" ? "#ff7700" : "#ef4444" }}
                       title={`Filtrer : ${f.label} — élargit le choix`}
                     >
                       {f.label}
@@ -2862,7 +2959,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
                     key={t.id}
                     className="flex items-center gap-3 rounded bg-neutral-800/50 p-2 hover:bg-neutral-800"
                   >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    { }
                     <img loading="lazy" decoding="async" referrerPolicy="no-referrer"
                       src={thumbSrc(t.artwork ?? undefined, 64) ?? ""}
                       alt=""
@@ -2875,24 +2972,34 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
                         {t.bpm ? ` · ${t.bpm} BPM` : ""}
                       </div>
                     </div>
+                    {tab === "spotdl" && (
+                      <a
+                        href={`/api/youtube/stream?id=${encodeURIComponent(t.id)}&dl=1`}
+                        download
+                        onClick={() => flash(`Téléchargement de « ${t.title} »…`)}
+                        className="hw-btn shrink-0 px-2"
+                        title="Télécharger ce titre en MP3 (192 kb/s)"
+                      >
+                        MP3
+                      </a>
+                    )}
                     {tab === "spotify" && (
                       <a
                         href={`/api/spotify/stream?id=${encodeURIComponent(t.id)}&dl=1`}
                         download
                         onClick={() => flash(`Téléchargement de « ${t.title} » : spotDL prépare le MP3 (quelques secondes)…`)}
-                        className="hw-btn shrink-0 px-2 py-1 text-xs"
-                        style={{ ["--led" as string]: "#1ed760", color: "#1ed760" }}
+                        className="hw-btn shrink-0 px-2"
                         title="Télécharger le MP3 (320 kb/s, avec titre, artiste, album et pochette), fait par spotDL"
                       >
-                        ⬇ MP3
+                        MP3
                       </a>
                     )}
                     <button
                       onClick={() => markLater(t, tab === "youtube" || tab === "spotdl" ? "youtube" : tab === "spotify" ? "spotify" : "audius")}
-                      className="hw-btn shrink-0 px-2 py-1 text-xs"
+                      className="hw-btn shrink-0 px-2"
                       title="Garder ce morceau pour plus tard (préparer ses stems en lot)"
                     >
-                      + PLUS TARD
+                      + Plus tard
                     </button>
                     <button
                       onClick={() =>
@@ -2904,15 +3011,14 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
                           bpm: t.bpm,
                         })
                       }
-                      className="hw-btn px-2 py-1 text-xs"
-                      style={{ ["--led" as string]: "#fbbf24", color: "#fbbf24" }}
+                      className="hw-btn px-2"
                       title="Générer une playlist auto (style + BPM proches)"
                     >
-                      ✨ Auto
+                      Auto
                     </button>
                     <button
                       onClick={() => saveResult(t)}
-                      className="hw-btn px-2 py-1 text-xs text-neutral-300"
+                      className="hw-btn px-2"
                       title="Enregistrer dans la bibliothèque"
                     >
                       ＋ Lib
@@ -2920,7 +3026,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
                     <button
                       onClick={() => loadResult(t, "A")}
                       disabled={busy === t.id + "A"}
-                      className="hw-btn px-2 py-1 text-xs disabled:opacity-40"
+                      className="hw-btn px-2"
                       style={{ ["--led" as string]: COLOR_A, color: COLOR_A }}
                     >
                       {busy === t.id + "A" ? "…" : "→ A"}
@@ -2928,7 +3034,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
                     <button
                       onClick={() => loadResult(t, "B")}
                       disabled={busy === t.id + "B"}
-                      className="hw-btn px-2 py-1 text-xs disabled:opacity-40"
+                      className="hw-btn px-2"
                       style={{ ["--led" as string]: COLOR_B, color: COLOR_B }}
                     >
                       {busy === t.id + "B" ? "…" : "→ B"}
@@ -2941,11 +3047,11 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
                   type="button"
                   onClick={() => search(undefined, true)}
                   disabled={loading || morePage + 1 >= MAX_PAGES || moreAdded === 0}
-                  className="hw-btn w-full px-3 py-2 text-[12px] font-bold disabled:opacity-40"
-                  style={{ ["--led" as string]: SRC_BADGE[tab as TrackSource]?.color ?? COLOR_B }}
+                  className="hw-btn w-full px-3"
+                  style={{ ["--led" as string]: SRC_BADGE[tab as TrackSource]?.color ?? "var(--sk-led)" }}
                   title="Demande la suite des résultats de cette recherche, ajoutée sous la liste (sans doublons)"
                 >
-                  {loading ? "Recherche…" : moreAdded === 0 ? "Plus rien de nouveau" : morePage + 1 >= MAX_PAGES ? "Maximum atteint" : `PLUS DE TITRES (${results.length} affichés)`}
+                  {loading ? "Recherche…" : moreAdded === 0 ? "Plus rien de nouveau" : morePage + 1 >= MAX_PAGES ? "Maximum atteint" : `Plus de titres (${results.length} affichés)`}
                 </button>
               )}
             </div>
@@ -2955,11 +3061,11 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
           {tab === "auto" && (
             <div className="flex flex-col gap-2">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-bold uppercase tracking-wide text-amber-300">
-                  ✨ Playlist auto IA
+                <span className="hw-cap">
+                  Playlist auto IA
                 </span>
                 <span className="text-[10px] text-neutral-500">
-                  Graine ← un titre Audius (bouton ✨) ou un deck chargé. On classe par genre + BPM proches.
+                  Graine ← un titre Audius (bouton Auto) ou un deck chargé. On classe par genre + BPM proches.
                 </span>
                 <div className="ml-auto flex items-center gap-1.5">
                   <button
@@ -2968,36 +3074,35 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
                       setSameArtist(next);
                       if (autoSeed) generateAuto(autoSeed, { sameArtist: next });
                     }}
-                    className={`hw-btn px-2 py-1 text-xs ${sameArtist ? "hw-btn-on" : ""}`}
-                    style={{ ["--led" as string]: "#fbbf24", color: sameArtist ? "#0a0a0a" : "#fbbf24" }}
+                    className={`hw-btn px-2 ${sameArtist ? "hw-btn-on" : ""}`}
                     title="Restreindre la sélection au même groupe / chanteur que la graine"
                   >
-                    🎤 Même artiste{sameArtist ? " ✓" : ""}
+                    Même artiste{sameArtist ? " ✓" : ""}
                   </button>
                   <button
                     onClick={() => seedFromDeck("A")}
-                    className="hw-btn px-2 py-1 text-xs"
+                    className="hw-btn px-2"
                     style={{ ["--led" as string]: COLOR_A, color: COLOR_A }}
                     title="Générer à partir du morceau du Deck A"
                   >
-                    ✨ ← Deck A
+                    ← Deck A
                   </button>
                   <button
                     onClick={() => seedFromDeck("B")}
-                    className="hw-btn px-2 py-1 text-xs"
+                    className="hw-btn px-2"
                     style={{ ["--led" as string]: COLOR_B, color: COLOR_B }}
                     title="Générer à partir du morceau du Deck B"
                   >
-                    ✨ ← Deck B
+                    ← Deck B
                   </button>
                 </div>
               </div>
 
               {/* keyword-driven discovery — no seed track needed: launch a themed
                   set straight from an idea ("années 80; 100 BPM; Electro; live") */}
-              <div className="flex items-center gap-1.5 rounded bg-amber-500/5 px-2 py-1.5 ring-1 ring-amber-500/20">
-                <span className="shrink-0 text-[10px] font-bold uppercase tracking-wide text-amber-400">
-                  🔍 Découverte par mots-clés
+              <div className="flex items-center gap-1.5 rounded bg-warn/5 px-2 py-1.5 ring-1 ring-warn/20">
+                <span className="hw-cap shrink-0">
+                  Découverte par mots-clés
                 </span>
                 <input
                   value={keywordInput}
@@ -3006,14 +3111,13 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
                     if (e.key === "Enter") generateDiscover(keywordInput);
                   }}
                   placeholder="ex : années 80 ; 100 BPM ; Electro ; live"
-                  className="min-w-0 flex-1 rounded bg-neutral-900 px-2 py-1 text-xs text-neutral-100 outline-none ring-1 ring-neutral-700 placeholder:text-neutral-600"
+                  className="prep-input px-2 text-[12px] min-w-0 flex-1"
                   title="Sépare tes mots-clés par ; — décennie, genre, BPM, ambiance… L'IA propose ~20 titres, sans avoir besoin d'un morceau de départ"
                 />
                 <button
                   onClick={() => generateDiscover(keywordInput)}
                   disabled={!keywordInput.trim()}
-                  className="hw-btn shrink-0 px-2 py-1 text-xs disabled:opacity-30"
-                  style={{ ["--led" as string]: "#fbbf24", color: "#fbbf24" }}
+                  className="hw-btn shrink-0 px-2"
                 >
                   Chercher
                 </button>
@@ -3022,7 +3126,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
               {/* duration filter — long-form results (sets/mixes/live streams)
                   are always soft-penalized; picking a cap here hard-excludes them */}
               <div className="flex items-center gap-1.5">
-                <span className="shrink-0 text-[10px] font-bold uppercase tracking-wide text-neutral-500">
+                <span className="hw-cap shrink-0">
                   ⏱ Durée
                 </span>
                 {([
@@ -3038,8 +3142,8 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
                       if (autoKeywords) generateDiscover(autoKeywords);
                       else if (autoSeed) generateAuto(autoSeed);
                     }}
-                    className={`hw-btn px-2 py-1 text-xs ${autoMaxDurationMin === min ? "hw-btn-on" : ""}`}
-                    style={{ ["--led" as string]: "#fbbf24", color: autoMaxDurationMin === min ? "#0a0a0a" : "#fbbf24" }}
+                    className={`hw-btn px-2 ${autoMaxDurationMin === min ? "hw-btn-on" : ""}`}
+                    style={{ color: autoMaxDurationMin === min ? "var(--sk-on)" : "var(--sk-led)" }}
                     title={min == null ? "Pas de plafond — les titres longs (sets/mixes/lives) restent juste moins bien classés" : `Exclut tout ce qui dépasse ${min} minutes`}
                   >
                     {label}
@@ -3049,24 +3153,22 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
 
               {/* keywords card */}
               {autoKeywords && (
-                <div className="flex items-center gap-2 rounded bg-amber-500/10 px-3 py-2 ring-1 ring-amber-500/30">
-                  <span className="text-lg">🔍</span>
+                <div className="flex items-center gap-2 rounded bg-warn/10 px-3 py-2 ring-1 ring-warn/30">
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm text-neutral-100">{autoKeywords}</div>
                     <div className="truncate text-[11px] text-neutral-400">Mots-clés</div>
                   </div>
                   <span
-                    className="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-black"
-                    style={{ color: "#0a0a0a", background: autoUsedAI ? "#fbbf24" : "#6b7280" }}
+                    className="hw-tag shrink-0"
+                    style={{ borderColor: autoUsedAI ? "var(--sk-led)" : "var(--sk-soft)" }}
                     title={autoUsedAI ? "Mots-clés interprétés par l'IA (Groq) — sources Audius + YouTube" : "IA non configurée — recherche directe des mots-clés, Audius + YouTube"}
                   >
-                    {autoUsedAI ? "IA · AUDIUS+YT" : "AUDIUS+YT"}
+                    {autoUsedAI ? "IA · Audius+YT" : "Audius+YT"}
                   </span>
                   {autoTracks.length > 0 && (
                     <button
                       onClick={saveAutoAsPlaylist}
-                      className="hw-btn hw-btn-on shrink-0 px-3 py-1 text-xs"
-                      style={{ ["--led" as string]: "#fbbf24" }}
+                      className="hw-btn hw-btn-on shrink-0 px-3"
                       title="Enregistrer toute la sélection comme playlist"
                     >
                       ≣ Enregistrer la playlist
@@ -3077,7 +3179,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
 
               {/* seed card */}
               {autoSeed && (
-                <div className="flex items-center gap-2 rounded bg-amber-500/10 px-3 py-2 ring-1 ring-amber-500/30">
+                <div className="flex items-center gap-2 rounded bg-warn/10 px-3 py-2 ring-1 ring-warn/30">
                   <span className="text-lg">◎</span>
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm text-neutral-100">{autoSeed.title}</div>
@@ -3087,16 +3189,15 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
                       {autoSeed.bpm ? ` · ${Math.round(autoSeed.bpm)} BPM` : ""}
                     </div>
                   </div>
-                  <span className="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-black"
-                    style={{ color: "#0a0a0a", background: sameArtist ? "#fbbf24" : autoUsedAI ? "#fbbf24" : "#6b7280" }}
+                  <span className="hw-tag shrink-0"
+                    style={{ borderColor: sameArtist || autoUsedAI ? "var(--sk-led)" : "var(--sk-soft)" }}
                     title={sameArtist ? "Restreint au même artiste — Audius + YouTube" : autoUsedAI ? "Suggestions élargies par l'IA (Groq) — sources Audius + YouTube" : "IA non configurée — similarité Audius + YouTube (tendances + liés + BPM)"}>
-                    {sameArtist ? "🎤 MÊME ARTISTE" : autoUsedAI ? "IA · AUDIUS+YT" : "AUDIUS+YT"}
+                    {sameArtist ? "Même artiste" : autoUsedAI ? "IA · Audius+YT" : "Audius+YT"}
                   </span>
                   {autoTracks.length > 0 && (
                     <button
                       onClick={saveAutoAsPlaylist}
-                      className="hw-btn hw-btn-on shrink-0 px-3 py-1 text-xs"
-                      style={{ ["--led" as string]: "#fbbf24" }}
+                      className="hw-btn hw-btn-on shrink-0 px-3"
                       title="Enregistrer toute la sélection comme playlist"
                     >
                       ≣ Enregistrer la playlist
@@ -3106,15 +3207,15 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
               )}
 
               {autoLoading && (
-                <p className="py-6 text-center text-sm text-amber-300">
-                  ✨ Génération de la playlist… (analyse style + BPM)
+                <p className="py-6 text-center text-sm text-warn">
+                  Génération de la playlist… (analyse style + BPM)
                 </p>
               )}
 
               {!autoLoading && !autoSeed && !autoKeywords && (
                 <p className="py-6 text-center text-sm text-neutral-600">
                   Tape des mots-clés ci-dessus (décennie, genre, BPM, ambiance…) pour un set instantané sur
-                  un thème, ou cherche un titre dans l&apos;onglet ♫ Audius et clique sur « ✨ Auto », ou pars
+                  un thème, ou cherche un titre dans l&apos;onglet Audius et clique sur « Auto », ou pars
                   d&apos;un morceau chargé sur un deck. L&apos;IA propose ~20 titres à écouter, filer en
                   bibliothèque et enchaîner en set.
                 </p>
@@ -3127,19 +3228,15 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
                     const close = seedBpm && t.bpm ? Math.abs(seedBpm - t.bpm) <= 4 : false;
                     return (
                       <li key={t.id} className="flex items-center gap-3 rounded bg-neutral-800/50 p-2 hover:bg-neutral-800">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        { }
                         <img loading="lazy" decoding="async" referrerPolicy="no-referrer" src={t.artwork ?? ""} alt="" className="h-14 w-14 shrink-0 rounded bg-neutral-700 object-cover" />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5">
                             <span
-                              className="shrink-0 rounded-sm px-1 text-[9px] font-black"
-                              style={
-                                t.source === "youtube"
-                                  ? { color: "#fff", background: "#ef4444" }
-                                  : { color: "#06281e", background: COLOR_B }
-                              }
+                              className="hw-tag shrink-0"
+                              style={{ borderColor: t.source === "youtube" ? "#ef4444" : COLOR_B }}
                             >
-                              {t.source === "youtube" ? "YT" : "AUDIUS"}
+                              {t.source === "youtube" ? "YT" : "Audius"}
                             </span>
                             <span className="truncate text-sm text-neutral-100">{t.title}</span>
                           </div>
@@ -3147,7 +3244,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
                             {t.artist} · {fmt(t.duration)}
                             {t.genre ? ` · ${t.genre}` : ""}
                             {t.bpm ? (
-                              <span style={close ? { color: "#ffcc00", fontWeight: 700 } : undefined}>
+                              <span style={close ? { color: "var(--sk-led)", fontWeight: 700 } : undefined}>
                                 {" · "}{t.bpm} BPM{close ? " ✓" : ""}
                               </span>
                             ) : ""}
@@ -3155,19 +3252,18 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
                         </div>
                         <button
                           onClick={() => generateAuto({ id: t.source === "youtube" ? undefined : t.id, title: t.title, artist: t.artist, genre: t.genre, bpm: t.bpm })}
-                          className="hw-btn px-2 py-1 text-xs"
-                          style={{ ["--led" as string]: "#fbbf24", color: "#fbbf24" }}
+                          className="hw-btn px-2"
                           title="Rebondir : nouvelle playlist à partir de ce titre"
                         >
-                          ✨
+                          Rebondir
                         </button>
-                        <button onClick={() => saveAutoTrack(t)} className="hw-btn px-2 py-1 text-xs text-neutral-300" title="Enregistrer dans la bibliothèque">
+                        <button onClick={() => saveAutoTrack(t)} className="hw-btn px-2" title="Enregistrer dans la bibliothèque">
                           ＋ Lib
                         </button>
                         <button
                           onClick={() => loadAutoTrack(t, "A")}
                           disabled={busy === t.id + "A"}
-                          className="hw-btn px-2 py-1 text-xs disabled:opacity-40"
+                          className="hw-btn px-2"
                           style={{ ["--led" as string]: COLOR_A, color: COLOR_A }}
                         >
                           {busy === t.id + "A" ? "…" : "→ A"}
@@ -3175,7 +3271,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
                         <button
                           onClick={() => loadAutoTrack(t, "B")}
                           disabled={busy === t.id + "B"}
-                          className="hw-btn px-2 py-1 text-xs disabled:opacity-40"
+                          className="hw-btn px-2"
                           style={{ ["--led" as string]: COLOR_B, color: COLOR_B }}
                         >
                           {busy === t.id + "B" ? "…" : "→ B"}
@@ -3190,11 +3286,10 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
                   type="button"
                   onClick={() => void generateAuto(autoSeed, { more: true })}
                   disabled={autoLoading}
-                  className="hw-btn w-full px-3 py-2 text-[12px] font-bold disabled:opacity-40"
-                  style={{ ["--led" as string]: "#fbbf24" }}
+                  className="hw-btn w-full px-3"
                   title="Demande d'autres titres proches de la même graine, ajoutés sous la liste (sans doublons)"
                 >
-                  {autoLoading ? "Recherche…" : `PLUS DE PROPOSITIONS (${autoTracks.length} affichées)`}
+                  {autoLoading ? "Recherche…" : `Plus de propositions (${autoTracks.length} affichées)`}
                 </button>
               )}
             </div>
@@ -3204,7 +3299,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
   );
   const auditWidget = (
   <div className="flex items-center gap-2.5 rounded-lg border border-neutral-800 bg-neutral-950/60 px-2.5 py-1.5">
-    <div className={`hw-led ${audit === null ? 'bg-[#525252]' : (audit ? audit.missing.length + audit.orphans.length : 0) > 0 ? 'bg-[#f59e0b]' : 'bg-[#22c55e]'}`} />
+    <div className={`${audit === null ? 'bg-[#525252]' : (audit ? audit.missing.length + audit.orphans.length : 0) > 0 ? 'bg-[#f59e0b]' : 'bg-[#22c55e]'}`} />
     <div className="flex flex-col gap-1">
       <div className="text-[11px] font-bold text-neutral-200">
         {audit === null ? 'Non vérifiée' : (audit ? audit.missing.length + audit.orphans.length : 0) > 0 ? `${audit.missing.length} sans fichier · ${audit.orphans.length} orphelins` : 'Cohérente'}
@@ -3217,25 +3312,25 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
               style={{ width: `${Math.min(100, (usage.usedMb / usage.quotaMb) * 100)}%` }}
             />
           </div>
-          <div className="text-[9px] font-mono text-neutral-500">
+          <div className="text-[10px] font-mono text-neutral-500">
             {usage.usedMb.toFixed(1)} Mo / {Math.round(usage.quotaMb)} Mo
           </div>
         </>
       )}
     </div>
     <button
-      className="hw-btn px-2.5 py-1 text-[10px] font-bold"
+      className="hw-btn px-2.5"
       onClick={async () => {
         setUsage(await storageUsage());
         runAudit();
       }}
       title="Vérifie que chaque piste a son fichier et que chaque fichier a sa piste"
     >
-      VÉRIFIER
+      Vérifier
     </button>
     {audit && audit.missing.length > 0 && (
       <button
-        className="hw-btn px-2.5 py-1 text-[10px] font-bold"
+        className="hw-btn px-2.5"
         onClick={fixMissing}
       >
         Retirer sans fichier ({audit.missing.length})
@@ -3243,7 +3338,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
     )}
     {audit && audit.orphans.length > 0 && (
       <button
-        className="hw-btn px-2.5 py-1 text-[10px] font-bold"
+        className="hw-btn px-2.5"
         onClick={fixOrphans}
       >
         Supprimer orphelins ({audit.orphans.length})
@@ -3340,19 +3435,10 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
     };
     const ap = activePlaylist ?? data.playlists[0] ?? null; // the first set is open by default
     const setIds = new Set(ap?.trackIds ?? []);
-    const allSec = data.tracks.reduce((sum, t) => sum + (t.durationSec ?? 0), 0);
     const readyCount = data.tracks.filter((t) => stemOf(t.id).state === "done").length;
-    const laterCount = data.tracks.filter((t) => t.later).length;
-    const status = relay ? "Relais" : liveA && liveB ? "LIVE A+B" : liveA ? "LIVE A" : liveB ? "LIVE B" : "À l'arrêt";
 
     return (
       <PlaylistStudio
-        tiles={[
-          { label: "Bibliothèque", value: String(data.tracks.length), sub: `${fmtDur(allSec)} · ${laterCount} à jouer plus tard`, color: "var(--prep-accent)" },
-          { label: "Sets", value: String(data.playlists.length), sub: `${new Set(data.playlists.flatMap((p) => p.trackIds)).size} titre(s) rangé(s)`, color: "#a78bfa" },
-          { label: "Stems prêts", value: `${readyCount}/${data.tracks.length}`, sub: "chargement instantané", color: "#34d399", meter: data.tracks.length ? readyCount / data.tracks.length : 0 },
-          { label: "Lecture", value: status, sub: relay ? `en antenne : deck ${relayFg}${djAction ? ` · DJ : ${djAction}` : ""}` : "platines A et B", color: "#ffcc00" },
-        ]}
         decks={{
           decks: { A: deckInfo("A"), B: deckInfo("B") },
           readLive,
@@ -3373,9 +3459,11 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
             if (relay) stopRelay();
             else if (ap && ap.trackIds.length >= 1) playPlaylistRelay(ap.id);
             else flash("Relais : ouvre un set d'au moins 2 titres, puis relance");
-          },
-        }}
+          } }}
         onAddFound={addFoundToSet}
+        onListFound={fileFound}
+        onListMeta={listMeta}
+        onCreateWith={(name, ids) => { const p: Playlist = { id: uid(), name: freeName(name), trackIds: [...new Set(ids)], transitionSec: 12 }; persist((d) => ({ ...d, playlists: [...d.playlists, p] })); setActivePl(p.id); flash(`Set « ${p.name} » créé : ${p.trackIds.length} titres`); }}
         rail={{
           tracks: data.tracks,
           playlists: data.playlists,
@@ -3394,8 +3482,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
             if (!entry) return;
             persist((d) => ({ ...d, playlists: [...d.playlists, ...entry.playlists.filter((p) => !d.playlists.some((x) => x.id === p.id))] }));
             flash(`${entry.playlists.length} set(s) restauré(s)`);
-          },
-        }}
+          } }}
         detail={{
           playlist: ap,
           tracks: data.tracks,
@@ -3411,10 +3498,13 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
           onTransitionSec: (sec) => ap && setTransition(ap.id, sec),
           onTransitionType: (type) => ap && setTransitionType(ap.id, type),
           onPreload: (sec) => ap && setPreloadSec(ap.id, sec),
+          onTryTransition: (d, sec, progress) => (relayRef.current ? "Un set est en train de jouer : arrête-le pour essayer." : tryDrawn(engine, d, sec, progress)),
           onMove: (from, to) => ap && moveIndex(ap.id, from, to),
           onRemove: (trackId) => ap && toggleInPlaylist(ap.id, trackId),
           onAddTracks: (ids, at) => ap && addTracksAt(ap.id, ids, at),
           onPlay: (dest, startIdx) => ap && sendSet(dest, ap.id, startIdx),
+          onReorder: (ids) => ap && reorderSet(ap.id, ids),
+          onRehearse: (i) => ap && rehearse(ap.id, i),
           onOptimize: (arc) => ap && optimizePlaylist(ap.id, arc),
           onPrepareStems: (ids) => {
             const list = ids.map((id) => trackById(id)).filter((t): t is LibTrack => !!t);
@@ -3427,8 +3517,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
           onMixPlan: (on) => ap && setMixPlan(ap.id, on),
           onDj: (next) => ap && setMixPlan(ap.id, true, next),
           prep: ap ? setPreps[ap.id] : undefined,
-          onPrepare: () => ap && void prepareSet(ap.id),
-        }}
+          onPrepare: () => ap && void prepareSet(ap.id) }}
         library={{
           tabs: [
             { key: "files", label: "Mes fichiers", color: "#34d399" },
@@ -3480,9 +3569,11 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
           onDeleteAll: () => void delAll(true),
           onSetField: setTrackField,
           onImport: () => fileRef.current?.click(),
-          onListFromIds: (ids) =>
-            createListFromView(ids.map((id) => trackById(id)).filter((t): t is LibTrack => !!t)),
-        }}
+          onListFromIds: (ids, name) =>
+            createListFromView(ids.map((id) => trackById(id)).filter((t): t is LibTrack => !!t), name),
+          onMark: markTracks,
+          onMerge: (groups) => void mergeDuplicates(groups),
+          inAnySet: new Set(data.playlists.flatMap((p) => p.trackIds)) }}
         extras={fileInput}
         journey={buildJourney({
           tracks: data.tracks,
@@ -3540,14 +3631,12 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
   }
 
   return (
-    <div className="zoom-zone hw-screwed hw-panel flex flex-1 flex-col gap-3 p-4">
+    <div className="zoom-zone hw-panel flex flex-1 flex-col gap-3 p-4">
       {/* header */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="text-sm font-black uppercase tracking-[0.2em] text-neutral-300">
-            ♫ Bibliothèque
-          </span>
-          <span className="text-[10px] text-neutral-600">
+          <h2 className="text-[16px] font-bold">Bibliothèque</h2>
+          <span className="text-[12px] text-soft">
             {data.tracks.length} morceaux · {data.playlists.length} set{data.playlists.length > 1 ? "s" : ""}
           </span>
         </div>
@@ -3557,26 +3646,26 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
         <div className="flex flex-wrap items-center gap-1.5">
           {/* Deck A : single précédent · LIVE · single suivant */}
           <button
-            // eslint-disable-next-line react-hooks/immutability -- objet audio externe mutable, hors état React
             onClick={() => stepSingle("A", -1)}
-            className="hw-btn px-1.5 py-1 text-xs"
+            className="hw-btn px-1.5"
             style={{ ["--led" as string]: COLOR_A, color: COLOR_A }}
             title="Deck A : single précédent (classés A)"
           >
             ⏮
           </button>
           <button
-            // eslint-disable-next-line react-hooks/immutability -- objet audio externe mutable, hors état React
+            aria-pressed={liveA}
+            // eslint-disable-next-line react-hooks/immutability -- handlers and external audio objects, not render
             onClick={() => toggleLive("A")}
-            className={`hw-btn px-2 py-1 text-xs ${liveA ? "hw-btn-on" : ""}`}
-            style={{ ["--led" as string]: COLOR_A, color: liveA ? undefined : COLOR_A }}
-            title="LIVE Deck A : enchaîne en continu les singles classés A (boucle la file)"
+            className={`hw-btn px-2 ${liveA ? "hw-btn-on" : ""}`}
+            style={{ ["--led" as string]: COLOR_A }}
+            title="Live Deck A : enchaîne en continu les singles classés A (boucle la file)"
           >
-            {liveA ? "● LIVE A" : "○ LIVE A"}
+            Live A
           </button>
           <button
             onClick={() => stepSingle("A", 1)}
-            className="hw-btn px-1.5 py-1 text-xs"
+            className="hw-btn px-1.5"
             style={{ ["--led" as string]: COLOR_A, color: COLOR_A }}
             title="Deck A : single suivant (classés A)"
           >
@@ -3585,23 +3674,24 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
           {/* Deck B : single précédent · LIVE · single suivant */}
           <button
             onClick={() => stepSingle("B", -1)}
-            className="hw-btn px-1.5 py-1 text-xs"
+            className="hw-btn px-1.5"
             style={{ ["--led" as string]: COLOR_B, color: COLOR_B }}
             title="Deck B : single précédent (classés B)"
           >
             ⏮
           </button>
           <button
+            aria-pressed={liveB}
             onClick={() => toggleLive("B")}
-            className={`hw-btn px-2 py-1 text-xs ${liveB ? "hw-btn-on" : ""}`}
-            style={{ ["--led" as string]: COLOR_B, color: liveB ? undefined : COLOR_B }}
-            title="LIVE Deck B : enchaîne en continu les singles classés B (boucle la file)"
+            className={`hw-btn px-2 ${liveB ? "hw-btn-on" : ""}`}
+            style={{ ["--led" as string]: COLOR_B }}
+            title="Live Deck B : enchaîne en continu les singles classés B (boucle la file)"
           >
-            {liveB ? "● LIVE B" : "○ LIVE B"}
+            Live B
           </button>
           <button
             onClick={() => stepSingle("B", 1)}
-            className="hw-btn px-1.5 py-1 text-xs"
+            className="hw-btn px-1.5"
             style={{ ["--led" as string]: COLOR_B, color: COLOR_B }}
             title="Deck B : single suivant (classés B)"
           >
@@ -3609,9 +3699,8 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
           </button>
           <button
             onClick={() => toggleRelay()}
-            className={`hw-btn px-2 py-1 text-xs ${relayOn ? "hw-btn-on" : ""}`}
-            style={{ ["--led" as string]: "#22d3ee" }}
-            title="AUTOMIX A→B→A : joue le Deck A, puis bascule en autofade sur le Deck B en fin de morceau, puis revient sur A… en boucle"
+            className={`hw-btn px-2 ${relayOn ? "hw-btn-on" : ""}`}
+            title="Automix A→B→A : joue le Deck A, puis bascule en autofade sur le Deck B en fin de morceau, puis revient sur A… en boucle"
           >
             <span style={{ color: COLOR_A }}>A</span>
             <span className="text-neutral-500">→</span>
@@ -3619,6 +3708,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
             <span className="text-neutral-500">→</span>
             <span style={{ color: COLOR_A }}>A</span>
           </button>
+          <MixLaunchPanel />
           {/* quick set launcher — play a saved playlist right from the header,
               without switching into the "Sets" tab first */}
           {data.playlists.length > 0 && (
@@ -3626,7 +3716,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
               <select
                 value={activePl ?? ""}
                 onChange={(e) => setActivePl(e.target.value || null)}
-                className="rounded bg-neutral-800 px-1.5 py-1 text-xs text-violet-300 outline-none ring-1 ring-neutral-700"
+                className="hw-btn px-1.5"
                 title="Choisir un set à lancer"
               >
                 <option value="" disabled>
@@ -3641,7 +3731,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
               <button
                 onClick={() => activePl && playPlaylistLive("A", activePl)}
                 disabled={!activePl}
-                className="hw-btn px-1.5 py-1 text-xs disabled:opacity-30"
+                className="hw-btn px-1.5"
                 style={{ ["--led" as string]: COLOR_A, color: COLOR_A }}
                 title="Lancer ce set sur le Deck A, maintenant"
               >
@@ -3650,7 +3740,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
               <button
                 onClick={() => activePl && playPlaylistLive("B", activePl)}
                 disabled={!activePl}
-                className="hw-btn px-1.5 py-1 text-xs disabled:opacity-30"
+                className="hw-btn px-1.5"
                 style={{ ["--led" as string]: COLOR_B, color: COLOR_B }}
                 title="Lancer ce set sur le Deck B, maintenant"
               >
@@ -3659,8 +3749,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
               <button
                 onClick={() => activePl && playPlaylistRelay(activePl)}
                 disabled={!activePl}
-                className="hw-btn px-1.5 py-1 text-xs disabled:opacity-30"
-                style={{ ["--led" as string]: "#a78bfa", color: "#a78bfa" }}
+                className="hw-btn px-1.5"
                 title="Relais A→B→A avec ce set, maintenant"
               >
                 ⇄
@@ -3669,7 +3758,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
           )}
           <button
             onClick={() => setCollapsed((c) => !c)}
-            className="hw-btn px-2 py-0.5 text-xs text-neutral-400"
+            className="hw-btn px-2"
           >
             {collapsed ? "▼ Ouvrir" : "▲ Replier"}
           </button>
@@ -3695,22 +3784,16 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
                 >
                   <div
                     className="hw-cover relative h-14 w-14 shrink-0 overflow-hidden rounded-md bg-neutral-800"
-                    style={{ boxShadow: `0 0 12px ${color}55` }}
                   >
                     {a?.art ? (
-                      // eslint-disable-next-line @next/next/no-img-element
+                       
                       <img loading="lazy" decoding="async" referrerPolicy="no-referrer" src={thumbSrc(a.art, 120)} alt="" className="h-full w-full object-cover" />
                     ) : (
-                      <div
-                        className="hw-vinyl flex h-full w-full items-center justify-center text-2xl font-black drop-shadow"
-                        style={{ color }}
-                      >
-                        ♫
-                      </div>
+                      <div className="hw-vinyl h-full w-full" style={{ ["--led" as string]: color }} />
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="text-[10px] font-black uppercase tracking-wider" style={{ color }}>
+                    <div className="hw-cap">
                       Deck {side}
                     </div>
                     <div className="truncate text-sm text-neutral-100">
@@ -3725,8 +3808,8 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
                       title={`À suivre sur le Deck ${side} : ${nextT.name}`}
                     >
                       <div className="flex flex-col items-end leading-tight">
-                        <span className="text-[9px] font-black uppercase" style={{ color }}>
-                          ⏭ À suivre
+                        <span className="text-[10px] font-bold">
+                          À suivre
                         </span>
                         <span className="max-w-[7rem] truncate text-[10px] text-neutral-300">
                           {nextT.name}
@@ -3734,18 +3817,12 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
                       </div>
                       <div
                         className="h-9 w-9 shrink-0 overflow-hidden rounded bg-neutral-800"
-                        style={{ boxShadow: `0 0 8px ${color}66` }}
                       >
                         {nextT.art ? (
-                          // eslint-disable-next-line @next/next/no-img-element
+                           
                           <img loading="lazy" decoding="async" referrerPolicy="no-referrer" src={thumbSrc(nextT.art, 120)} alt="" className="h-full w-full object-cover" />
                         ) : (
-                          <div
-                            className="flex h-full w-full items-center justify-center text-base"
-                            style={{ color }}
-                          >
-                            ♫
-                          </div>
+                          <div className="hw-vinyl h-full w-full" style={{ ["--led" as string]: color }} />
                         )}
                       </div>
                     </div>
@@ -3762,23 +3839,23 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
           <div className="hw-well flex flex-wrap items-center gap-1.5 p-1.5">
             {(
               [
-                ["files", "⤓ Mes fichiers", "#9ca3af"],
+                ["files", "Mes fichiers", "#c4c9d1"],
                 // "Sets" is redundant in splitLayout — the right column already
                 // always shows the current set, so hide the duplicate entry point.
-                ...(splitLayout ? [] : [["playlists", "🎚 Sets", "#a78bfa"] as const]),
-                ["audius", "♫ Audius", COLOR_B],
-                ["youtube", "▶ YouTube", "#ef4444"],
-                ["soundcloud", "☁ SoundCloud", "#ff7700"],
-                ["deezer", "◆ Deezer", "#a238ff"],
+                ...(splitLayout ? [] : [["playlists", "Sets", "#a78bfa"] as const]),
+                ["audius", "Audius", SRC_BADGE.audius.color],
+                ["youtube", "YouTube", "#ef4444"],
+                ["soundcloud", "SoundCloud", "#ff7700"],
+                ["deezer", "Deezer", "#a238ff"],
                 ["spotdl", "spotDL", "#84cc16"],
-                ["spotify", "● Spotify", "#1ed760"],
-                ["auto", "✨ Auto-IA", "#fbbf24"],
+                ["spotify", "Spotify", "#1ed760"],
+                ["auto", "Auto-IA", "#fbbf24"],
               ] as const
             ).map(([key, label, color]) => (
               <button
                 key={key}
                 onClick={() => setTab(key)}
-                className={`hw-btn px-3 py-1 text-sm ${tab === key ? "hw-btn-on" : "text-neutral-300"}`}
+                className={`hw-btn px-3 ${tab === key ? "hw-btn-on" : ""}`}
                 style={{ ["--led" as string]: color }}
               >
                 {label}
@@ -3790,15 +3867,15 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
                 <button
                   onClick={() => delAll()}
                   disabled={data.tracks.length === 0}
-                  className="hw-btn px-3 py-1 text-sm font-bold text-red-400 hover:bg-red-500/20 disabled:opacity-30"
-                  style={{ ["--led" as string]: "#ef4444" }}
+                  className="hw-btn px-3"
+                  style={{ ["--led" as string]: "var(--sk-bad)" }}
                   title="Effacer tous les morceaux de la bibliothèque"
                 >
-                  🗑 Tout effacer
+                  Tout effacer
                 </button>
                 <button
                   onClick={() => fileRef.current?.click()}
-                  className="hw-btn hw-btn-on px-3 py-1 text-sm"
+                  className="hw-btn hw-btn-on px-3"
                   style={{ ["--led" as string]: COLOR_A }}
                 >
                   + Importer
@@ -3808,7 +3885,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
           </div>
 
           {msg && (
-            <div className="rounded bg-amber-500/10 px-3 py-1.5 text-xs text-amber-300">
+            <div className="rounded bg-warn/10 px-3 py-1.5 text-xs text-warn">
               {msg}
             </div>
           )}
@@ -3819,16 +3896,16 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
               <span>{data.tracks.filter((t) => t.later).length} à jouer plus tard</span>
               <button
                 onClick={() => enqueuePrep(data.tracks.filter((t) => t.later))}
-                className="hw-btn px-2 py-1 text-xs"
+                className="hw-btn px-2"
                 title="Séparer en stems tous les morceaux marqués à jouer plus tard"
               >
-                PRÉPARER LES STEMS
+                Préparer les stems
               </button>
             </div>
           )}
           {tab === "files" && (
             <div className="flex flex-wrap items-center gap-2 px-1 py-1 text-xs text-neutral-300">
-              <select value={libSort} onChange={(e) => setLibSort(e.target.value as typeof libSort)} className="rounded bg-neutral-800 px-1 py-0.5">
+              <select value={libSort} onChange={(e) => setLibSort(e.target.value as typeof libSort)} className="hw-btn px-2">
                 <option value="recent">Récents</option>
                 <option value="title">Titre</option>
                 <option value="bpm">BPM</option>
@@ -3836,20 +3913,20 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
                 <option value="theme">Thème</option>
                 <option value="group">Groupe</option>
               </select>
-              <select value={libTheme} onChange={(e) => setLibTheme(e.target.value)} className="rounded bg-neutral-800 px-1 py-0.5">
+              <select value={libTheme} onChange={(e) => setLibTheme(e.target.value)} className="hw-btn px-2">
                 <option value="">Tous thèmes</option>
                 {[...new Set(data.tracks.map((t) => t.theme).filter((x): x is string => !!x))].map((x) => (
                   <option key={x} value={x}>{x}</option>
                 ))}
               </select>
-              <select value={libGroup} onChange={(e) => setLibGroup(e.target.value)} className="rounded bg-neutral-800 px-1 py-0.5">
+              <select value={libGroup} onChange={(e) => setLibGroup(e.target.value)} className="hw-btn px-2">
                 <option value="">Tous groupes</option>
                 {[...new Set(data.tracks.map((t) => t.group).filter((x): x is string => !!x))].map((x) => (
                   <option key={x} value={x}>{x}</option>
                 ))}
               </select>
-              <button onClick={() => createListFromView(visibleLibTracks())} className="hw-btn px-2 py-1 text-xs" title="Enregistrer la vue filtrée comme liste">
-                CRÉER UNE LISTE
+              <button onClick={() => createListFromView(visibleLibTracks())} className="hw-btn px-2" title="Enregistrer la vue filtrée comme liste">
+                Créer une liste
               </button>
             </div>
           )}
@@ -3870,14 +3947,14 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
                       onBlur={(e) => setTrackField(t.id, "theme", e.target.value)}
                       placeholder="thème"
                       list="lib-themes"
-                      className="w-32 rounded bg-neutral-900 px-1 py-0.5 text-neutral-200"
+                      className="prep-input px-2 text-[12px] w-32"
                     />
                     <input
                       defaultValue={t.group ?? ""}
                       onBlur={(e) => setTrackField(t.id, "group", e.target.value)}
                       placeholder="groupe"
                       list="lib-groups"
-                      className="w-32 rounded bg-neutral-900 px-1 py-0.5 text-neutral-200"
+                      className="prep-input px-2 text-[12px] w-32"
                     />
                   </div>
                 </li>

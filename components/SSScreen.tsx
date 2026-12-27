@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { LAMP } from "@/lib/lamp";
 
 type SSScreenProps = {
   buffer: AudioBuffer | null;
@@ -115,18 +116,7 @@ export const SSScreen = ({
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, width, height);
 
-    // Scanlines
-    ctx.fillStyle = "rgba(0, 0, 0, 0.18)";
-    for (let y = 0; y < height; y += 3) {
-      ctx.fillRect(0, y, width, 1);
-    }
 
-    // Glow
-    const glowGradient = ctx.createLinearGradient(0, 0, 0, 20);
-    glowGradient.addColorStop(0, "rgba(94, 242, 255, 0.2)");
-    glowGradient.addColorStop(1, "rgba(94, 242, 255, 0)");
-    ctx.fillStyle = glowGradient;
-    ctx.fillRect(0, 0, width, 20);
 
     // Header
     ctx.fillStyle = "#04141c";
@@ -137,10 +127,10 @@ export const SSScreen = ({
     ctx.fillRect(0, height - 16, width, 16);
 
     if (!buffer) {
-      ctx.fillStyle = "rgba(94, 242, 255, 0.3)";
-      ctx.font = "14px monospace";
+      ctx.fillStyle = LAMP;
+      ctx.font = "700 13px Helvetica Neue, Arial";
       ctx.textAlign = "center";
-      ctx.fillText("AUCUNE SOURCE", width / 2, height / 2 - 10);
+      ctx.fillText("Aucun son", width / 2, height / 2 - 10);
       ctx.fillText("Choisis une source ci-dessous", width / 2, height / 2 + 10);
       return;
     }
@@ -216,7 +206,7 @@ export const SSScreen = ({
       if (ph !== null) {
         const phX = ph * width;
         ctx.strokeStyle = "#ffffff";
-        ctx.shadowColor = "#5ef2ff";
+        ctx.shadowColor = "#5de8f6";
         ctx.shadowBlur = 8;
         ctx.beginPath();
         ctx.moveTo(phX + 0.5, waveY);
@@ -236,7 +226,7 @@ export const SSScreen = ({
 
       // Loop region
       if (loop) {
-        ctx.fillStyle = "rgba(251, 191, 36, 0.3)";
+        ctx.fillStyle = "rgba(93, 232, 246, 0.6)";
         ctx.fillRect(startX, height - 16, endX - startX, 2);
       }
     }
@@ -256,8 +246,8 @@ export const SSScreen = ({
         const barHeight = (data[Math.floor(logScale(i))] / 255) * spectrumHeight;
 
         const gradient = ctx.createLinearGradient(x, spectrumY, x, spectrumY + barHeight);
-        gradient.addColorStop(0, "#5ef2ff");
-        gradient.addColorStop(1, "#fbbf24");
+        gradient.addColorStop(0, "#5de8f6");
+        gradient.addColorStop(1, "#1f7f8c");
         ctx.fillStyle = gradient;
         ctx.fillRect(x, spectrumY + spectrumHeight - barHeight, barWidth - 1, barHeight);
       }
@@ -270,9 +260,9 @@ export const SSScreen = ({
       const data = new Float32Array(analyser.fftSize);
       analyser.getFloatTimeDomainData(data);
 
-      ctx.strokeStyle = "#5ef2ff";
+      ctx.strokeStyle = "#5de8f6";
       ctx.lineWidth = 2;
-      ctx.shadowColor = "#5ef2ff";
+      ctx.shadowColor = "#5de8f6";
       ctx.shadowBlur = 8;
       ctx.beginPath();
 
@@ -290,8 +280,8 @@ export const SSScreen = ({
     }
 
     // Header text
-    ctx.fillStyle = "#5ef2ff";
-    ctx.font = "10px monospace";
+    ctx.fillStyle = "#5de8f6";
+    ctx.font = "11px ui-monospace, Menlo, monospace";
     ctx.textAlign = "left";
 
     // Name
@@ -328,8 +318,8 @@ export const SSScreen = ({
     rms = Math.sqrt(rms / vuData.length);
     const vuDb = rms === 0 ? -Infinity : 20 * Math.log10(rms);
 
-    ctx.font = "9px monospace";
-    ctx.fillStyle = "#5ef2ff";
+    ctx.font = "11px ui-monospace, Menlo, monospace";
+    ctx.fillStyle = "#5de8f6";
     ctx.fillText(`DUR ${minutes}:${seconds.toString().padStart(2, "0")}.${milliseconds.toString().padStart(3, "0")}  VOL ${volumeDb} dB`, 8, height - 4);
 
     const vuWidth = width * 0.44;
@@ -395,7 +385,7 @@ export const SSScreen = ({
   return (
     <div
       ref={containerRef}
-      className="w-full flex-1 min-h-[232px] rounded-[10px] border border-[#19324a] overflow-hidden relative"
+      className="hw-screen relative min-h-[232px] w-full flex-1 overflow-hidden"
     >
       <canvas
         ref={canvasRef}
@@ -406,47 +396,20 @@ export const SSScreen = ({
         onPointerLeave={handlePointerUp}
       />
       <div style={{ position: "absolute", right: "8px", bottom: "24px", display: "flex", gap: "4px" }}>
-        <button
-          style={{
-            padding: "2px 4px",
-            fontSize: "10px",
-            fontFamily: "monospace",
-            borderRadius: "4px",
-            color: mode === "wave" ? "#04141c" : "#5ef2ff",
-            backgroundColor: mode === "wave" ? "#5ef2ff" : "#04141c",
-            border: "1px solid #19324a",
-          }}
+        <button aria-pressed={mode === "wave"} className="hw-btn px-2"
           onClick={() => onModeChange("wave")}
         >
-          FORME
+          Forme
         </button>
-        <button
-          style={{
-            padding: "2px 4px",
-            fontSize: "10px",
-            fontFamily: "monospace",
-            borderRadius: "4px",
-            color: mode === "spectrum" ? "#04141c" : "#5ef2ff",
-            backgroundColor: mode === "spectrum" ? "#5ef2ff" : "#04141c",
-            border: "1px solid #19324a",
-          }}
+        <button aria-pressed={mode === "spectrum"} className="hw-btn px-2"
           onClick={() => onModeChange("spectrum")}
         >
-          SPECTRE
+          Spectre
         </button>
-        <button
-          style={{
-            padding: "2px 4px",
-            fontSize: "10px",
-            fontFamily: "monospace",
-            borderRadius: "4px",
-            color: mode === "scope" ? "#04141c" : "#5ef2ff",
-            backgroundColor: mode === "scope" ? "#5ef2ff" : "#04141c",
-            border: "1px solid #19324a",
-          }}
+        <button aria-pressed={mode === "scope"} className="hw-btn px-2"
           onClick={() => onModeChange("scope")}
         >
-          SCOPE
+          Scope
         </button>
       </div>
     </div>

@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type Model = "htdemucs" | "htdemucs_6s";
 type Phase = "idle" | "working" | "ready" | "error";
@@ -37,6 +37,11 @@ export function StemsMidiConverter() {
   const [fileName, setFileName] = useState("");
   const fileRef = useRef<HTMLInputElement | null>(null);
   const pollRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const aliveRef = useRef(true);
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => { aliveRef.current = false; if (pollRef.current) clearTimeout(pollRef.current); };
+  }, []);
 
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -44,15 +49,11 @@ export function StemsMidiConverter() {
     setDl(null);
 
     // Demucs + basic-pitch on CPU can't realistically finish beyond ~8 min of
-    // audio (same limit as the deck's live stem separation) — refuse up front
-    // instead of burning minutes on a job that will time out.
+    // audio quickly: past that we only warn, the job still runs
     try {
       const dur = await probeDuration(file);
       if (dur > MAX_SEC) {
-        setPhase("error");
-        setMsg(`Morceau de ${Math.round(dur / 60)} min — trop long (limite 8 min pour la séparation de stems).`);
-        e.target.value = "";
-        return;
+        setMsg(`Morceau de ${Math.round(dur / 60)} min : long, la séparation peut prendre plusieurs minutes.`);
       }
     } catch {
       /* metadata probe failed — let the server pipeline surface any real error */
@@ -70,18 +71,25 @@ export function StemsMidiConverter() {
       const j = await r.json();
       if (j.error) throw new Error(j.error);
       const hash: string = j.hash;
-      if (j.cached) return finish(hash);
+      if (j.cached) return finish(hash, file.name);
 
       // 2. poll until the combined MIDI is ready
       const poll = async () => {
         try {
-          const pr = await fetch(`/api/stems/midi?${q}&probe=1`, { method: "POST", body: bytes.slice(0) });
+          if (!aliveRef.current) return;
+          const pr = await fetch(`/api/stems/midi?hash=${hash}&model=${model}&probe=1`, { cache: "no-store" });
           const pj = await pr.json();
-          if (pj.cached) return finish(pj.hash);
+          if (!aliveRef.current) return;
+          if (pj.cached) return finish(hash, file.name);
+          if (pj.error) {
+            setPhase("error");
+            setMsg(pj.error);
+            return;
+          }
         } catch {
           /* transient — keep polling */
         }
-        pollRef.current = setTimeout(poll, 4000);
+        if (aliveRef.current) pollRef.current = setTimeout(poll, 4000);
       };
       pollRef.current = setTimeout(poll, 4000);
     } catch (err) {
@@ -90,7 +98,7 @@ export function StemsMidiConverter() {
     }
   }
 
-  function finish(hash: string) {
+  function finish(hash: string, name: string) {
     if (pollRef.current) clearTimeout(pollRef.current);
     const url = `/api/stems/midi?hash=${hash}&model=${model}`;
     setDl(url);
@@ -99,27 +107,25 @@ export function StemsMidiConverter() {
     // auto-start the download
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${fileName.replace(/\.[^.]+$/, "") || "stems"}.mid`;
+    a.download = `${name.replace(/\.[^.]+$/, "") || "stems"}.mid`;
     document.body.appendChild(a);
     a.click();
     a.remove();
   }
 
   return (
-    <div className="flex w-full flex-col gap-2 rounded-lg bg-black/30 p-2.5 ring-1 ring-white/10">
+    <div className="hw-group flex w-full flex-col gap-2 p-2.5">
       <div className="flex items-center justify-between">
-        <span className="text-[10px] font-bold uppercase tracking-wide text-amber-300">
-          ♪ Stems → MIDI
-        </span>
-        {phase === "working" && <span className="animate-pulse text-[9px] text-amber-300">analyse…</span>}
-        {phase === "ready" && <span className="text-[9px] text-amber-300">prêt ✓</span>}
+        <h4 className="hw-cap">Stems en MIDI</h4>
+        {phase === "working" && <span className="animate-pulse text-[11px] text-led motion-reduce:animate-none">analyse…</span>}
+        {phase === "ready" && <span className="text-[11px] text-ok">prêt</span>}
       </div>
 
       <select
         value={model}
         onChange={(e) => setModel(e.target.value as Model)}
         disabled={phase === "working"}
-        className="w-full rounded bg-neutral-800 px-2 py-1.5 text-xs outline-none ring-1 ring-neutral-700 focus:ring-amber-500 disabled:opacity-50"
+        className="hw-btn w-full px-2"
       >
         <option value="htdemucs">4 instruments (batterie · basse · voix · autre)</option>
         <option value="htdemucs_6s">6 instruments (+ guitare · piano)</option>
@@ -128,10 +134,9 @@ export function StemsMidiConverter() {
       <button
         onClick={() => fileRef.current?.click()}
         disabled={phase === "working"}
-        className="hw-btn hw-btn-on px-3 py-1.5 text-xs disabled:opacity-50"
-        style={{ ["--led" as string]: "#fbbf24" }}
+        className="hw-btn px-3"
       >
-        ♪ Charger un morceau → MIDI
+        Charger un morceau
       </button>
       <input ref={fileRef} type="file" accept="audio/*" className="hidden" onChange={onFile} />
 
@@ -139,15 +144,14 @@ export function StemsMidiConverter() {
         <a
           href={dl}
           download={`${fileName.replace(/\.[^.]+$/, "") || "stems"}.mid`}
-          className="hw-btn px-3 py-1.5 text-center text-xs"
-          style={{ ["--led" as string]: "#ffcc00" }}
+          className="hw-btn px-3 text-center"
         >
-          ⤓ Re-télécharger le MIDI
+          Re-télécharger le MIDI
         </a>
       )}
 
-      {msg && <p className="text-[9px] leading-tight text-neutral-500">{msg}</p>}
-      <p className="text-[9px] leading-tight text-neutral-600">
+      {msg && <p className="text-[11px] leading-tight text-neutral-500">{msg}</p>}
+      <p className="text-[11px] leading-tight text-neutral-600">
         Demucs (stems) + basic-pitch (audio→MIDI) · 1 piste par instrument, même fichier.
       </p>
     </div>

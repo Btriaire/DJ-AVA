@@ -5,7 +5,7 @@ import { DJEngine } from "@/lib/audio/engine";
 import { DJ_PRESETS, ARP_DIVS } from "@/lib/audio/DjSynth";
 import { BEAT_LABELS } from "@/lib/audio/fxTypes";
 import { SCALES, CHORDS, ARP_PATTERNS, NOTE_NAMES, midiName, type ScaleId } from "@/lib/audio/theory";
-import { Knob } from "./Knob";
+import { HwKnob as Knob } from "./hw/HwKnob";
 import { FxXyPad } from "./FxXyPad";
 import { PerfPad } from "./PerfPad";
 import { DjFxPanel } from "./DjFxPanel";
@@ -168,44 +168,44 @@ export function DjSynthPanel({ engine }: { engine: DJEngine }) {
   }, [engine]);
 
   return (
-    <div className="hw-screwed hw-panel relative flex flex-col gap-3 p-3">
+    <div className="hw-panel relative flex flex-col gap-3 p-3">
       <ModulePresetBar engine={engine} id="djsynth" label="Synthé DJ" onApplied={force} />
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-[10px] font-bold uppercase tracking-[0.25em] text-neutral-500">SYNTHÉ DJ</span>
+        <span className="hw-cap">Synthé DJ</span>
         <span className="text-[10px] font-bold text-neutral-300">
           {NOTE_NAMES[s.root]} {currentScale.label}
         </span>
         <button
-          className={`hw-btn px-2 py-1 text-[11px] font-bold ${auto ? "hw-btn-on" : ""}`}
+          className={`hw-btn px-2 ${auto ? "hw-btn-on" : ""}`}
           onClick={() => setAuto(!auto)}
         >
-          AUTO
+          Auto
         </button>
       </div>
 
       <div className="hw-recess flex flex-col gap-1.5 p-2">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-neutral-500">SYNTHÉ DANS LES STEMS</span>
+          <span className="hw-cap">Synthé dans les stems</span>
           {(["A", "B"] as const).map((k) => (
             <button
               key={k}
-              className={`hw-btn px-2 py-1 text-[11px] font-bold ${stemSide === k ? "hw-btn-on" : ""}`}
+              className={`hw-btn px-2 ${stemSide === k ? "hw-btn-on" : ""}`}
               style={{ ["--led" as string]: k === "A" ? "#38bdf8" : "#f59e0b" }}
               onClick={() => {
                 stopReplay();
                 setStemSide(k);
               }}
             >
-              PLATINE {k}
+              Platine {k}
             </button>
           ))}
           <span className="text-[10px] text-neutral-300">
             {elsewhere
-              ? `Le synthé joue dans un stem de la platine ${stemSide === "A" ? "B" : "A"} : choisis MASTER ou un stem ici pour le ramener.`
+              ? `Le synthé joue dans un stem de la platine ${stemSide === "A" ? "B" : "A"} : choisis Master ou un stem ici pour le ramener.`
               : replacedName === null
               ? "Le synthé joue sur le master : joue les pads ci-dessous."
               : `Le synthé ${sd.stemSynthKeep ? "joue avec" : "remplace"} ${info(replacedName).title} (platine ${stemSide}) : il passe par son filtre, ses effets et le fader de la platine. ${
-                  replayHere?.status === "on" ? "Il rejoue les notes du stem." : "Joue les pads ou lance REJOUER."
+                  replayHere?.status === "on" ? "Il rejoue les notes du stem." : "Joue les pads ou lance Rejouer."
                 }`}
           </span>
         </div>
@@ -217,59 +217,59 @@ export function DjSynthPanel({ engine }: { engine: DJEngine }) {
         ) : sd.stemStatus === "blocked" ? (
           <>
             <button
-              className="hw-btn px-2 py-1 text-[11px] font-bold"
+              className="hw-btn px-2"
               style={{ ["--led" as string]: presetColor }}
               onClick={prepare}
             >
-              PRÉPARER LES STEMS
+              Préparer les stems
             </button>
-            <span className="text-[10px] text-amber-400">mets les platines en pause pour séparer</span>
+            <span className="text-[10px] text-warn">mets les platines en pause pour séparer</span>
           </>
         ) : sd.stemStatus === "error" ? (
           <>
             <button
-              className="hw-btn px-2 py-1 text-[11px] font-bold"
+              className="hw-btn px-2"
               style={{ ["--led" as string]: presetColor }}
               onClick={prepare}
             >
-              PRÉPARER LES STEMS
+              Préparer les stems
             </button>
-            <span className="text-[10px] text-red-400">échec — réessaie</span>
+            <span className="text-[10px] text-bad">échec — réessaie</span>
           </>
         ) : !sd.stemReady ? (
           <button
-            className="hw-btn px-2 py-1 text-[11px] font-bold"
+            className="hw-btn px-2"
             style={{ ["--led" as string]: presetColor }}
             onClick={prepare}
           >
-            PRÉPARER LES STEMS
+            Préparer les stems
           </button>
         ) : !sd.stemsActive ? (
           <button
-            className="hw-btn px-2 py-1 text-[11px] font-bold"
+            className="hw-btn px-2"
             onClick={() => {
               sd.setStemsActive(true);
               force();
             }}
           >
-            ACTIVER LES STEMS
+            Activer les stems
           </button>
         ) : (
           <>
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[10px] font-bold text-neutral-400">1 · OÙ JOUE LE SYNTHÉ</span>
+              <span className="text-[10px] font-bold text-neutral-400">1 · Où joue le synthé</span>
               <button
-                className={`hw-btn px-2 py-1 text-[11px] font-bold ${replaced === null && !elsewhere ? "hw-btn-on" : ""}`}
+                className={`hw-btn px-2 ${replaced === null && !elsewhere ? "hw-btn-on" : ""}`}
                 style={{ ["--led" as string]: presetColor }}
                 onClick={() => choose(null)}
                 title="Le synthé sort directement sur le master, sans passer par une platine"
               >
-                MASTER
+                Master
               </button>
               {sd.stemNames.map((n, i) => (
                 <button
                   key={n}
-                  className={`hw-btn px-2 py-1 text-[11px] font-bold ${replaced === i ? "hw-btn-on" : ""}`}
+                  className={`hw-btn px-2 ${replaced === i ? "hw-btn-on" : ""}`}
                   style={{ ["--led" as string]: presetColor }}
                   onClick={() => choose(replaced === i ? null : i)}
                   title={`Le synthé joue dans le stem ${info(n).title} : son filtre, ses effets, le fader de la platine`}
@@ -279,53 +279,53 @@ export function DjSynthPanel({ engine }: { engine: DJEngine }) {
               ))}
               <span className="mx-1 h-6 w-px bg-white/10" />
               <button
-                className={`hw-btn px-2 py-1 text-[11px] font-bold ${modeOn(false) ? "hw-btn-on" : ""}`}
+                className={`hw-btn px-2 ${modeOn(false) ? "hw-btn-on" : ""}`}
                 style={{ ["--led" as string]: presetColor }}
                 onClick={() => chooseMode(false)}
                 title="Le stem se tait, le synthé prend sa place"
               >
-                REMPLACER
+                Remplacer
               </button>
               <button
-                className={`hw-btn px-2 py-1 text-[11px] font-bold ${modeOn(true) ? "hw-btn-on" : ""}`}
+                className={`hw-btn px-2 ${modeOn(true) ? "hw-btn-on" : ""}`}
                 style={{ ["--led" as string]: presetColor }}
                 onClick={() => chooseMode(true)}
                 title="Le stem continue, le synthé joue par-dessus"
               >
-                DOUBLER
+                Doubler
               </button>
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[10px] font-bold text-neutral-400">2 · QUI JOUE LES NOTES</span>
-              <span className={`hw-btn px-2 py-1 text-[11px] font-bold ${!replayHere ? "hw-btn-on" : ""}`} style={{ ["--led" as string]: presetColor }}>TOI · PADS</span>
+              <span className="text-[10px] font-bold text-neutral-400">2 · Qui joue les notes</span>
+              <span className={`hw-btn px-2 ${!replayHere ? "hw-btn-on" : ""}`} style={{ ["--led" as string]: presetColor }}>Toi · Pads</span>
               <button
-                className={`hw-btn px-2 py-1 text-[11px] font-bold ${replayHere && replayHere.status !== "error" ? "hw-btn-on" : ""}`}
+                className={`hw-btn px-2 ${replayHere && replayHere.status !== "error" ? "hw-btn-on" : ""}`}
                 style={{ ["--led" as string]: presetColor }}
                 disabled={!canReplay || (!!replay && replay.side !== stemSide && replay.status !== "error")}
                 onClick={() => (replayHere && replayHere.status !== "error" ? stopReplay() : startReplay())}
                 title={replacedName === null ? "Choisis d'abord un stem à l'étape 1" : !MIDI_TRACK[replacedName] ? "La batterie n'a pas de notes à rejouer" : "Le synthé rejoue les notes de ce stem (transcrites du morceau), avec le son choisi. La première fois, la transcription prend un moment"}
               >
-                {replayHere?.status === "loading" ? "TRANSCRIPTION…" : `REJOUER ${replacedName ? info(replacedName).label : "LE STEM"}`}
+                {replayHere?.status === "loading" ? "Transcription…" : `Rejouer ${replacedName ? info(replacedName).label : "LE STEM"}`}
               </button>
               {replayHere?.status === "on" && (
                 <span className="text-[10px] text-neutral-400">{replayHere.notes} notes</span>
               )}
               {replayHere?.status === "error" && (
-                <span className="text-[10px] text-red-400">{replayHere.msg}</span>
+                <span className="text-[10px] text-bad">{replayHere.msg}</span>
               )}
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[10px] font-bold text-neutral-400">3 · SIDECHAIN</span>
+              <span className="text-[10px] font-bold text-neutral-400">3 · Sidechain</span>
               <button
-                className={`hw-btn px-2 py-1 text-[11px] font-bold ${scSrc ? "hw-btn-on" : ""}`}
+                className={`hw-btn px-2 ${scSrc ? "hw-btn-on" : ""}`}
                 style={{ ["--led" as string]: presetColor }}
                 disabled={drumsIdx < 0 || replaced === drumsIdx}
                 title="Le synthé baisse sur chaque kick de la batterie de cette platine (sidechain)"
                 onClick={() => setScOn(!scOn)}
               >
-                SIDECHAIN
+                Sidechain
               </button>
               <Knob
                 label="Prof."
@@ -336,27 +336,26 @@ export function DjSynthPanel({ engine }: { engine: DJEngine }) {
                 onChange={setScDepth}
                 color={presetColor}
                 size={36}
-                led
                 format={(v) => `${Math.round(v * 100)}%`}
               />
             </div>
 
             {deckCut && (
-              <div className="rounded-md bg-amber-500/10 p-1.5 text-[10px] text-amber-300 ring-1 ring-amber-500/30 flex flex-wrap items-center gap-2">
+              <div className="rounded-md bg-warn/10 p-1.5 text-[10px] text-warn ring-1 ring-warn/30 flex flex-wrap items-center gap-2">
                 <span>La platine {stemSide} est coupée (crossfader ou volume) : le synthé ne s&apos;entend pas.</span>
                 <button
-                  className="hw-btn px-2 py-1 text-[11px] font-bold"
+                  className="hw-btn px-2"
                   onClick={() => {
                     engine.setCrossfade(0.5);
                     force();
                   }}
                 >
-                  CROSSFADER AU CENTRE
+                  Crossfader au centre
                 </button>
               </div>
             )}
             {replayHere?.status === "on" && !sd.playing && (
-              <div className="rounded-md bg-amber-500/10 p-1.5 text-[10px] text-amber-300 ring-1 ring-amber-500/30 flex flex-wrap items-center gap-2">
+              <div className="rounded-md bg-warn/10 p-1.5 text-[10px] text-warn ring-1 ring-warn/30 flex flex-wrap items-center gap-2">
                 <span>Lance la platine {stemSide} : le synthé suit sa lecture.</span>
               </div>
             )}
@@ -368,7 +367,7 @@ export function DjSynthPanel({ engine }: { engine: DJEngine }) {
         {NOTE_NAMES.map((n, i) => (
           <button
             key={i}
-            className={`hw-btn px-2 py-1 text-[11px] font-bold ${i === s.root ? "hw-btn-on" : ""}`}
+            className={`hw-btn px-2 ${i === s.root ? "hw-btn-on" : ""}`}
             onClick={() => {
               s.setKey(i, s.scale);
               setAuto(false);
@@ -383,7 +382,7 @@ export function DjSynthPanel({ engine }: { engine: DJEngine }) {
         {SCALES.map(({ id, label }) => (
           <button
             key={id}
-            className={`hw-btn px-2 py-1 text-[11px] font-bold ${id === s.scale ? "hw-btn-on" : ""}`}
+            className={`hw-btn px-2 ${id === s.scale ? "hw-btn-on" : ""}`}
             onClick={() => {
               s.setKey(s.root, id);
               setAuto(false);
@@ -395,15 +394,15 @@ export function DjSynthPanel({ engine }: { engine: DJEngine }) {
       </div>
 
       <div className="hw-recess flex flex-wrap gap-1 p-1">
-        {DJ_PRESETS.map(({ id, glyph, label, color, title }) => (
+        {DJ_PRESETS.map(({ id, label, color, title }) => (
           <button
             key={id}
-            className={`hw-btn px-2 py-1 text-[11px] font-bold ${id === s.preset ? "hw-btn-on" : ""}`}
+            className={`hw-btn px-2 ${id === s.preset ? "hw-btn-on" : ""}`}
             style={{ ["--led" as string]: color }}
             title={title}
             onClick={() => s.setPreset(id)}
           >
-            {glyph} {label}
+            {label}
           </button>
         ))}
       </div>
@@ -434,50 +433,50 @@ export function DjSynthPanel({ engine }: { engine: DJEngine }) {
         {CHORDS.map(({ id, label }) => (
           <button
             key={id}
-            className={`hw-btn px-2 py-1 text-[11px] font-bold ${id === s.chord ? "hw-btn-on" : ""}`}
+            className={`hw-btn px-2 ${id === s.chord ? "hw-btn-on" : ""}`}
             onClick={() => s.setChord(id)}
           >
             {label}
           </button>
         ))}
         <button
-          className="hw-btn px-2 py-1 text-[11px] font-bold"
+          className="hw-btn px-2"
           onClick={() => s.setOctave(s.octave - 1)}
         >
-          OCT −
+          Oct −
         </button>
         <span className="text-[10px] font-bold text-neutral-300">{s.octave}</span>
         <button
-          className="hw-btn px-2 py-1 text-[11px] font-bold"
+          className="hw-btn px-2"
           onClick={() => s.setOctave(s.octave + 1)}
         >
-          OCT +
+          Oct +
         </button>
         <button
-          className={`hw-btn px-2 py-1 text-[11px] font-bold ${s.latch ? "hw-btn-on" : ""}`}
+          className={`hw-btn px-2 ${s.latch ? "hw-btn-on" : ""}`}
           onClick={() => s.setLatch(!s.latch)}
         >
-          HOLD
+          Hold
         </button>
         <button
-          className={`hw-btn px-2 py-1 text-[11px] font-bold ${s.quantize ? "hw-btn-on" : ""}`}
+          className={`hw-btn px-2 ${s.quantize ? "hw-btn-on" : ""}`}
           onClick={() => s.setQuantize(!s.quantize)}
         >
-          QUANT
+          Quantifier
         </button>
       </div>
 
       <div className="hw-recess flex flex-wrap items-center gap-1 p-1">
         <button
-          className={`hw-btn h-8 px-2 py-1 text-[11px] font-bold ${s.arp.on ? "hw-btn-on" : ""}`}
+          className={`hw-btn px-2 ${s.arp.on ? "hw-btn-on" : ""}`}
           onClick={() => s.setArp({ on: !s.arp.on })}
         >
-          ARP
+          Arp
         </button>
         {ARP_PATTERNS.map(({ id, label }) => (
           <button
             key={id}
-            className={`hw-btn h-8 px-2 py-1 text-[11px] font-bold ${id === s.arp.pattern ? "hw-btn-on" : ""}`}
+            className={`hw-btn px-2 ${id === s.arp.pattern ? "hw-btn-on" : ""}`}
             onClick={() => s.setArp({ pattern: id })}
           >
             {label}
@@ -486,7 +485,7 @@ export function DjSynthPanel({ engine }: { engine: DJEngine }) {
         {ARP_DIVS.map(({ label }, i) => (
           <button
             key={i}
-            className={`hw-btn h-8 px-2 py-1 text-[11px] font-bold ${i === s.arp.div ? "hw-btn-on" : ""}`}
+            className={`hw-btn px-2 ${i === s.arp.div ? "hw-btn-on" : ""}`}
             onClick={() => s.setArp({ div: i })}
           >
             {label}
@@ -495,10 +494,10 @@ export function DjSynthPanel({ engine }: { engine: DJEngine }) {
         {[1, 2, 3].map((o) => (
           <button
             key={o}
-            className={`hw-btn h-8 px-2 py-1 text-[11px] font-bold ${o === s.arp.octaves ? "hw-btn-on" : ""}`}
+            className={`hw-btn px-2 ${o === s.arp.octaves ? "hw-btn-on" : ""}`}
             onClick={() => s.setArp({ octaves: o })}
           >
-            {o} OCT
+            {o} oct
           </button>
         ))}
         <Knob
@@ -510,7 +509,6 @@ export function DjSynthPanel({ engine }: { engine: DJEngine }) {
           onChange={(v) => s.setArp({ gate: v })}
           color={presetColor}
           size={44}
-          led
           format={(v) => `${Math.round(v * 100)}%`}
         />
       </div>
@@ -548,7 +546,6 @@ export function DjSynthPanel({ engine }: { engine: DJEngine }) {
             }}
             color={presetColor}
             size={44}
-            led
             format={(v) => `${Math.round(v * 100)}%`}
           />
           <Knob
@@ -564,7 +561,6 @@ export function DjSynthPanel({ engine }: { engine: DJEngine }) {
             }}
             color={presetColor}
             size={44}
-            led
             format={(v) => `${Math.round(v * 100)}%`}
           />
           <Knob
@@ -580,7 +576,6 @@ export function DjSynthPanel({ engine }: { engine: DJEngine }) {
             }}
             color={presetColor}
             size={44}
-            led
             format={(v) => `${Math.round(v * 100)}%`}
           />
           <Knob
@@ -596,7 +591,6 @@ export function DjSynthPanel({ engine }: { engine: DJEngine }) {
             }}
             color={presetColor}
             size={44}
-            led
             format={(v) => `${Math.round(v * 100)}%`}
           />
           <Knob
@@ -612,7 +606,6 @@ export function DjSynthPanel({ engine }: { engine: DJEngine }) {
             }}
             color={presetColor}
             size={44}
-            led
             format={(v) => `${Math.round(v * 100)}%`}
           />
           <Knob
@@ -628,14 +621,13 @@ export function DjSynthPanel({ engine }: { engine: DJEngine }) {
             }}
             color={presetColor}
             size={44}
-            led
             format={(v) => `${Math.round(v * 100)}%`}
           />
           <div className="flex flex-wrap items-center gap-1">
             {[1, 2, 3, 5, 6].map((i) => (
               <button
                 key={i}
-                className={`hw-btn h-8 px-2 py-1 text-[11px] font-bold ${i === s.wobbleDiv ? "hw-btn-on" : ""}`}
+                className={`hw-btn px-2 ${i === s.wobbleDiv ? "hw-btn-on" : ""}`}
                 onClick={() => {
                   s.setWobbleDiv(i);
                   save();
@@ -654,22 +646,23 @@ export function DjSynthPanel({ engine }: { engine: DJEngine }) {
           return (
             <button
               key={name}
-              className={`hw-btn px-2 py-1 text-[11px] font-bold ${s.fx.getWet(name as FxName) > 0 ? "hw-btn-on" : ""}`}
+              className={`hw-btn px-2 ${s.fx.getWet(name as FxName) > 0 ? "hw-btn-on" : ""}`}
               onClick={() => s.fx.setWet(name as FxName, s.fx.getWet(name as FxName) > 0 ? 0 : 0.85)}
             >
-              {name.toUpperCase()}
+              {name[0].toUpperCase() + name.slice(1)}
             </button>
           );
         })}
         <button
-          className="hw-btn px-2 py-1 text-[11px] font-bold"
+          className="hw-btn px-2"
+          aria-expanded={fxOpen}
           onClick={() => setFxOpen(!fxOpen)}
         >
-          TOUS LES EFFETS {fxOpen ? "▴" : "▾"}
+          {fxOpen ? "Replier les effets" : "Tous les effets"}
         </button>
       </div>
 
-      {fxOpen && <DjFxPanel rack={s.fx} color={presetColor} />}
+      {fxOpen && <DjFxPanel rack={s.fx} />}
     </div>
   );
 }

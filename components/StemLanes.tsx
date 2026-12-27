@@ -3,24 +3,8 @@ import { useEffect, useRef } from "react";
 import type { Deck } from "@/lib/audio/Deck";
 import { LANE_H, RULER_H, PLAN_H, drawRuler, drawLane, type PlanStep } from "@/lib/audio/stemLaneDraw";
 import { usePlanSteps } from "@/lib/planStore";
+import { STEM_COLOR, STEM_FR } from "@/lib/atelier/types";
 
-const STEM_COLORS: Record<string, string> = {
-  vocals: "#fdba74",
-  drums: "#fb923c",
-  bass: "#a78bfa",
-  other: "#38bdf8",
-  guitar: "#a3e635",
-  piano: "#facc15",
-};
-
-const STEM_LABELS: Record<string, string> = {
-  vocals: "Voix",
-  drums: "Batterie",
-  bass: "Basse",
-  other: "Reste",
-  guitar: "Guitare",
-  piano: "Piano",
-};
 
 export function StemLanes({ deck, color, plan: planProp }: { deck: Deck; color: string; plan?: PlanStep[] }) {
   const storedPlan = usePlanSteps(deck);
@@ -115,7 +99,7 @@ export function StemLanes({ deck, color, plan: planProp }: { deck: Deck; color: 
         const loopState = deck.getStemLoopState(i);
         const volume = deck.stemVol[i];
         const progress = deck.duration > 0 ? deck.position() / deck.duration : 0;
-        const stemColor = STEM_COLORS[deck.stemNames[i]] || color;
+        const stemColor = STEM_COLOR[deck.stemNames[i]] || color;
 
         drawLane(ctx, {
           w: cssW * dpr,
@@ -158,8 +142,8 @@ export function StemLanes({ deck, color, plan: planProp }: { deck: Deck; color: 
       />
       {deck.stemNames.map((name, i) => (
         <div key={i} className="flex items-center gap-1">
-          <span className="w-14 text-[10px] font-bold uppercase">
-            {STEM_LABELS[name] || name}{deck.stemVol[i] <= 0.001 ? " (coupé)" : ""}
+          <span className="w-16 shrink-0 text-[11px]">
+            {STEM_FR[name] || name}{deck.stemVol[i] <= 0.001 ? " (coupé)" : ""}
           </span>
           <canvas
             ref={(el) => { canvases.current[i] = el; }}

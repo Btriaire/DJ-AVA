@@ -141,6 +141,7 @@ export interface SearchableTrack {
   name: string;
   theme?: string;
   group?: string;
+  tags?: string[];
   camelot?: string;
   bpm?: number;
   addedAt?: number;
@@ -159,7 +160,7 @@ export function searchTracks<T extends SearchableTrack>(tracks: T[], q: string):
     if (p.keys && !p.keys.includes((t.camelot ?? "").toUpperCase())) return;
     const name = normalizeText(t.name);
     const theme = normalizeText(t.theme ?? "");
-    const group = normalizeText(t.group ?? "");
+    const group = normalizeText([t.group ?? "", ...(t.tags ?? [])].join(" "));
     const all = `${name} ${theme} ${group}`;
     if (p.exclude.some((x) => all.includes(x))) return;
     if (p.artist.some((x) => !name.includes(x)) || p.theme.some((x) => !theme.includes(x)) || p.group.some((x) => !group.includes(x))) return;

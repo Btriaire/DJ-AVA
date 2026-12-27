@@ -1,5 +1,6 @@
 "use client";
 import { dedupeOnline, rankOnline } from "@/lib/trackRank";
+import { SourcePick, useSongSource } from "@/components/SourcePick";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { detectBPM } from "@/lib/audio/bpm";
 import { detectKey } from "@/lib/audio/key";
@@ -104,6 +105,7 @@ export function YouTubeSearch({ ctx, color, busy, onOpen }: {
   busy: boolean;
   onOpen: (name: string, bytes: ArrayBuffer, info: { label: string; value: string }[]) => Promise<void>;
 }) {
+  const source = useSongSource();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<YTTrack[]>([]);
   const [filteredResults, setFilteredResults] = useState<YTTrack[]>([]);
@@ -145,7 +147,7 @@ export function YouTubeSearch({ ctx, color, busy, onOpen }: {
     try {
       const filter = DUR_FILTERS.find(f => f.key === durKey);
       const n = durKey === "all" ? 24 : 40;
-      let url = `/api/youtube/search?q=${encodeURIComponent(query)}&n=${n}`;
+      let url = `/api/${source}/search?q=${encodeURIComponent(query)}&n=${n}`;
 
       if (filter) {
         if (filter.min > 0) url += `&min=${filter.min}`;
@@ -317,26 +319,27 @@ export function YouTubeSearch({ ctx, color, busy, onOpen }: {
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
+        <SourcePick />
         <input
           type="text"
           placeholder="Titre, artiste…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && handleSearch()}
-          className="hw-btn px-2 py-1 text-[11px] flex-1 min-w-[180px] bg-transparent"
+          className="prep-input px-2 text-[12px] flex-1 min-w-[180px]"
         />
         <button
           onClick={handleSearch}
           disabled={loading}
-          className="hw-btn px-2 py-1 text-[11px] font-bold"
+          className="hw-btn px-2"
         >
-          {loading ? "…" : "CHERCHER"}
+          {loading ? "…" : "Chercher"}
         </button>
       </div>
-      {error && <div className="text-[11px] text-red-400">{error}</div>}
+      {error && <div className="text-[11px] text-bad">{error}</div>}
       <div className="text-[10px] text-neutral-500">
-        Clic sur OUVRIR pour travailler le morceau ; double-clic sur la pochette pour la voir en grand avec tous ses paramètres.
+        « Ouvrir dans l&apos;atelier » pour travailler le morceau ; double-clic sur la pochette pour la voir en grand avec tous ses paramètres.
       </div>
 
       <div className="flex flex-wrap gap-1 mb-2">
@@ -345,7 +348,7 @@ export function YouTubeSearch({ ctx, color, busy, onOpen }: {
           <button
             key={filter.key}
             onClick={() => handleDurationFilter(filter.key)}
-            className={`hw-btn px-2 py-1 text-[10px] ${durKey === filter.key ? "hw-btn-on" : ""}`}
+            className={`hw-btn px-2 ${durKey === filter.key ? "hw-btn-on" : ""}`}
             style={durKey === filter.key ? { ["--led" as string]: color } : {}}
           >
             {filter.label}
@@ -357,7 +360,7 @@ export function YouTubeSearch({ ctx, color, busy, onOpen }: {
         <div className="text-[10px] text-neutral-500 mb-2">
           {filteredResults.length} résultat{filteredResults.length !== 1 ? "s" : ""}
           {filteredResults.length === 0 && results.length > 0 && (
-            <span className="text-red-400 ml-2">Aucun morceau dans cette durée — essaie un autre filtre</span>
+            <span className="text-bad ml-2">Aucun morceau dans cette durée — essaie un autre filtre</span>
           )}
         </div>
       )}
@@ -374,8 +377,8 @@ export function YouTubeSearch({ ctx, color, busy, onOpen }: {
               }}
               title="Double-clic : pochette en grand et paramètres du fichier"
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img loading="lazy" decoding="async"
+              { }
+              <img referrerPolicy="no-referrer" loading="lazy" decoding="async"
                 src={t.artwork || `https://i.ytimg.com/vi/${t.id}/mqdefault.jpg`}
                 alt=""
                 className="object-cover h-full w-full"
@@ -390,17 +393,17 @@ export function YouTubeSearch({ ctx, color, busy, onOpen }: {
               <div className="flex gap-1 mt-auto">
                 <button
                   onClick={() => handlePreview(t.id)}
-                  className={`hw-btn px-2 py-1 text-[11px] font-bold ${previewId === t.id ? "hw-btn-on" : ""}`}
+                  className={`hw-btn px-2 ${previewId === t.id ? "hw-btn-on" : ""}`}
                   style={previewId === t.id ? { ["--led" as string]: color } : {}}
                 >
-                  {previewId === t.id ? "■ STOP" : "▶ ÉCOUTER"}
+                  {previewId === t.id ? "■ Stop" : "Écouter"}
                 </button>
                 <button
                   onClick={() => open(t)}
                   disabled={busy || downloadProgress[t.id]}
-                  className="hw-btn px-2 py-1 text-[11px] font-bold"
+                  className="hw-btn px-2"
                 >
-                  {downloadProgress[t.id] ? "…" : "OUVRIR"}
+                  {downloadProgress[t.id] ? "…" : "Ouvrir"}
                 </button>
               </div>
             </div>
@@ -418,8 +421,8 @@ export function YouTubeSearch({ ctx, color, busy, onOpen }: {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="hw-cover w-full md:w-[560px] shrink-0">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img loading="lazy" decoding="async"
+              { }
+              <img referrerPolicy="no-referrer" loading="lazy" decoding="async"
                 src={
                   artworkFallback === 0 ? `https://i.ytimg.com/vi/${selectedTrack.id}/maxresdefault.jpg` :
                   artworkFallback === 1 ? `https://i.ytimg.com/vi/${selectedTrack.id}/hqdefault.jpg` :
@@ -455,17 +458,17 @@ export function YouTubeSearch({ ctx, color, busy, onOpen }: {
                   </Fragment>
                 ))}
               </div>
-              <div className="text-[10px] font-bold uppercase tracking-[0.25em] text-neutral-500">
-                FICHIER AUDIO
+              <div className="hw-cap">
+                Fichier audio
               </div>
               {!fileInfo[selectedTrack.id] && (
                 <>
                   <button
                     onClick={() => analyse(selectedTrack)}
                     disabled={downloadProgress[selectedTrack.id] || analysing === selectedTrack.id}
-                    className="hw-btn px-2 py-1 text-[11px] font-bold"
+                    className="hw-btn px-2"
                   >
-                    {analysing === selectedTrack.id ? "ANALYSE…" : "ANALYSER LE FICHIER"}
+                    {analysing === selectedTrack.id ? "Analyse…" : "Analyser le fichier"}
                   </button>
                   <div className="text-[10px] text-neutral-400">
                     Télécharge le son pour lire son format, son débit, sa fréquence, son tempo et sa tonalité.
@@ -476,16 +479,16 @@ export function YouTubeSearch({ ctx, color, busy, onOpen }: {
                 <button
                   onClick={() => open(selectedTrack)}
                   disabled={busy || downloadProgress[selectedTrack.id]}
-                  className="hw-btn px-2 py-1 text-[11px] font-bold hw-btn-on"
+                  className="hw-btn px-2 hw-btn-on"
                   style={{ ["--led" as string]: color }}
                 >
-                  OUVRIR DANS L&apos;ATELIER
+                  Ouvrir dans l&apos;atelier
                 </button>
                 <button
                   onClick={() => setSelectedTrack(null)}
-                  className="hw-btn px-2 py-1 text-[11px] font-bold"
+                  className="hw-btn px-2"
                 >
-                  FERMER
+                  Fermer
                 </button>
               </div>
             </div>

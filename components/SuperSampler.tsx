@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { ModulePresetBar } from "./ModulePresetBar"
+import { SSStart } from "./SSStart"
 import type { DJEngine } from "@/lib/audio/engine"
 import { DEFAULT_SS_PARAMS, DELAY_LABELS, FILTER_NAMES, type SSParams } from "@/lib/audio/SuperSampler"
 
@@ -20,7 +21,7 @@ function writePresets(presets: Record<string, SSParams>): void {
     // storage full or blocked: presets stay in memory only
   }
 }
-import { Knob } from "./Knob"
+import { HwKnob as Knob } from "./hw/HwKnob";
 import { SSScreen } from "./SSScreen"
 import { SSKeys } from "./SSKeys"
 import { SSPads } from "./SSPads"
@@ -42,7 +43,9 @@ export function SuperSampler({ engine, onLibraryChange }: { engine: DJEngine; on
   const [presetName, setPresetName] = useState("")
   const [busy, setBusy] = useState(false)
   const [keyBase, setKeyBase] = useState(48)
-  const [mode, setMode] = useState<"keys" | "pads" | "seq">("keys")
+  const [mode, setMode] = useState<"keys" | "pads" | "seq">("pads") // the pads first: one tap, one sound
+  const [listening, setListening] = useState(false)
+  const listenTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const deckBpm = engine.masterDeck()?.fxClock()?.bpm ?? 0
   const [held, setHeld] = useState<Set<number>>(new Set())
   const [sustain, setSustain] = useState(false)
@@ -121,15 +124,16 @@ export function SuperSampler({ engine, onLibraryChange }: { engine: DJEngine; on
     loadBuffer(deck.audioBuffer, deck.name || "Platine " + s, "Source : platine " + s, deck.bpm)
   }
 
-  const pickStem = (i: number) => {
-    const deck = side === "A" ? engine.deckA : engine.deckB
+  const pickStem = (i: number, from: "A" | "B" = side) => {
+    setSide(from)
+    const deck = from === "A" ? engine.deckA : engine.deckB
     const buf = deck.getStemBuffer(i)
     if (!buf) {
       setStatus("Stem indisponible (sépare d'abord le morceau)")
       return
     }
     setSrcStem(i)
-    loadBuffer(buf, (deck.name || "Platine " + side) + " · " + deck.stemNames[i], "Source : stem " + deck.stemNames[i], deck.bpm)
+    loadBuffer(buf, (deck.name || "Platine " + from) + " · " + deck.stemNames[i], "Source : stem " + deck.stemNames[i], deck.bpm)
   }
 
   const loadYoutube = async () => {
@@ -345,22 +349,23 @@ export function SuperSampler({ engine, onLibraryChange }: { engine: DJEngine; on
     setLatched(new Set())
   }
 
+  // Écouter: the whole sound (its region) once, so the first thing heard needs no pad
+  const listen = () => {
+    if (listenTimer.current) clearTimeout(listenTimer.current)
+    if (listening) { engine.superSampler.stopAll(); setListening(false); return }
+    const buf = engine.superSampler.buffer
+    if (!buf) return
+    engine.superSampler.playSlice(0, 1)
+    setListening(true)
+    listenTimer.current = setTimeout(() => setListening(false), Math.max(0.2, (p.end - p.start) * buf.duration) * 1000)
+  }
+
   const deck = side === "A" ? engine.deckA : engine.deckB
   const shown = new Set([...Array.from(held), ...Array.from(latched)])
   const mask = Array.from(shown).reduce((m, n) => m | (1 << (n - keyBase)), 0)
 
   return (
-    <div className="hw-screwed bg-carbon-900 rounded-[14px] border border-carbon-800 shadow-2xl p-4 gap-3 flex flex-col">
-      <header className="hw-brushed h-[44px] flex items-center justify-between px-4">
-        <div className="flex items-center gap-2">
-          <h1 className="font-bold tracking-[0.3em]">SUPER SAMPLER</h1>
-          <span className="hw-lcd text-[10px] px-1">SS-16 PRO</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="hw-led text-[10px]">ACTIF</span>
-          <span className="text-[9px] text-neutral-500">CARBONE</span>
-        </div>
-      </header>
+    <div className="hw-panel flex flex-col gap-3 p-3">
       <ModulePresetBar engine={engine} id="supersampler" label="Super-Sampler" onApplied={() => setP(engine.superSampler.getParams())} />
 
       <div className="flex flex-col @lg:flex-row gap-3">
@@ -383,365 +388,91 @@ export function SuperSampler({ engine, onLibraryChange }: { engine: DJEngine; on
           />
         </div>
 
-        <div className="hw-recess flex-1 @lg:w-[30%] p-3 flex flex-col gap-2">
-          <h2 className="text-[10px] tracking-[0.2em] text-neutral-400">SOURCE</h2>
-          <div className="flex gap-1">
-            <button
-              className="hw-btn flex-1"
-              onClick={() => fileInputRef.current?.click()}
-            >
-              FICHIER
-            </button>
-            <input
-              type="file"
-              ref={fileInputRef}
-              accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac"
-              className="hidden"
-              onChange={e => e.target.files?.[0] && loadFile(e.target.files[0])}
-            />
-            <button
-              className={`hw-btn flex-1 ${side === "A" ? "hw-btn-on" : ""}`}
-              onClick={() => pickDeck("A")}
-            >
-              PLATINE A
-            </button>
-            <button
-              className={`hw-btn flex-1 ${side === "B" ? "hw-btn-on" : ""}`}
-              onClick={() => pickDeck("B")}
-            >
-              PLATINE B
-            </button>
-          </div>
-
-          <div className="flex gap-1">
-            {deck.stemNames.slice(0, 6).map((name, i) => (
+        <div className="hw-recess flex-1 @lg:w-[30%] p-3 flex flex-col gap-3">
+          <h2 className="hw-cap">Outils de source</h2>
+          <input
+            type="file"
+            ref={fileInputRef}
+            accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac"
+            className="hidden"
+            onChange={e => e.target.files?.[0] && loadFile(e.target.files[0])}
+          />
+          <div className="flex flex-col gap-1">
+            <div className="hw-cap">YouTube</div>
+            <div className="flex gap-1">
+              <input
+                type="text"
+                value={youtube}
+                onChange={e => setYoutube(e.target.value)}
+                placeholder="ID ou URL YouTube"
+                className="prep-input min-w-0 flex-1 px-2 text-[12px]"
+              />
               <button
-                key={i}
-                className="hw-btn flex-1 text-[9px]"
-                onClick={() => pickStem(i)}
+                className="hw-btn px-3"
+                onClick={loadYoutube}
+                disabled={busy}
               >
-                {name}
+                Charger
               </button>
-            ))}
+            </div>
           </div>
-
-          <div className="flex gap-1 items-center">
-            <div className="text-[10px] tracking-[0.2em] text-neutral-400">CAPTURE</div>
-            <button className="hw-btn flex-1 text-[9px]" onClick={() => capture(1)} title="Capture les dernières mesures entières avant la tête de lecture (morceau ou stem choisi), coupées sur la mesure, en boucle">1 MES</button>
-            <button className="hw-btn flex-1 text-[9px]" onClick={() => capture(2)} title="Capture les dernières mesures entières avant la tête de lecture (morceau ou stem choisi), coupées sur la mesure, en boucle">2 MES</button>
-            <button className="hw-btn flex-1 text-[9px]" onClick={() => capture(4)} title="Capture les dernières mesures entières avant la tête de lecture (morceau ou stem choisi), coupées sur la mesure, en boucle">4 MES</button>
+          <div className="flex flex-col gap-1">
+            <div className="hw-cap">Retouche</div>
+            <div className="grid grid-cols-3 gap-1">
+              <button className="hw-btn" onClick={normalizeSource} title="Monte le son au maximum sans saturer">Normaliser</button>
+              <button className="hw-btn" onClick={trimSilence} title="Retire les silences au début et à la fin">Rogner</button>
+              <button className="hw-btn" onClick={resetRegion} title="Toute la longueur du son">Région 0-100</button>
+            </div>
           </div>
-          <button className={`hw-btn flex-1 text-[9px]${followOn ? " hw-btn-on" : ""}`} aria-pressed={followOn} onClick={toggleFollow} title="Le son échantillonné joue les accords du morceau sur ses vrais coups, comme la REPRISE du Synth">SUIT LES ACCORDS</button>
+          <div className="flex flex-col gap-1">
+            <div className="hw-cap">Accords</div>
+            <button className={`hw-btn self-start px-2 ${followOn ? "hw-btn-on" : ""}`} aria-pressed={followOn} onClick={toggleFollow} title="Le son échantillonné joue les accords du morceau sur ses vrais coups, comme la Reprise du Synth">Suit les accords</button>
+          </div>
+          <div className="flex flex-col gap-1">
+            <div className="hw-cap">Préréglages</div>
+            <div className="flex gap-1">
+              <input
+                className="prep-input min-w-0 flex-1 px-2 text-[12px]"
+                placeholder="Nom du préréglage"
+                value={presetName}
+                onChange={e => setPresetName(e.target.value)}
+              />
+              <button className="hw-btn px-3" onClick={savePreset}>Sauver</button>
+            </div>
+            {Object.keys(presets).length > 0 && (
+              <div className="flex flex-wrap gap-1">
+                {Object.keys(presets).map(name => (
+                  <span key={name} className="flex items-center ">
+                    <button className="hw-btn px-2" onClick={() => loadPreset(name)}>{name}</button>
+                    <button data-danger className="hw-flat" title="Supprimer ce préréglage" onClick={() => deletePreset(name)}>×</button>
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
           <div className="text-[10px] text-neutral-400" aria-live="polite">
             {tuned && <div>Note du son : {tuned}, accordé automatiquement</div>}
             {followOn && !deck.stemNotes && <div>Accords du morceau pas encore analysés : prépare ses stems.</div>}
           </div>
-
-          <div className="flex gap-1">
-            <input
-              type="text"
-              value={youtube}
-              onChange={e => setYoutube(e.target.value)}
-              placeholder="ID ou URL YouTube"
-              className="hw-input flex-1"
-            />
-            <button
-              className="hw-btn"
-              onClick={loadYoutube}
-              disabled={busy}
-            >
-              GO
-            </button>
-          </div>
-
-          <div className="hw-lcd text-[9px] p-1 bg-carbon-800 text-cyan-400">
+          <div className="hw-lcd px-2 py-1 text-[11px] text-led">
             {status}
           </div>
-          <div className="grid grid-cols-3 gap-1">
-            <button className="hw-btn text-[10px]" onClick={normalizeSource}>NORMALISER</button>
-            <button className="hw-btn text-[10px]" onClick={trimSilence}>ROGNER</button>
-            <button className="hw-btn text-[10px]" onClick={resetRegion}>RÉGION 0-100</button>
-          </div>
-          <div className="flex gap-1">
-            <input
-              className="hw-lcd flex-1 min-w-0 text-[10px] px-2"
-              placeholder="Nom du préréglage"
-              value={presetName}
-              onChange={e => setPresetName(e.target.value)}
-            />
-            <button className="hw-btn text-[10px]" onClick={savePreset}>SAUVER</button>
-          </div>
-          {Object.keys(presets).length > 0 && (
-            <div className="flex flex-wrap gap-1">
-              {Object.keys(presets).map(name => (
-                <span key={name} className="flex items-center rounded ring-1 ring-neutral-700">
-                  <button className="px-2 py-1 text-[10px] font-bold text-neutral-200" onClick={() => loadPreset(name)}>{name}</button>
-                  <button className="px-1 py-1 text-[10px] text-neutral-500 hover:text-red-400" title="Supprimer ce préréglage" onClick={() => deletePreset(name)}>x</button>
-                </span>
-              ))}
-            </div>
-          )}
         </div>
       </div>
 
-      <div className="grid grid-cols-2 @md:grid-cols-4 gap-3">
-        <div className="hw-recess p-2">
-          <h3 className="text-[10px] tracking-[0.2em] text-neutral-400">ACCORD</h3>
-          <div className="grid grid-cols-2 gap-2">
-            <Knob
-              size={44}
-              label="PITCH"
-              min={-24}
-              max={24}
-              defaultValue={0}
-              value={p.pitch}
-              onChange={v => set("pitch", Math.round(v))}
-              format={v => `${v >= 0 ? "+" : ""}${v} st`}
-            />
-            <Knob
-              size={44}
-              label="FIN"
-              min={-100}
-              max={100}
-              defaultValue={0}
-              value={p.fine}
-              onChange={v => set("fine", v)}
-              format={v => `${v.toFixed(0)} ct`}
-            />
-            <Knob
-              size={44}
-              label="ÉTIRE"
-              min={0.5}
-              max={2}
-              defaultValue={1}
-              value={p.stretch}
-              onChange={v => set("stretch", Math.round(v * 100) / 100)}
-              format={v => engine.superSampler.baking ? "RENDU…" : `×${v.toFixed(2)}`}
-            />
-            <button
-              className="hw-btn self-center text-[10px] whitespace-nowrap"
-              onClick={syncToDeck}
-              disabled={srcBpm <= 0 || deckBpm <= 0}
-              title={srcBpm > 0 && deckBpm > 0 ? `${Math.round(srcBpm)} → ${Math.round(deckBpm)} BPM` : "Il faut un BPM source et une platine cadencée"}
-            >
-              SYNC
-            </button>
-          </div>
-          <div className="flex gap-1 mt-2">
-            <button
-              className="hw-btn flex-1 whitespace-nowrap text-[10px]"
-              onClick={() => set("rootNote", Math.max(24, p.rootNote - 1))}
-            >
-              ROOT -
-            </button>
-            <span className="hw-lcd text-[9px] flex-1 text-center">
-              {NOTE_NAMES[p.rootNote % 12]}{Math.floor(p.rootNote / 12) - 1}
-            </span>
-            <button
-              className="hw-btn flex-1 whitespace-nowrap text-[10px]"
-              onClick={() => set("rootNote", Math.min(96, p.rootNote + 1))}
-            >
-              ROOT +
-            </button>
-          </div>
-        </div>
-
-        <div className="hw-recess p-2">
-          <h3 className="text-[10px] tracking-[0.2em] text-neutral-400">FILTRE</h3>
-          <div className="flex gap-1 mb-2">
-            <button
-              className="hw-btn flex-1"
-              onClick={() => set("filterType", (p.filterType + 1) % 3)}
-            >
-              {FILTER_NAMES[p.filterType]}
-            </button>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <Knob
-              size={44}
-              label="CUT"
-              min={0}
-              max={1}
-              defaultValue={0.5}
-              value={p.filterCut}
-              onChange={v => set("filterCut", v)}
-              format={v => `${Math.round(v * 100)}%`}
-            />
-            <Knob
-              size={44}
-              label="RES"
-              min={0}
-              max={1}
-              defaultValue={0.1}
-              value={p.filterRes}
-              onChange={v => set("filterRes", v)}
-              format={v => `${Math.round(v * 100)}%`}
-            />
-          </div>
-        </div>
-
-        <div className="hw-recess p-2">
-          <h3 className="text-[10px] tracking-[0.2em] text-neutral-400">SATURATION</h3>
-          <div className="grid grid-cols-2 gap-2">
-            <Knob
-              size={44}
-              label="DRIVE"
-              min={0}
-              max={1}
-              defaultValue={0}
-              value={p.drive}
-              onChange={v => set("drive", v)}
-              format={v => `${Math.round(v * 100)}%`}
-            />
-            <Knob
-              size={44}
-              label="CRUSH"
-              min={0}
-              max={1}
-              defaultValue={0}
-              value={p.crush}
-              onChange={v => set("crush", v)}
-              format={v => `${Math.round(v * 100)}%`}
-            />
-          </div>
-        </div>
-
-        <div className="hw-recess p-2">
-          <h3 className="text-[10px] tracking-[0.2em] text-neutral-400">ENVELOPPE</h3>
-          <div className="grid grid-cols-2 gap-2">
-            <Knob
-              size={44}
-              label="ATTAQUE"
-              min={0}
-              max={500}
-              defaultValue={10}
-              value={p.attack}
-              onChange={v => set("attack", v)}
-              format={v => `${v.toFixed(0)} ms`}
-            />
-            <Knob
-              size={44}
-              label="RELÂCHE"
-              min={2}
-              max={3000}
-              defaultValue={500}
-              value={p.release}
-              onChange={v => set("release", v)}
-              format={v => `${v.toFixed(0)} ms`}
-            />
-          </div>
-        </div>
-
-        <div className="hw-recess p-2">
-          <h3 className="text-[10px] tracking-[0.2em] text-neutral-400">DÉLAI</h3>
-          <div className="grid grid-cols-2 gap-2">
-            <Knob
-              size={44}
-              label="ENVOI"
-              min={0}
-              max={1}
-              defaultValue={0}
-              value={p.delaySend}
-              onChange={v => set("delaySend", v)}
-              format={v => `${Math.round(v * 100)}%`}
-            />
-            <Knob
-              size={44}
-              label="FB"
-              min={0}
-              max={0.85}
-              defaultValue={0.3}
-              value={p.delayFb}
-              onChange={v => set("delayFb", v)}
-              format={v => `${v.toFixed(2)}`}
-            />
-          </div>
-          <div className="flex gap-1 mt-2">
-            {DELAY_LABELS.map((label, i) => (
-              <button
-                key={i}
-                className={`hw-btn flex-1 min-w-0 whitespace-nowrap text-[10px] ${p.delayDiv === i ? "hw-btn-on" : ""}`}
-                onClick={() => set("delayDiv", i)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="hw-recess p-2">
-          <h3 className="text-[10px] tracking-[0.2em] text-neutral-400">RÉVERB</h3>
-          <div className="grid grid-cols-2 gap-2">
-            <Knob
-              size={44}
-              label="ENVOI"
-              min={0}
-              max={1}
-              defaultValue={0}
-              value={p.reverbSend}
-              onChange={v => set("reverbSend", v)}
-              format={v => `${Math.round(v * 100)}%`}
-            />
-            <Knob
-              size={44}
-              label="DÉCLIN"
-              min={0}
-              max={1}
-              defaultValue={0.5}
-              value={p.reverbDecay}
-              onChange={v => set("reverbDecay", v)}
-              format={v => `${(0.4 + v * 3.6).toFixed(1)} s`}
-            />
-          </div>
-        </div>
-
-        <div className="hw-recess p-2 col-span-2">
-          <h3 className="text-[10px] tracking-[0.2em] text-neutral-400">SORTIE</h3>
-
-          <div className="grid grid-cols-2 gap-2 max-w-xs mx-auto justify-items-center">
-            <Knob
-              size={44}
-              label="VOL"
-              min={0}
-              max={1.5}
-              defaultValue={0.7}
-              value={p.volume}
-              onChange={v => set("volume", v)}
-              format={v => v === 0 ? "-∞" : `${(20 * Math.log10(v)).toFixed(1)} dB`}
-            />
-            <Knob
-              size={44}
-              label="PAN"
-              min={-1}
-              max={1}
-              defaultValue={0}
-              value={p.pan}
-              onChange={v => set("pan", v)}
-              format={v => v < 0 ? `G ${Math.round(-v * 50)}` : v > 0 ? `D ${Math.round(v * 50)}` : "C"}
-            />
-          </div>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2 mb-2">
-        <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-neutral-400">Mode de jeu</span>
-        {(["keys", "pads", "seq"] as const).map(m => (
-          <button
-            key={m}
-            className={`hw-btn px-3 py-1.5 text-[11px] font-bold ${mode === m ? "hw-btn-on" : ""}`}
-            onClick={() => { engine.superSampler.stopAll(); setLatched(new Set()); setMode(m) }}
-          >
-            {m === "keys" ? "CLAVIER" : m === "pads" ? "PADS" : "SÉQUENCE"}
-          </button>
-        ))}
-        <button
-          className={`hw-btn px-3 py-1.5 text-[11px] font-bold ${sustain ? "hw-btn-on" : ""}`}
-          onClick={toggleSustain}
-          title="Garde les touches enfoncées : appuie de nouveau sur une touche pour la relâcher"
-        >
-          MAINTIEN
-        </button>
-      </div>
+      {/* the guided start: choose a sound, hear it, play it */}
+      <SSStart
+        loaded={engine.superSampler.buffer ? engine.superSampler.name || "son chargé" : null}
+        decks={(["A", "B"] as const).map((sd) => { const d = sd === "A" ? engine.deckA : engine.deckB; return { side: sd, name: d.audioBuffer ? d.name || "Platine " + sd : null, stems: d.stemNames, playing: d.playing } })}
+        onDeck={pickDeck}
+        onStem={(sd, i) => pickStem(i, sd)}
+        onCapture={capture}
+        onFile={() => fileInputRef.current?.click()}
+        listening={listening}
+        onListen={listen}
+        mode={mode}
+        onMode={(m) => { engine.superSampler.stopAll(); setLatched(new Set()); setMode(m) }}
+      />
       <div className="flex flex-col @lg:flex-row gap-3">
         <div className="flex-1">
           {mode === "keys" && (
@@ -770,49 +501,300 @@ export function SuperSampler({ engine, onLibraryChange }: { engine: DJEngine; on
           )}
         </div>
 
-        <div className="grid grid-cols-2 gap-2 w-full @lg:w-[200px]">
+        <div className="grid w-full grid-cols-2 content-start gap-2 @lg:w-[220px]">
+          <button
+            className={`hw-btn ${sustain ? "hw-btn-on" : ""}`}
+            aria-pressed={sustain}
+            onClick={toggleSustain}
+            title="Garde les touches enfoncées : appuie de nouveau sur une touche pour la relâcher"
+          >
+            Maintien
+          </button>
           <button
             className={`hw-btn ${p.loop ? "hw-btn-on" : ""}`}
             onClick={() => set("loop", !p.loop)}
           >
-            LOOP
+            Loop
           </button>
           <button
             className={`hw-btn ${p.oneShot ? "hw-btn-on" : ""}`}
             onClick={() => set("oneShot", !p.oneShot)}
           >
-            ONE-SHOT
+            One-shot
           </button>
           <button
             className={`hw-btn ${p.reverse ? "hw-btn-on" : ""}`}
             onClick={() => set("reverse", !p.reverse)}
           >
-            REVERSE
+            Reverse
           </button>
           <button
             className="hw-btn"
             onClick={exportNow}
             disabled={busy || !engine.superSampler.buffer}
           >
-            {busy ? "EXPORT…" : "EXPORT WAV"}
+            {busy ? "Export…" : "Export WAV"}
           </button>
           <button
             className="hw-btn col-span-2"
             onClick={exportToLibrary}
             disabled={busy || !engine.superSampler.buffer}
           >
-            VERS BIBLIOTHÈQUE
+            Vers bibliothèque
           </button>
           <button
-            className="hw-btn col-span-2"
+            className="hw-btn"
             onClick={resetAll}
           >
-            RESET
+            RAZ
           </button>
         </div>
       </div>
 
-      <footer className="text-[9px] text-neutral-600">
+      <details className="rounded-md" open={false}>
+        <summary className="hw-cap cursor-pointer select-none py-1">Réglages du son : accord, filtre, saturation, enveloppe, délai, réverb, sortie</summary>
+        <div className="grid grid-cols-2 @md:grid-cols-4 gap-3">
+          <div className="hw-recess p-2">
+            <h3 className="hw-cap">Accord</h3>
+            <div className="grid grid-cols-2 gap-2">
+              <Knob
+                size={44}
+                label="Pitch"
+                min={-24}
+                max={24}
+                defaultValue={0}
+                value={p.pitch}
+                onChange={v => set("pitch", Math.round(v))}
+                format={v => `${v >= 0 ? "+" : ""}${v} st`}
+              />
+              <Knob
+                size={44}
+                label="Fin"
+                min={-100}
+                max={100}
+                defaultValue={0}
+                value={p.fine}
+                onChange={v => set("fine", v)}
+                format={v => `${v.toFixed(0)} ct`}
+              />
+              <Knob
+                size={44}
+                label="Étire"
+                min={0.5}
+                max={2}
+                defaultValue={1}
+                value={p.stretch}
+                onChange={v => set("stretch", Math.round(v * 100) / 100)}
+                format={v => engine.superSampler.baking ? "Rendu…" : `×${v.toFixed(2)}`}
+              />
+              <button
+                className="hw-btn self-center whitespace-nowrap"
+                onClick={syncToDeck}
+                disabled={srcBpm <= 0 || deckBpm <= 0}
+                title={srcBpm > 0 && deckBpm > 0 ? `${Math.round(srcBpm)} → ${Math.round(deckBpm)} BPM` : "Il faut un BPM source et une platine cadencée"}
+              >
+                SYNC
+              </button>
+            </div>
+            <div className="flex gap-1 mt-2">
+              <button
+                className="hw-btn flex-1 whitespace-nowrap"
+                onClick={() => set("rootNote", Math.max(24, p.rootNote - 1))}
+              >
+                Root -
+              </button>
+              <span className="hw-lcd text-[10px] flex-1 text-center">
+                {NOTE_NAMES[p.rootNote % 12]}{Math.floor(p.rootNote / 12) - 1}
+              </span>
+              <button
+                className="hw-btn flex-1 whitespace-nowrap"
+                onClick={() => set("rootNote", Math.min(96, p.rootNote + 1))}
+              >
+                Root +
+              </button>
+            </div>
+          </div>
+
+          <div className="hw-recess p-2">
+            <h3 className="hw-cap">Filtre</h3>
+            <div className="flex gap-1 mb-2">
+              <button
+                className="hw-btn flex-1"
+                onClick={() => set("filterType", (p.filterType + 1) % 3)}
+              >
+                {FILTER_NAMES[p.filterType]}
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <Knob
+                size={44}
+                label="Cut"
+                min={0}
+                max={1}
+                defaultValue={0.5}
+                value={p.filterCut}
+                onChange={v => set("filterCut", v)}
+                format={v => `${Math.round(v * 100)}%`}
+              />
+              <Knob
+                size={44}
+                label="Res"
+                min={0}
+                max={1}
+                defaultValue={0.1}
+                value={p.filterRes}
+                onChange={v => set("filterRes", v)}
+                format={v => `${Math.round(v * 100)}%`}
+              />
+            </div>
+          </div>
+
+          <div className="hw-recess p-2">
+            <h3 className="hw-cap">Saturation</h3>
+            <div className="grid grid-cols-2 gap-2">
+              <Knob
+                size={44}
+                label="Drive"
+                min={0}
+                max={1}
+                defaultValue={0}
+                value={p.drive}
+                onChange={v => set("drive", v)}
+                format={v => `${Math.round(v * 100)}%`}
+              />
+              <Knob
+                size={44}
+                label="Crush"
+                min={0}
+                max={1}
+                defaultValue={0}
+                value={p.crush}
+                onChange={v => set("crush", v)}
+                format={v => `${Math.round(v * 100)}%`}
+              />
+            </div>
+          </div>
+
+          <div className="hw-recess p-2">
+            <h3 className="hw-cap">Enveloppe</h3>
+            <div className="grid grid-cols-2 gap-2">
+              <Knob
+                size={44}
+                label="Attaque"
+                min={0}
+                max={500}
+                defaultValue={10}
+                value={p.attack}
+                onChange={v => set("attack", v)}
+                format={v => `${v.toFixed(0)} ms`}
+              />
+              <Knob
+                size={44}
+                label="Relâche"
+                min={2}
+                max={3000}
+                defaultValue={500}
+                value={p.release}
+                onChange={v => set("release", v)}
+                format={v => `${v.toFixed(0)} ms`}
+              />
+            </div>
+          </div>
+
+          <div className="hw-recess p-2">
+            <h3 className="hw-cap">Délai</h3>
+            <div className="grid grid-cols-2 gap-2">
+              <Knob
+                size={44}
+                label="Envoi"
+                min={0}
+                max={1}
+                defaultValue={0}
+                value={p.delaySend}
+                onChange={v => set("delaySend", v)}
+                format={v => `${Math.round(v * 100)}%`}
+              />
+              <Knob
+                size={44}
+                label="FB"
+                min={0}
+                max={0.85}
+                defaultValue={0.3}
+                value={p.delayFb}
+                onChange={v => set("delayFb", v)}
+                format={v => `${v.toFixed(2)}`}
+              />
+            </div>
+            <div className="flex gap-1 mt-2">
+              {DELAY_LABELS.map((label, i) => (
+                <button
+                  key={i}
+                  className={`hw-btn flex-1 min-w-0 whitespace-nowrap ${p.delayDiv === i ? "hw-btn-on" : ""}`}
+                  onClick={() => set("delayDiv", i)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="hw-recess p-2">
+            <h3 className="hw-cap">Réverb</h3>
+            <div className="grid grid-cols-2 gap-2">
+              <Knob
+                size={44}
+                label="Envoi"
+                min={0}
+                max={1}
+                defaultValue={0}
+                value={p.reverbSend}
+                onChange={v => set("reverbSend", v)}
+                format={v => `${Math.round(v * 100)}%`}
+              />
+              <Knob
+                size={44}
+                label="Déclin"
+                min={0}
+                max={1}
+                defaultValue={0.5}
+                value={p.reverbDecay}
+                onChange={v => set("reverbDecay", v)}
+                format={v => `${(0.4 + v * 3.6).toFixed(1)} s`}
+              />
+            </div>
+          </div>
+
+          <div className="hw-recess p-2 col-span-2">
+            <h3 className="hw-cap">Sortie</h3>
+
+            <div className="grid grid-cols-2 gap-2 max-w-xs mx-auto justify-items-center">
+              <Knob
+                size={44}
+                label="Vol"
+                min={0}
+                max={1.5}
+                defaultValue={0.7}
+                value={p.volume}
+                onChange={v => set("volume", v)}
+                format={v => v === 0 ? "-∞" : `${(20 * Math.log10(v)).toFixed(1)} dB`}
+              />
+              <Knob
+                size={44}
+                label="Pan"
+                min={-1}
+                max={1}
+                defaultValue={0}
+                value={p.pan}
+                onChange={v => set("pan", v)}
+                format={v => v < 0 ? `G ${Math.round(-v * 50)}` : v > 0 ? `D ${Math.round(v * 50)}` : "C"}
+              />
+            </div>
+          </div>
+        </div>
+
+      </details>
+
+      <footer className="text-[10px] text-neutral-600">
         Clavier : A à K, Z à , · [ ] octave · Export WAV 24 bits normalisé à -1 dBFS · la hauteur suit la vitesse (sans étirement temporel)
       </footer>
     </div>

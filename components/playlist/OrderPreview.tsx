@@ -87,7 +87,7 @@ export function OrderPreview({ tracks, onMove, onRemove, maxHeight = "46vh", pla
                 <>
                   <button
                     type="button"
-                    className="pl-icon-btn"
+                    className="hw-flat"
                     disabled={i === 0}
                     onClick={() => onMove!(i, -1)}
                     aria-label={`Monter « ${t.name} »`}
@@ -97,7 +97,7 @@ export function OrderPreview({ tracks, onMove, onRemove, maxHeight = "46vh", pla
                   </button>
                   <button
                     type="button"
-                    className="pl-icon-btn"
+                    className="hw-flat"
                     disabled={i === tracks.length - 1}
                     onClick={() => onMove!(i, 1)}
                     aria-label={`Descendre « ${t.name} »`}
@@ -107,7 +107,7 @@ export function OrderPreview({ tracks, onMove, onRemove, maxHeight = "46vh", pla
                   </button>
                   <button
                     type="button"
-                    className="pl-icon-btn"
+                    className="hw-flat"
                     data-danger
                     onClick={() => onRemove!(i)}
                     aria-label={`Retirer « ${t.name} »`}
@@ -128,7 +128,7 @@ export function OrderPreview({ tracks, onMove, onRemove, maxHeight = "46vh", pla
                 {(() => {
                   const nb = tracks[i + 1].bpm;
                   const d = t.bpm && nb ? ((nb - t.bpm) / t.bpm) * 100 : null;
-                  const col = d === null ? "#9ca3af" : Math.abs(d) <= 3 ? "#34d399" : Math.abs(d) <= 6 ? "#f59e0b" : "#f87171";
+                  const col = d === null ? "var(--sk-soft)" : Math.abs(d) <= 3 ? "#34d399" : Math.abs(d) <= 6 ? "#f59e0b" : "#f87171";
                   return (
                     <div className="font-mono text-[10px]" style={{ color: col }}>
                       {d === null ? "? %" : `${d > 0 ? "+" : ""}${d.toFixed(1)} %`}
@@ -164,7 +164,7 @@ export function OrderPreview({ tracks, onMove, onRemove, maxHeight = "46vh", pla
                     )}
                     {plan[i].sync && <span className="rounded bg-white/5 px-1">calé</span>}
                     {stemTech?.(i) && (
-                      <span className="rounded px-1 font-bold" style={{ background: "color-mix(in srgb, var(--prep-accent) 22%, transparent)", color: "var(--prep-accent)" }} title={STEM_TECH_NOTE[stemTech(i)!]}>
+                      <span className="hw-tag" title={STEM_TECH_NOTE[stemTech(i)!]}>
                         {`stems : ${STEM_TECH_LABEL[stemTech(i)!]}`}
                       </span>
                     )}

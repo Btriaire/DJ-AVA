@@ -1,6 +1,7 @@
 // Runs the local Next server for the DJSynth window and exits as soon as the app that
 // started it is gone (crash, force quit): an orphan server runs the app's own executable,
 // so macOS would refuse to reopen DJSynth (error -600).
+const fs = require("node:fs");
 const path = require("node:path");
 
 const [project, port] = process.argv.slice(2);
@@ -8,6 +9,19 @@ const parent = process.ppid;
 setInterval(() => {
   if (process.ppid !== parent) process.exit(0);
 }, 1000).unref();
+
+// A build finished while the app was open waits in .next-ready: it takes its place now, before anything is served.
+const [live, ready, old] = [".next", ".next-ready", ".next-old"].map((d) => path.join(project, d));
+if (!process.env.NEXT_DIST && fs.existsSync(path.join(ready, "BUILD_ID"))) {
+  try {
+    fs.rmSync(old, { recursive: true, force: true });
+    if (fs.existsSync(live)) fs.renameSync(live, old);
+    fs.renameSync(ready, live);
+  } catch (e) {
+    console.error("new build not installed:", e.message);
+    if (!fs.existsSync(live) && fs.existsSync(old)) fs.renameSync(old, live);
+  }
+}
 
 // .next can be a symlink to a cache folder outside the project: Node resolves it to its real path,
 // so the compiled server code no longer finds `next/...` by walking up. Give it the project's modules.

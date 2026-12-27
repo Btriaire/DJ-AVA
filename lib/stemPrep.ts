@@ -11,7 +11,6 @@ export const PREP_STEMS_BY_MODEL: Record<PrepModel, readonly string[]> = {
   htdemucs: ["drums", "bass", "other", "vocals"],
   htdemucs_6s: ["drums", "bass", "other", "vocals", "guitar", "piano"],
 };
-export const PREP_STEMS: readonly string[] = PREP_STEMS_BY_MODEL.htdemucs;
 const MODEL_KEY = "djsynth.stemprep.model.v1";
 let prepModel: PrepModel | null = null;
 export function getPrepModel(): PrepModel {
@@ -92,7 +91,7 @@ const subscribers = new Set<() => void>();
 let worker: Promise<void> | null = null;
 
 // Why the queue is not moving right now (shown next to the stems so a wait is never a mystery)
-export type PrepWait = "memory" | "playback" | null;
+export type PrepWait = "memory" | null;
 let waitReason: PrepWait = null;
 export const getPrepWait = (): PrepWait => waitReason;
 function setWait(w: PrepWait) {
@@ -101,11 +100,7 @@ function setWait(w: PrepWait) {
   subscribers.forEach((cb) => cb());
 }
 
-// Set by the app: false while a deck is playing, so no separation runs during playback.
-let canRun: () => boolean = () => true;
-export function setPrepGate(fn: () => boolean): void {
-  canRun = fn;
-}
+
 
 function loadState(): PrepState {
   try {
@@ -150,13 +145,9 @@ async function processQueue(): Promise<void> {
   while (true) {
     const job = state.jobs.find(j => j.status === "queued" || (j.status === "running" && j.hash));
     if (!job) break;
-    // A separation is an explicit request: wait for playback to stop, and give memory a chance to come back
-    // (free what can be freed, wait up to 30 s), then go: the user asked for it, a silent wait is worse.
+    // A separation runs even while a deck plays (the songs to come are prepared during the set); it only gives memory
+    // a chance to come back (free what can be freed, wait up to 30 s), then goes: a silent wait is worse.
     let waited = 0;
-    while (!canRun()) {
-      setWait("playback");
-      await new Promise(r => setTimeout(r, 2000));
-    }
     while (getMemLevel() === "critical" && waited < 30_000) {
       setWait("memory");
       if (waited === 0) requestFreeMemory();

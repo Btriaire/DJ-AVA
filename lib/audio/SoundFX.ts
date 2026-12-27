@@ -12,7 +12,6 @@ export type SfxId =
 export interface SfxDef {
   id: SfxId;
   label: string;
-  glyph: string; // monochrome glyph to match the hardware look
   color: string;
   group: "Build" | "Drop" | "Tone" | "Scratch";
 }
@@ -20,29 +19,29 @@ export interface SfxDef {
 // The full palette, grouped by use. Colours follow the app's vocabulary.
 export const SFX_LIST: SfxDef[] = [
   // builds / transitions — yellow
-  { id: "riser", label: "Riser", glyph: "↗", color: "#fbbf24", group: "Build" },
-  { id: "downlift", label: "Downlift", glyph: "↘", color: "#fbbf24", group: "Build" },
-  { id: "sweepup", label: "Sweep Up", glyph: "⤴", color: "#fbbf24", group: "Build" },
-  { id: "sweepdn", label: "Sweep Dn", glyph: "⤵", color: "#fbbf24", group: "Build" },
-  { id: "snarebuild", label: "Snare Roll", glyph: "▦", color: "#fbbf24", group: "Build" },
+  { id: "riser", label: "Riser", color: "#fbbf24", group: "Build" },
+  { id: "downlift", label: "Downlift", color: "#fbbf24", group: "Build" },
+  { id: "sweepup", label: "Sweep Up", color: "#fbbf24", group: "Build" },
+  { id: "sweepdn", label: "Sweep Dn", color: "#fbbf24", group: "Build" },
+  { id: "snarebuild", label: "Snare Roll", color: "#fbbf24", group: "Build" },
   // drops / impacts — orange-red
-  { id: "impact", label: "Impact", glyph: "✸", color: "#ff6a3d", group: "Drop" },
-  { id: "subdrop", label: "Sub Drop", glyph: "▼", color: "#ff6a3d", group: "Drop" },
-  { id: "explosion", label: "Explosion", glyph: "✺", color: "#ff6a3d", group: "Drop" },
-  { id: "stab", label: "Stab Hit", glyph: "◆", color: "#ff6a3d", group: "Drop" },
+  { id: "impact", label: "Impact", color: "#ff6a3d", group: "Drop" },
+  { id: "subdrop", label: "Sub Drop", color: "#ff6a3d", group: "Drop" },
+  { id: "explosion", label: "Explosion", color: "#ff6a3d", group: "Drop" },
+  { id: "stab", label: "Stab Hit", color: "#ff6a3d", group: "Drop" },
   // tonal one-shots — cyan
-  { id: "airhorn", label: "Air Horn", glyph: "❰", color: "#38bdf8", group: "Tone" },
-  { id: "siren", label: "Siren", glyph: "∿", color: "#38bdf8", group: "Tone" },
-  { id: "laser", label: "Laser", glyph: "↯", color: "#38bdf8", group: "Tone" },
-  { id: "zap", label: "Zap", glyph: "⚡", color: "#38bdf8", group: "Tone" },
-  { id: "bleep", label: "Bleep", glyph: "●", color: "#38bdf8", group: "Tone" },
+  { id: "airhorn", label: "Air Horn", color: "#38bdf8", group: "Tone" },
+  { id: "siren", label: "Siren", color: "#38bdf8", group: "Tone" },
+  { id: "laser", label: "Laser", color: "#38bdf8", group: "Tone" },
+  { id: "zap", label: "Zap", color: "#38bdf8", group: "Tone" },
+  { id: "bleep", label: "Bleep", color: "#38bdf8", group: "Tone" },
   // scratch / turntable / bass — green
-  { id: "vinylstop", label: "Vinyl Stop", glyph: "⏻", color: "#ffcc00", group: "Scratch" },
-  { id: "scratch", label: "Scratch", glyph: "⟿", color: "#ffcc00", group: "Scratch" },
-  { id: "rewind", label: "Rewind", glyph: "⟲", color: "#ffcc00", group: "Scratch" },
-  { id: "wobble", label: "Wobble", glyph: "≋", color: "#ffcc00", group: "Scratch" },
-  { id: "revcymbal", label: "Rev Cymbal", glyph: "⤒", color: "#ffcc00", group: "Scratch" },
-  { id: "whoosh", label: "Whoosh", glyph: "～", color: "#ffcc00", group: "Scratch" },
+  { id: "vinylstop", label: "Vinyl Stop", color: "#ffcc00", group: "Scratch" },
+  { id: "scratch", label: "Scratch", color: "#ffcc00", group: "Scratch" },
+  { id: "rewind", label: "Rewind", color: "#ffcc00", group: "Scratch" },
+  { id: "wobble", label: "Wobble", color: "#ffcc00", group: "Scratch" },
+  { id: "revcymbal", label: "Rev Cymbal", color: "#ffcc00", group: "Scratch" },
+  { id: "whoosh", label: "Whoosh", color: "#ffcc00", group: "Scratch" },
 ];
 
 export class SoundFX {

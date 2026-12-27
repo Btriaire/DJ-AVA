@@ -11,7 +11,7 @@ export function RecoveryNotice() {
     <button
       type="button"
       onClick={() => setClosed(true)}
-      className="hw-btn px-2.5 py-1.5 text-xs font-bold text-amber-300"
+      className="hw-btn px-2.5"
       title="Le journal est dans Library/Application Support/DJSynth/crash.log. Clic pour fermer ce message."
     >
       Affichage redémarré (mémoire) : ta bibliothèque est intacte

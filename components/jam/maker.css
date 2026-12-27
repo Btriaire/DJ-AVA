@@ -1,0 +1,28 @@
+/* Compositeur: big choices first, fine settings folded */
+.mk { display: flex; flex-direction: column; gap: 12px; container-type: inline-size; }
+.mk h4 { font-size: 14px; font-weight: 700; } .mk-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.mk small { display: block; font-size: 12px; font-weight: 400; color: var(--sk-soft); }
+.mk-note, .mk-sum { font-size: 13px; line-height: 1.5; color: var(--sk-soft); } .mk-sum { flex: 1 1 220px; align-self: center; } .mk-note a { color: var(--sk-led); text-decoration: underline; }
+
+.mk-want { display: flex; flex-wrap: wrap; gap: 6px; } .mk-want button { min-height: 40px; padding: 0 18px; font-size: 14px; }
+.mk-lists { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; max-height: 268px; padding: 3px; overflow-y: auto; }
+.mk-decks { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; }
+:is(.mk-lists, .mk-decks) button { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 8px; text-align: left; } .mk-lists button { min-height: 76px; }
+.mk-lists :is(img, i) { flex: none; width: 58px; height: 58px; object-fit: cover; border-radius: var(--sk-r); } .mk-lists i { background: repeating-radial-gradient(circle, var(--sk-lane) 0 3px, var(--sk-lane-beat) 3px 5px); }
+:is(.mk-lists, .mk-decks) span { min-width: 0; font-size: 14px; } .mk-lists strong { display: block; overflow: hidden; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+.mk-decks b { flex: none; width: 34px; font-size: 24px; text-align: center; }
+.mk-styles { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 8px; } .mk-styles .mk-carry { grid-column: span 2; }
+.mk-styles button { --rgb: oklch(0.84 0.12 var(--h, 215)); min-height: 60px; padding: 6px 10px; font-size: 14px; font-weight: 700; border-bottom: 3px solid var(--rgb); }
+
+.mk-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 18px; padding: 10px; background: var(--sk-group); border: 1px solid var(--sk-line); border-radius: var(--sk-r); }
+.mk-sung { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; } .mk-sung textarea { flex: 1 1 260px; }
+.mk .prep-input { min-height: 36px; padding: 6px 10px; font-size: 14px; } .mk select.prep-input { padding-block: 0; }
+.mk-fine { display: grid; gap: 8px; } .mk-fine > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .mk-fine b { flex: none; width: 72px; font-size: 13px; } .mk-fine button { padding: 0 12px; }
+.mk-fine label { display: flex; align-items: center; gap: 6px; font-size: 13px; } .mk-fine input[type="number"] { width: 78px; } .mk-text { flex: 1 1 240px; }
+
+.mk-go { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+.mk-make { min-width: 170px; min-height: 56px; padding: 0 26px; font-size: 18px; } .mk .mk-make small { color: inherit; }
+.mk-say { flex: 1 1 240px; } .mk-say p { font-size: 14px; } .mk-bar { height: 10px; margin-top: 6px; overflow: hidden; background: var(--sk-well); border-radius: 2px; } .mk-bar i { display: block; height: 100%; background: var(--sk-led); }
+.mk-made { display: grid; gap: 5px; } .mk-made li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 8px; background: var(--sk-group); border: 1px solid var(--sk-line); border-radius: var(--sk-r); }
+.mk-made strong { flex: 1 1 160px; min-width: 0; overflow: hidden; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+.mk-play { width: 40px; height: 40px; margin: 4px; } .mk-play svg { width: 22px; fill: currentColor; }

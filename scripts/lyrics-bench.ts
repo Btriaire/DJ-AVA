@@ -10,7 +10,7 @@ import { alignOffset, alignQuality, buildPhrases, cleanTerm, parseLrc, refineOnV
 const P = process.cwd();
 const PY = join(P, ".venv-spotdl", "bin", "python");
 const MAX = Number(process.argv[2] ?? 24);
-const voicedFrac = (v: number[], st: number, a: number, b: number) => { let n = 0, k = 0; for (let i = Math.max(0, Math.floor(a / st)); i < Math.floor(b / st); i++) { k++; if ((v[i] ?? -1) >= 0) n++; } return k ? n / k : 0; };
+
 // distance from each phrase start to the nearest voice attack (within 1 s)
 const onsetErr = (ph: Phrase[], v: number[], st: number, o: number) => ph.flatMap((p) => { const t0 = p.start + o; let bd = 9; for (let t = t0 - 1; t <= t0 + 1; t += st) { const i = Math.floor(t / st); if ((v[i] ?? -1) >= 0 && (v[i - 1] ?? -1) < 0) bd = Math.min(bd, Math.abs(t - t0)); } return bd < 9 ? [bd] : []; });
 const pct = (a: number[], q: number) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor(s.length * q)] : NaN; };

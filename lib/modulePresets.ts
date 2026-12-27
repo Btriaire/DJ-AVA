@@ -55,15 +55,22 @@ export function applyModule(rack: Rack, id: RackModuleId, p: ModulePreset, ms = 
   for (const [k, v] of Object.entries(p.flags)) rack.setFlag(id, k, v);
   if (p.on) rack.setEnabled(id, true);
   const from = snapshotModule(rack, id);
+  const defs = RACK_DEF.get(id)?.params ?? [];
+  // a setting the preset does not know (saved before it existed) goes back to its default; the time division is left alone
+  const params = { ...Object.fromEntries(defs.filter((d) => d.key !== "div").map((d) => [d.key, d.def])), ...p.params };
+  const stepped = new Set(defs.filter((d) => d.choices || d.key === "div").map((d) => d.key));
   const set = (x: number) => {
-    for (const [k, v] of Object.entries(p.params)) rack.setParam(id, k, (from.params[k] ?? v) + (v - (from.params[k] ?? v)) * x);
+    for (const [k, v] of Object.entries(params)) if (!stepped.has(k)) rack.setParam(id, k, (from.params[k] ?? v) + (v - (from.params[k] ?? v)) * x);
     rack.setMix(id, from.mix + (p.mix - from.mix) * x);
   };
+  const putSteps = () => { for (const k of stepped) if (k in params) rack.setParam(id, k, params[k]); };
+  putSteps(); // kits, types, times: straight there
   const steps = Math.round(ms / 16);
   for (let i = 1; i <= steps; i++) setTimeout(() => { if (gens.get(id) === gen) set(i / steps); }, i * 16);
   setTimeout(() => {
     if (gens.get(id) !== gen) return;
     set(1);
+    if (stepped.has("div")) putSteps(); // the division has the last word on the rate it drives
     if (!p.on) rack.setEnabled(id, false);
   }, steps * 16);
 }

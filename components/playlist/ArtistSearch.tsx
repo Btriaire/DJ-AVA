@@ -51,7 +51,7 @@ export default function ArtistSearch({ setName, onAdd }: ArtistSearchProps) {
       setResults(rankOnline(query, dedupeOnline(append ? [...results, ...newTracks] : newTracks)));
       setOffset(append ? offset + 40 : 40);
       setSearched(true);
-    } catch (err) {
+    } catch {
       setError("Échec de la recherche");
     } finally {
       setLoading(false);
@@ -83,14 +83,14 @@ export default function ArtistSearch({ setName, onAdd }: ArtistSearchProps) {
   };
 
   return (
-    <div className="prep-card">
+    <div className="hw-panel p-3">
       {setName && (
-        <h3 className="text-sm font-medium mb-4">
+        <h3 className="text-sm font-medium mb-2">
           Ajout dans : <span className="font-bold">{setName}</span>
         </h3>
       )}
 
-      <form onSubmit={handleSubmit} className="mb-4">
+      <form onSubmit={handleSubmit}>
         <div className="flex gap-2">
           <div className="relative flex-grow">
             <input
@@ -99,22 +99,22 @@ export default function ArtistSearch({ setName, onAdd }: ArtistSearchProps) {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Chercher un artiste ou un titre sur YouTube…"
-              className="prep-input w-full pl-10"
+              className="prep-input min-h-10 w-full pl-10 pr-2 text-xs"
               aria-label="Rechercher un artiste ou un titre (raccourci : /)"
               autoFocus
             />
             <Icon
               name="search"
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400"
             />
           </div>
           <button
             type="submit"
-            className="prep-btn-accent"
+            className="hw-go flex shrink-0 items-center gap-1.5 px-4"
             disabled={loading || !query.trim()}
             aria-label="Lancer la recherche"
           >
-            <Icon name="search" className="mr-2" /> Chercher
+            <Icon name="search" /> Chercher
           </button>
         </div>
       </form>
@@ -127,43 +127,43 @@ export default function ArtistSearch({ setName, onAdd }: ArtistSearchProps) {
       )}
 
       {error && (
-        <div className="text-red-500 py-4 flex items-center gap-2">
+        <div className="text-bad py-4 flex items-center gap-2">
           <Icon name="x" />
           <span>{error}</span>
         </div>
       )}
 
       {!loading && !error && searched && results.length === 0 && (
-        <div className="py-4 text-gray-500">Aucun résultat trouvé</div>
+        <div className="py-4 text-neutral-500">Aucun résultat trouvé</div>
       )}
 
       {results.length > 0 && (
         <>
           <div className="max-h-[50vh] overflow-y-auto">
-            <ul className="divide-y divide-gray-200">
+            <ul className="divide-y divide-neutral-200">
               {results.map((track) => (
                 <li key={track.id} className="py-2">
                   <div className="flex items-center gap-3">
-                    <img loading="lazy" decoding="async" referrerPolicy="no-referrer"
-                      src={track.artwork || "/placeholder-artwork.jpg"}
+                    {track.artwork ? <img loading="lazy" decoding="async" referrerPolicy="no-referrer"
+                      src={track.artwork}
                       alt={`Pochette de ${track.title}`}
                       className="w-10 h-10 object-cover rounded"
-                    />
+                    /> : <span aria-hidden className="h-10 w-10 shrink-0 rounded bg-neutral-700" />}
                     <div className="flex-grow min-w-0">
                       <div className="font-medium truncate">{track.title}</div>
-                      <div className="text-sm text-gray-500 truncate">
+                      <div className="text-sm text-neutral-500 truncate">
                         {track.artist}
                       </div>
                     </div>
-                    <div className="text-sm text-gray-500 w-12 text-right">
+                    <div className="text-sm text-neutral-500 w-12 text-right">
                       {formatDuration(track.duration)}
                     </div>
                     <button
                       onClick={() => handleAddTrack(track)}
                       disabled={!setName || addedTracks.has(track.id)}
-                      className={`prep-btn-ghost inline-flex min-h-11 min-w-[7.5rem] items-center justify-center whitespace-nowrap px-3 ${
-                        addedTracks.has(track.id) ? "bg-emerald-500/20 text-emerald-300" : ""
-                      }`}
+                      className={`hw-btn inline-flex min-w-[7.5rem] items-center justify-center whitespace-nowrap px-3 ${
+ addedTracks.has(track.id) ? " " : ""
+ }`}
                       aria-label={
                         !setName
                           ? "Choisis d'abord un set"
@@ -191,7 +191,7 @@ export default function ArtistSearch({ setName, onAdd }: ArtistSearchProps) {
           {offset < 120 && (
             <button
               onClick={handleMoreResults}
-              className="prep-btn-ghost w-full mt-4"
+              className="hw-btn w-full mt-4"
               disabled={loading}
               aria-label="Charger plus de résultats"
             >

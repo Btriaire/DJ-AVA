@@ -1,7 +1,9 @@
 "use client";
-import { setModulesOpen } from "@/lib/audio/moduleGate";
-import { createContext, useContext, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useRackSwap } from "@/components/useRackSwap";
+import { startPlayCount } from "@/lib/playCount";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useModules } from "@/components/useModules";
+import { ModuleRack } from "@/components/ModuleRack";
+import { skinOf } from "@/lib/moduleCatalog";
 import { useIsClient } from "@/lib/useIsClient";
 import {
   DJEngine,
@@ -13,34 +15,13 @@ import {
 } from "@/lib/audio/engine";
 import { DeckPanel } from "@/components/DeckPanel";
 import { Fader } from "@/components/Fader";
-import { SynthPanel } from "@/components/SynthPanel";
-import { SamplerPanel } from "@/components/SamplerPanel";
-import { Dx7LabPanel } from "@/components/jam/Dx7LabPanel";
-import { VocoderPanel } from "@/components/jam/VocoderPanel";
-import { VoiceLabPanel } from "@/components/jam/VoiceLabPanel";
-import { DrumLabPanel } from "@/components/jam/DrumLabPanel";
-import { VoiceChopPanel } from "@/components/jam/VoiceChopPanel";
-import { StemSlicePanel } from "@/components/jam/StemSlicePanel";
-import { StemSamplePadPanel } from "@/components/jam/StemSamplePadPanel";
 import { ConsolePanel } from "@/components/ConsolePanel";
 import { SettingsBackup } from "@/components/SettingsBackup";
-import { SolarLabPanel } from "@/components/jam/SolarLabPanel";
-import { SoundFxPanel } from "@/components/SoundFxPanel";
-import { DrumMachinePanel } from "@/components/DrumMachinePanel";
-import { DjSynthPanel } from "@/components/DjSynthPanel";
 import { RhythmLinks, RhythmRunner } from "@/components/RhythmLinks";
-import { SlicerPanel } from "@/components/SlicerPanel";
-import { HarmonyPanel } from "@/components/HarmonyPanel";
 import { MediaLibrary } from "@/components/MediaLibrary";
-import { ConsoleNav } from "@/components/ConsoleNav";
-import { AcoustiquePanel } from "@/components/jam/AcoustiquePanel";
 import ModulePicker from "@/components/ModulePicker";
-import PrepView from "@/components/PrepView";
 import { BossFxPanel } from "@/components/BossFxPanel";
 import { LibraryPanel } from "@/components/LibraryPanel";
-import { YouTubeDeck } from "@/components/YouTubeDeck";
-import { Mp3Converter } from "@/components/Mp3Converter";
-import { StemsMidiConverter } from "@/components/StemsMidiConverter";
 import { LcdClock } from "@/components/LcdClock";
 import { MasterRecorder } from "@/components/MasterRecorder";
 import { useAutoFit } from "@/lib/useAutoFit";
@@ -49,29 +30,20 @@ import { MemoryGauge } from "@/components/MemoryGauge";
 import { RecoveryNotice } from "@/components/RecoveryNotice";
 import { DjLiveControl } from "@/components/DjLiveControl";
 import { NextUpBar } from "@/components/NextUpBar";
+import { OneClick } from "@/components/OneClick";
 import { DeckMaps } from "@/components/DeckMaps";
 import { DjSynthLogo } from "@/components/DjSynthLogo";
 import { MixScope } from "@/components/MixScope";
 import { CpuMeter } from "@/components/CpuMeter";
-import RadioView from "@/components/radio/RadioView";
-import { PlatineView } from "@/components/PlatineView";
-import { StemPrepPanel } from "@/components/StemPrepPanel";
-import { DancePanel } from "@/components/DancePanel";
-import { AtelierView } from "@/components/atelier/AtelierView";
-import { DJKeyboard } from "@/components/DJKeyboard";
-import { BassLabPanel } from "@/components/jam/BassLabPanel";
-import { VoxFxPanel } from "@/components/jam/VoxFxPanel";
-import { HarmoSynthPanel } from "@/components/jam/HarmoSynthPanel";
-import { BeatLabPanel } from "@/components/jam/BeatLabPanel";
 import { JamMacroBar, JamKeysHost } from "@/components/jam/JamMacroBar";
-import { SuperSampler } from "@/components/SuperSampler";
 import { HoldButton } from "@/components/HoldButton";
-import { DisplayTemplate, TemplateView, loadTemplates, saveTemplates, newTemplate } from "@/lib/displayTemplates";
 import { Splash } from "@/components/Splash";
 import {
   IconMixer,
   IconRadio,
+  IconCompass,
   IconDisc,
+  IconPlay,
   IconPlaylist,
   IconMusic,
   IconRefresh,
@@ -87,53 +59,77 @@ import {
   IconChevronLeft,
   IconChevronRight,
 } from "@/components/Icons";
+import dynamic from "next/dynamic";
 
-// One row of the instrument rack: up to two columns that share the row height (the last
-// module of each column stretches to it); a lone column takes the whole width.
-const RACK_SLOTS = ["samplepad", "drumlab", "voicechop", "session", "bassslice", "otherslice", "guitarslice", "pianoslice", "jambass", "jamvox", "vocoder", "jamsynth", "jambeat", "rhythm", "djkbd", "dance", "supersampler", "drums", "djsynth", "slicer", "harmony", "synth", "sampler", "soundfx", "dx7", "solar42", "voicelab"];
-const RackCtx = createContext<Pick<ReturnType<typeof useRackSwap>, "grip" | "dragId" | "overId"> | null>(null);
+// module panels and side views load their code the first time they are opened (the page bundle was 2.2 MB)
+const AcidPanel = dynamic(() => import("@/components/jam/AcidPanel").then((m) => m.AcidPanel), { ssr: false });
+const KickLabPanel = dynamic(() => import("@/components/jam/KickLabPanel").then((m) => m.KickLabPanel), { ssr: false });
+const BreaksPanel = dynamic(() => import("@/components/jam/BreaksPanel").then((m) => m.BreaksPanel), { ssr: false });
+const NuagesPanel = dynamic(() => import("@/components/jam/NuagesPanel").then((m) => m.NuagesPanel), { ssr: false });
+const BillesPanel = dynamic(() => import("@/components/jam/BillesPanel").then((m) => m.BillesPanel), { ssr: false });
+const MakerPanel = dynamic(() => import("@/components/jam/MakerPanel").then((m) => m.MakerPanel), { ssr: false });
+const KontraPanel = dynamic(() => import("@/components/jam/KontraPanel").then((m) => m.KontraPanel), { ssr: false });
+const CroisePanel = dynamic(() => import("@/components/jam/CroisePanel").then((m) => m.CroisePanel), { ssr: false });
+const MetalPanel = dynamic(() => import("@/components/jam/MetalPanel").then((m) => m.MetalPanel), { ssr: false });
+const DubPanel = dynamic(() => import("@/components/jam/DubPanel").then((m) => m.DubPanel), { ssr: false });
+const GelPanel = dynamic(() => import("@/components/jam/GelPanel").then((m) => m.GelPanel), { ssr: false });
+const VjPanel = dynamic(() => import("@/components/jam/VjPanel").then((m) => m.VjPanel), { ssr: false });
+const PhonePanel = dynamic(() => import("@/components/jam/PhonePanel").then((m) => m.PhonePanel), { ssr: false });
+const CopilotPanel = dynamic(() => import("@/components/jam/CopilotPanel").then((m) => m.CopilotPanel), { ssr: false });
+const StemSwapPanel = dynamic(() => import("@/components/jam/StemSwapPanel").then((m) => m.StemSwapPanel), { ssr: false });
+const ScratchPanel = dynamic(() => import("@/components/jam/ScratchPanel").then((m) => m.ScratchPanel), { ssr: false });
+const DjMidiPanel = dynamic(() => import("@/components/jam/DjMidiPanel").then((m) => m.DjMidiPanel), { ssr: false });
+const StudioPanel = dynamic(() => import("@/components/jam/StudioPanel").then((m) => m.StudioPanel), { ssr: false });
+const StemSamplePadPanel = dynamic(() => import("@/components/jam/StemSamplePadPanel").then((m) => m.StemSamplePadPanel), { ssr: false });
+const DrumLabPanel = dynamic(() => import("@/components/jam/DrumLabPanel").then((m) => m.DrumLabPanel), { ssr: false });
+const VoiceChopPanel = dynamic(() => import("@/components/jam/VoiceChopPanel").then((m) => m.VoiceChopPanel), { ssr: false });
+const AcoustiquePanel = dynamic(() => import("@/components/jam/AcoustiquePanel").then((m) => m.AcoustiquePanel), { ssr: false });
+const SerenitePanel = dynamic(() => import("@/components/jam/SerenitePanel").then((m) => m.SerenitePanel), { ssr: false });
+const TenebresPanel = dynamic(() => import("@/components/jam/TenebresPanel").then((m) => m.TenebresPanel), { ssr: false });
+const SoloPanel = dynamic(() => import("@/components/jam/SoloPanel").then((m) => m.SoloPanel), { ssr: false });
+const MashupPanel = dynamic(() => import("@/components/jam/MashupPanel").then((m) => m.MashupPanel), { ssr: false });
+const RemixPanel = dynamic(() => import("@/components/jam/RemixPanel").then((m) => m.RemixPanel), { ssr: false });
+const MicroStemsPanel = dynamic(() => import("@/components/jam/MicroStemsPanel").then((m) => m.MicroStemsPanel), { ssr: false });
+const LauncherPanel = dynamic(() => import("@/components/jam/LauncherPanel").then((m) => m.LauncherPanel), { ssr: false });
+const StemSlicePanel = dynamic(() => import("@/components/jam/StemSlicePanel").then((m) => m.StemSlicePanel), { ssr: false });
+const BassLabPanel = dynamic(() => import("@/components/jam/BassLabPanel").then((m) => m.BassLabPanel), { ssr: false });
+const VoxFxPanel = dynamic(() => import("@/components/jam/VoxFxPanel").then((m) => m.VoxFxPanel), { ssr: false });
+const VocoderPanel = dynamic(() => import("@/components/jam/VocoderPanel").then((m) => m.VocoderPanel), { ssr: false });
+const HarmoSynthPanel = dynamic(() => import("@/components/jam/HarmoSynthPanel").then((m) => m.HarmoSynthPanel), { ssr: false });
+const BeatLabPanel = dynamic(() => import("@/components/jam/BeatLabPanel").then((m) => m.BeatLabPanel), { ssr: false });
+const DJKeyboard = dynamic(() => import("@/components/DJKeyboard").then((m) => m.DJKeyboard), { ssr: false });
+const DancePanel = dynamic(() => import("@/components/DancePanel").then((m) => m.DancePanel), { ssr: false });
+const SuperSampler = dynamic(() => import("@/components/SuperSampler").then((m) => m.SuperSampler), { ssr: false });
+const DrumMachinePanel = dynamic(() => import("@/components/DrumMachinePanel").then((m) => m.DrumMachinePanel), { ssr: false });
+const DjSynthPanel = dynamic(() => import("@/components/DjSynthPanel").then((m) => m.DjSynthPanel), { ssr: false });
+const SlicerPanel = dynamic(() => import("@/components/SlicerPanel").then((m) => m.SlicerPanel), { ssr: false });
+const HarmonyPanel = dynamic(() => import("@/components/HarmonyPanel").then((m) => m.HarmonyPanel), { ssr: false });
+const SynthPanel = dynamic(() => import("@/components/SynthPanel").then((m) => m.SynthPanel), { ssr: false });
+const SamplerPanel = dynamic(() => import("@/components/SamplerPanel").then((m) => m.SamplerPanel), { ssr: false });
+const SoundFxPanel = dynamic(() => import("@/components/SoundFxPanel").then((m) => m.SoundFxPanel), { ssr: false });
+const Dx7LabPanel = dynamic(() => import("@/components/jam/Dx7LabPanel").then((m) => m.Dx7LabPanel), { ssr: false });
+const SolarLabPanel = dynamic(() => import("@/components/jam/SolarLabPanel").then((m) => m.SolarLabPanel), { ssr: false });
+const VoiceLabPanel = dynamic(() => import("@/components/jam/VoiceLabPanel").then((m) => m.VoiceLabPanel), { ssr: false });
+const RadioView = dynamic(() => import("@/components/radio/RadioView"), { ssr: false });
+const ExploreView = dynamic(() => import("@/components/explore/ExploreView"), { ssr: false });
+const PrepView = dynamic(() => import("@/components/PrepView"), { ssr: false });
+const AtelierView = dynamic(() => import("@/components/atelier/AtelierView").then((m) => m.AtelierView), { ssr: false });
+const PlatineView = dynamic(() => import("@/components/PlatineView").then((m) => m.PlatineView), { ssr: false });
+const YouTubeDeck = dynamic(() => import("@/components/YouTubeDeck").then((m) => m.YouTubeDeck), { ssr: false });
+const Mp3Converter = dynamic(() => import("@/components/Mp3Converter").then((m) => m.Mp3Converter), { ssr: false });
+const StemsMidiConverter = dynamic(() => import("@/components/StemsMidiConverter").then((m) => m.StemsMidiConverter), { ssr: false });
+const StemPrepPanel = dynamic(() => import("@/components/StemPrepPanel").then((m) => m.StemPrepPanel), { ssr: false });
 
-function RackRow({ left, right, onClose }: { left: [string, ReactNode][]; right: [string, ReactNode][]; onClose: (id: string) => void }) {
-  const cols = [
-    { k: "L", mods: left.filter(([, node]) => node) },
-    { k: "R", mods: right.filter(([, node]) => node) },
-  ].filter((c) => c.mods.length > 0);
-  const ctx = useContext(RackCtx);
-  if (!cols.length) return null;
-  return (
-    <div className="grid grid-cols-1 gap-4 @[1280px]:grid-cols-2">
-      {cols.map((c) => (
-        <div key={c.k} className={`hw-rack-col ${cols.length === 1 ? "@[1280px]:col-span-2" : ""}`}>
-          {c.mods.map(([id, node]) => (
-            <div key={id} id={`mod-${id}`} data-rackmod={id} className={`@container relative min-w-0 scroll-mt-12 rounded-lg transition ${ctx?.dragId === id ? "opacity-60" : ""} ${ctx?.overId === id ? "ring-2 ring-cyan-300" : ""}`}>
-              {node}
-              {ctx && (
-                <button
-                  type="button"
-                  {...ctx.grip(id)}
-                  title="Maintenir et glisser sur un autre module pour échanger leurs places"
-                  aria-label="Déplacer ce module"
-                  className="hw-btn absolute right-10 top-2 z-20 flex h-6 w-6 select-none items-center justify-center text-[13px] leading-none"
-                >
-                  ⠿
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => onClose(id)}
-                title="Fermer ce module"
-                aria-label="Fermer ce module"
-                className="hw-btn absolute right-2 top-2 z-20 flex h-6 w-6 items-center justify-center text-[11px] font-bold leading-none"
-              >
-                ✕
-              </button>
-            </div>
-          ))}
-        </div>
-      ))}
-    </div>
-  );
-}
+// the pages of the app, in the order of the tabs
+const VIEWS = [
+  ["console", "Console", IconMixer, "Le contrôleur DJ complet (decks, mixer, synthé, pads)"],
+  ["explorer", "Explorer", IconCompass, "Explorer : chercher dans tout le catalogue avec spotDL, écouter des extraits, passer d'un artiste à l'autre sur une carte"],
+  ["radio", "Radio-AVA", IconRadio, "Radio-AVA : donne tes artistes préférés, elle cherche sur YouTube, analyse les BPM et compose des sets qui s'enchaînent"],
+  ["platine", "Platines", IconDisc, "Deux platines vinyles qui tournent : crossfade, Autofade et Autoplay pour un mix live simple"],
+  ["playlist", "Sets", IconPlaylist, "Sets en 4 étapes : choisir, ajouter des titres, régler le mix, lancer"],
+  ["preparation", "Préparation", IconMusic, "Préparation : recherche YouTube, morceaux à jouer plus tard, stems, BPM, thèmes et listes"],
+  ["atelier", "Atelier", IconLayers, "Atelier : récupère un single, retouche-le, découpe-le en samples, sépare les stems, sauve-les dans la banque et rejoue-les au mini clavier ou sur n'importe quel single (hors mix)"],
+] as const;
 
 export default function Home() {
   const engineRef = useRef<DJEngine | null>(null);
@@ -180,11 +176,19 @@ export default function Home() {
   const [tick, setTick] = useState(0);
   const [crossfade, setCrossfade] = useState(0.5);
   const [master, setMaster] = useState(0.9);
-  const [view, setView] = useState<"console" | "radio" | "platine" | "playlist" | "preparation" | "atelier">("console"); // top-level workspace
+  const [view, setView] = useState<(typeof VIEWS)[number][0]>("console"); // top-level workspace
   const [launchTick, setLaunchTick] = useState(0);
   const [atelierSeen, setAtelierSeen] = useState(false); // the Atelier stays mounted (hidden) once opened, so its session survives tab switches
   const [engineGen, setEngineGen] = useState(0); // bumps on each new engine: remounts the Atelier on fresh audio objects
   if (view === "atelier" && !atelierSeen) setAtelierSeen(true);
+  const [oneClick, setOneClick] = useState(false);
+  const [explorerSeen, setExplorerSeen] = useState(false), [exploreAsk, setExploreAsk] = useState({ q: "", n: 0 }); // the Explorer keeps its pages too
+  if (view === "explorer" && !explorerSeen) setExplorerSeen(true);
+  useEffect(() => { // any search field may continue in the Explorer
+    const open = (e: Event) => { setOneClick(false); setExploreAsk((a) => ({ q: String((e as CustomEvent).detail ?? ""), n: a.n + 1 })); setView("explorer"); };
+    window.addEventListener("djsynth:explore", open);
+    return () => window.removeEventListener("djsynth:explore", open);
+  }, []);
   const [showLibrary, setShowLibrary] = useState(false);
   const [sidebarLibrary, setSidebarLibrary] = useState(() => {
     try {
@@ -308,246 +312,8 @@ export default function Home() {
   const [normFlash, setNormFlash] = useState(false);
 
   // --- Optional modules: all hidden by default, added on-the-fly ---------------
-  type Modules = {
-    synth: boolean;
-    dx7: boolean;
-    voicelab: boolean;
-    drumlab: boolean;
-    voicechop: boolean;
-    bassslice: boolean;
-    otherslice: boolean;
-    guitarslice: boolean;
-    pianoslice: boolean;
-    session: boolean;
-    samplepad: boolean;
-    solar42: boolean;
-    sampler: boolean;
-    soundfx: boolean;
-    boss: boolean;
-    eq: boolean;
-    fxpad: boolean;
-    stemprep: boolean;
-    djsynth: boolean;
-    rhythm: boolean;
-    dance: boolean;
-    djkbd: boolean;
-    supersampler: boolean;
-    jambass: boolean;
-    jamvox: boolean;
-    vocoder: boolean;
-    jamsynth: boolean;
-    jambeat: boolean;
-    drums: boolean;
-    slicer: boolean;
-    harmony: boolean;
-    // DSP modules (individual)
-    loudness: boolean;
-    surround: boolean;
-    exciter: boolean;
-    transient: boolean;
-    multiband: boolean;
-    comp: boolean;
-    drive: boolean;
-    wavefold: boolean;
-    crush: boolean;
-    ringmod: boolean;
-    voyelle: boolean;
-    isolator: boolean;
-    autowah: boolean;
-    resonator: boolean;
-    gate: boolean;
-    glitch: boolean;
-    shimmer: boolean;
-    delay: boolean;
-    reverb: boolean;
-    autotune: boolean;
-  };
-  const DEFAULT_MODULES: Modules = {
-    synth: false,
-    dx7: false,
-    voicelab: false,
-    drumlab: false,
-    voicechop: false,
-    bassslice: false,
-    otherslice: false,
-    guitarslice: false,
-    pianoslice: false,
-    session: false,
-    samplepad: false,
-    solar42: false,
-    sampler: false,
-    soundfx: false,
-    boss: false,
-    eq: false,
-    fxpad: true,
-    stemprep: true,
-    djsynth: false,
-    rhythm: true,
-    dance: false,
-    djkbd: false,
-    supersampler: false,
-    jambass: true,
-    jamvox: true,
-    vocoder: true,
-    jamsynth: true,
-    jambeat: true,
-    drums: false,
-    slicer: false,
-    harmony: false,
-    loudness: false,
-    surround: false,
-    exciter: false,
-    transient: false,
-    multiband: false,
-    comp: false,
-    drive: false,
-    wavefold: false,
-    crush: false,
-    ringmod: false,
-    voyelle: false,
-    isolator: false,
-    autowah: false,
-    resonator: false,
-    gate: false,
-    glitch: false,
-    shimmer: false,
-    delay: false,
-    reverb: false,
-    autotune: false,
-  };
-  const [modules, setModules] = useState<Modules>(() => {
-    try {
-      const raw = localStorage.getItem("djsynth.modules.v1");
-      const disposition = raw ? { ...DEFAULT_MODULES, ...JSON.parse(raw) } : DEFAULT_MODULES;
-      // the Global section becomes the four stem modules once; the old instruments stay in the Modules picker
-      if (localStorage.getItem("djsynth.stemjam.v1") !== "1") {
-        localStorage.setItem("djsynth.stemjam.v1", "1");
-        const off = { djkbd: false, dance: false, supersampler: false, drums: false, djsynth: false, slicer: false, harmony: false, synth: false, sampler: false, soundfx: false, dx7: false, solar42: false };
-        const next = { ...disposition, ...off, jambass: true, jamvox: true, jamsynth: true, jambeat: true };
-        localStorage.setItem("djsynth.modules.v1", JSON.stringify(next));
-        return next;
-      }
-      if (localStorage.getItem("djsynth.djfx.v1") !== "1") {
-        localStorage.setItem("djsynth.djfx.v1", "1");
-        return { ...disposition, fxpad: true }; // Show DJ FX panel once even for old saved layouts
-      }
-      return disposition;
-    } catch {
-      return DEFAULT_MODULES;
-    }
-  });
-useEffect(() => { setModulesOpen(modules); }, [modules]); // a module closed in the picker generates nothing
-const [templates, setTemplates] = useState<DisplayTemplate[]>(() => loadTemplates());
-const [templateName, setTemplateName] = useState("");
-function persistTemplates(list: DisplayTemplate[]) {
-  setTemplates(list);
-  saveTemplates(list);
-}
-// a set made in Préparation or Radio-AVA: the Playlist view opens it (and starts it, unless dest is "open")
-function launchSet(dest: "relay" | "A" | "B" | "open", id: string) {
-  try {
-    localStorage.setItem("djsynth.pendingSet", JSON.stringify({ side: dest, id }));
-  } catch {
-    // storage blocked: the set is still saved, just not auto-started
-  }
-  setLibRefresh((n) => n + 1); // the Playlist view reads the library again (it may have been hidden for a while)
-  setLaunchTick((n) => n + 1);
-  setView("playlist");
-}
-function saveCurrentTemplate() {
-  const name = templateName.trim() || `Modèle ${templates.length + 1}`;
-  persistTemplates([newTemplate(name, modules, (view === "radio" ? "console" : view) as TemplateView, deckClosed), ...templates]);
-  setTemplateName("");
-}
-function applyTemplate(t: DisplayTemplate) {
-  const next = Object.fromEntries(
-    Object.entries(DEFAULT_MODULES).map(([k, d]) => [k, t.modules[k] ?? d])
-  ) as Modules;
-  setModules(next);
-  try {
-    localStorage.setItem("djsynth.modules.v1", JSON.stringify(next));
-  } catch {
-    /* storage unavailable: the layout still applies for this session */
-  }
-  setView(t.view === "studio" ? "console" : t.view); // "Écoute" no longer exists: old templates open the console
-  setDeckClosed(t.deckClosed);
-}
-function deleteTemplate(id: string) {
-  persistTemplates(templates.filter((t) => t.id !== id));
-}
-const [showModulePicker, setShowModulePicker] = useState(false);
-  // the rack's ✕ switches the module off, same as its ON/OFF in the Modules picker
-  const closeRackModule = (id: string) => toggleModule(id as keyof Modules);
-  function toggleModule(k: keyof Modules) {
-    setModules((m) => {
-      const next = { ...m, [k]: !m[k] };
-      try {
-        localStorage.setItem("djsynth.modules.v1", JSON.stringify(next));
-      } catch { /**/ }
-      return next;
-    });
-  }
-  const MODULE_CATEGORIES = ["Stems en live", "Instruments & Sources", "Performance DJ", "Mixer & EQ", "Dynamique & Filtrage", "Distorsion & Caractère", "Espace & Modulation"] as const;
-  const MODULE_DEFS: { key: keyof Modules; label: string; scope: string; category: "Stems en live" | "Instruments & Sources" | "Performance DJ" | "Mixer & EQ" | "Dynamique & Filtrage" | "Distorsion & Caractère" | "Espace & Modulation" }[] = [
-    // Instruments & Sources
-    { key: "stemprep", label: "Préparation des stems · Bibliothèque", scope: "global", category: "Instruments & Sources" },
-    { key: "synth", label: "Synthé", scope: "global", category: "Instruments & Sources" },
-    { key: "dx7", label: "DX7 · Synthé FM : stabs en rythme sur les accords, accords tenus, basse doublée, pads d'accords", scope: "global", category: "Stems en live" },
-    { key: "solar42", label: "Solar 42F · Nappe dans la tonalité du morceau, suit ses accords, s'efface sous la voix, GEL d'un stem", scope: "global", category: "Stems en live" },
-    { key: "sampler", label: "Sculpteur de son", scope: "global", category: "Instruments & Sources" },
-    { key: "soundfx", label: "FX Sonores", scope: "global", category: "Instruments & Sources" },
-    { key: "rhythm", label: "Liaisons rythmiques · Batterie, basse, voix pilotent les modules", scope: "global", category: "Instruments & Sources" },
-    { key: "djsynth", label: "Synthé DJ · Basse & Stab", scope: "global", category: "Instruments & Sources" },
-    { key: "drums", label: "Boîte à rythmes", scope: "global", category: "Instruments & Sources" },
-    { key: "dance", label: "Montée & Drop · Build-up sur 4, 8 ou 16 temps, drop sur le temps, pompe des stems", scope: "global", category: "Performance DJ" },
-    { key: "jambass", label: "Bass Lab · Sub sur les notes de basse, pompe sur les kicks, wobble, drop", scope: "global", category: "Stems en live" },
-    { key: "samplepad", label: "Stem Sample Pad · 5 samples par stem trouvés à la préparation (boucles qui se répètent, coups coupés dans les blancs)", scope: "global", category: "Stems en live" },
-    { key: "voicechop", label: "Voix du morceau · Les 8 syllabes les plus nettes en pads, bégaiement, écho à chaque fin de phrase (préparés à l'avance)", scope: "global", category: "Stems en live" },
-    { key: "bassslice", label: "Basse du morceau · Les 8 notes les plus nettes de la basse en pads, boucles à plusieurs niveaux (détectées au chargement des stems)", scope: "global", category: "Stems en live" },
-    { key: "session", label: "Acoustique · Ambiances, salle de concert, minuteur, dynamique et fondu entre morceaux pour piano, guitare, handpan, zen et classique", scope: "global", category: "Instruments & Sources" },
-    { key: "otherslice", label: "Autres du morceau · Les 8 coups les plus nets des autres sons (synthés, guitares, nappes) en pads, boucles à plusieurs niveaux", scope: "global", category: "Stems en live" },
-    { key: "guitarslice", label: "Guitare du morceau · Les 8 notes les plus nettes de la guitare en pads, pads LIVE, boucles à plusieurs niveaux (morceaux préparés en 6 pistes)", scope: "global", category: "Stems en live" },
-    { key: "pianoslice", label: "Piano du morceau · Les 8 notes les plus nettes du piano en pads, pads LIVE, boucles à plusieurs niveaux (morceaux préparés en 6 pistes)", scope: "global", category: "Stems en live" },
-    { key: "drumlab", label: "Batterie du morceau · Kick, caisse et charley du morceau en pads, roulements, roll, double, demi-tempo (préparés à l'avance)", scope: "global", category: "Stems en live" },
-    { key: "voicelab", label: "Voix humaines · Doublage, harmonies, octave, voix femme, homme, enfant, chuchoté, foule (préparées à l'avance)", scope: "global", category: "Stems en live" },
-    { key: "jamvox", label: "Vox FX · Jets en rythme sur la voix, harmonie à la tierce", scope: "global", category: "Stems en live" },
-    { key: "vocoder", label: "Vocodeur · La voix fait parler un accord du morceau, 7 variantes (Studio, Robot, Chœur, Talk, Murmure, Cristal, Grave)", scope: "global", category: "Stems en live" },
-    { key: "jamsynth", label: "Synth · Arpèges, stabs et nappes dans la tonalité du morceau", scope: "global", category: "Stems en live" },
-    { key: "jambeat", label: "Beat Lab · Kick et clap sur les coups du morceau, charleston, rolls", scope: "global", category: "Stems en live" },
-    { key: "djkbd", label: "Clavier DJ · Tranches du morceau, effets, drops", scope: "global", category: "Instruments & Sources" },
-    { key: "supersampler", label: "Super Sampler · Carbone, LCD, stems, YouTube, WAV 24 bits", scope: "global", category: "Instruments & Sources" },
-    // Mixer & EQ
-    { key: "boss", label: "Boss Master FX", scope: "mixer", category: "Mixer & EQ" },
-    { key: "eq", label: "EQ 15 bandes", scope: "deck", category: "Mixer & EQ" },
-    { key: "fxpad", label: "Effets · DJ FX, Perfo, Rack, Retouche", scope: "deck", category: "Mixer & EQ" },
-    { key: "isolator", label: "Isolateur Voix", scope: "deck", category: "Mixer & EQ" },
-    // Dynamique & Filtrage
-    { key: "comp", label: "Compresseur", scope: "deck", category: "Dynamique & Filtrage" },
-    { key: "gate", label: "Noise Gate", scope: "deck", category: "Dynamique & Filtrage" },
-    { key: "loudness", label: "Loudness · Limiteur", scope: "deck", category: "Dynamique & Filtrage" },
-    { key: "multiband", label: "Comp Multi-bandes", scope: "deck", category: "Dynamique & Filtrage" },
-    { key: "transient", label: "Transient Shaper", scope: "deck", category: "Dynamique & Filtrage" },
-    // Distorsion & Caractère
-    { key: "drive", label: "Overdrive", scope: "deck", category: "Distorsion & Caractère" },
-    { key: "wavefold", label: "Wavefolder", scope: "deck", category: "Distorsion & Caractère" },
-    { key: "crush", label: "Bitcrusher · Robot", scope: "deck", category: "Distorsion & Caractère" },
-    { key: "ringmod", label: "Ring Modulator", scope: "deck", category: "Distorsion & Caractère" },
-    { key: "exciter", label: "Exciter Harmonique", scope: "deck", category: "Distorsion & Caractère" },
-    // Espace & Modulation
-    { key: "delay", label: "Delay Stéréo", scope: "deck", category: "Espace & Modulation" },
-    { key: "reverb", label: "Reverb Hall", scope: "deck", category: "Espace & Modulation" },
-    { key: "shimmer", label: "Shimmer Reverb", scope: "deck", category: "Espace & Modulation" },
-    { key: "surround", label: "Surround Panner", scope: "deck", category: "Espace & Modulation" },
-    { key: "glitch", label: "Glitch Repeater", scope: "deck", category: "Espace & Modulation" },
-    { key: "autowah", label: "Auto-Wah", scope: "deck", category: "Espace & Modulation" },
-    { key: "resonator", label: "Résonateur · Peigne", scope: "deck", category: "Espace & Modulation" },
-    { key: "voyelle", label: "Filtre Formants Voyelle", scope: "deck", category: "Espace & Modulation" },
-    { key: "autotune", label: "Auto-Tune Pitch", scope: "deck", category: "Espace & Modulation" },
-    // Performance DJ
-    { key: "slicer", label: "Slicer · Remix de mesure", scope: "deck", category: "Performance DJ" },
-    { key: "harmony", label: "Harmonie · Tonalité & Key", scope: "deck", category: "Performance DJ" },
-  ];
-
+  const [showModulePicker, setShowModulePicker] = useState(false);
+  const layout = useModules({ view, setView, deckClosed, setDeckClosed }), { modules, rack } = layout;
   // Stable callback so the memoized MediaLibrary isn't re-rendered (and its rows
   // remounted) by the 60fps `tick` loop — remounting mid-click was cancelling
   // real mouse clicks on the delete / send-to-deck buttons.
@@ -562,6 +328,18 @@ const [showModulePicker, setShowModulePicker] = useState(false);
   // MediaLibrary reloads its in-memory copy from localStorage.
   const [libRefresh, setLibRefresh] = useState(0);
   const bumpLib = useCallback(() => setLibRefresh((n) => n + 1), []);
+
+  // a set made in Préparation or Radio-AVA: the Playlist view opens it (and starts it, unless dest is "open")
+  function launchSet(dest: "relay" | "A" | "B" | "open", id: string) {
+    try {
+      localStorage.setItem("djsynth.pendingSet", JSON.stringify({ side: dest, id }));
+    } catch {
+      // storage blocked: the set is still saved, just not auto-started
+    }
+    setLibRefresh((n) => n + 1); // the Playlist view reads the library again (it may have been hidden for a while)
+    setLaunchTick((n) => n + 1);
+    setView("playlist");
+  }
 
   // a deck hands its YouTube source off to the converter
   function sendToConverter(link: string) {
@@ -674,7 +452,7 @@ const [showModulePicker, setShowModulePicker] = useState(false);
     setResetKey((k) => k + 1); // remount decks + synth so their local state re-reads defaults
   }
 
-  // 🔊 SON: reliably bring the audio back when it's stuck for good. A wedged
+  // SON: reliably bring the audio back when it's stuck for good. A wedged
   // AudioContext (e.g. a sample-rate change after switching output device) often
   // still reports "running" while playing to nothing, so resume()/setSinkId()
   // can't be trusted — we rebuild the whole engine on a FRESH AudioContext,
@@ -682,7 +460,7 @@ const [showModulePicker, setShowModulePicker] = useState(false);
   // app, without a page reload.
   const [recovering, setRecovering] = useState(false);
   const recoveringRef = useRef(false); // gesture-independent re-entry guard (engine can call this)
-  // eslint-disable-next-line react-hooks/preserve-manual-memoization -- useCallback conservé : identité stable requise par engine.onFatalSilence
+  // eslint-disable-next-line react-hooks/preserve-manual-memoization -- calls itself and helpers that only touch refs and setters
   const recoverSound = useCallback(async () => {
     if (recoveringRef.current) return;
     recoveringRef.current = true;
@@ -721,7 +499,7 @@ const [showModulePicker, setShowModulePicker] = useState(false);
     try {
       await saveEngineState(eng);
       setSavedExists(true);
-      flashState("État sauvegardé ✓");
+      flashState("État sauvegardé");
     } catch {
       flashState("Échec sauvegarde");
     } finally {
@@ -748,7 +526,7 @@ const [showModulePicker, setShowModulePicker] = useState(false);
         setCrossfade(eng.getCrossfade());
         setMaster(eng.getMaster());
         setResetKey((k) => k + 1); // remount panels onto the restored decks
-        flashState("État restauré ✓");
+        flashState("État restauré");
       } else {
         flashState("Aucun état sauvegardé");
       }
@@ -800,9 +578,10 @@ const [showModulePicker, setShowModulePicker] = useState(false);
       // iPhone mode used to auto-close Deck B here to save width — dropped:
       // a deck vanishing right after launch, with no visible cue why, read as
       // broken rather than a space-saving feature. Both decks now start open
-      // in every mode; the ✕ close button (added for this) is still there
+      // in every mode; the × close button (added for this) is still there
       // for whoever wants to close one deliberately.
       attachBackgroundAudio(eng);
+      startPlayCount(() => [eng.deckA, eng.deckB]);
     }
     engineRef.current.resume();
   }
@@ -822,7 +601,7 @@ const [showModulePicker, setShowModulePicker] = useState(false);
       if (isPlaying) lastPlaying = now;
       const isActive = isPlaying || now - lastPlaying < 1500 || now - lastInput < 2000;
 
-      const interval = isActive ? 33 : 100;
+      const interval = isActive ? 33 : 250; // at rest the whole tree re-rendered 10 times a second for nothing
       if (now - lastTick >= interval) {
         setTick((t) => (t + 1) % 1_000_000);
         lastTick = now;
@@ -952,10 +731,36 @@ const [showModulePicker, setShowModulePicker] = useState(false);
   }, []);
 
   const rackNodes: Record<string, ReactNode> = !engine ? {} : {
+    stemprep: modules.stemprep && <StemPrepPanel engine={engine} />,
+    copilot: modules.copilot && <CopilotPanel key={`copilot-${resetKey}`} engine={engine} />,
+    stemswap: modules.stemswap && <StemSwapPanel key={`stemswap-${resetKey}`} engine={engine} />,
+    acid: modules.acid && <AcidPanel key={`acid-${resetKey}`} engine={engine} />,
+    kicklab: modules.kicklab && <KickLabPanel key={`kicklab-${resetKey}`} engine={engine} />,
+    breaks: modules.breaks && <BreaksPanel key={`breaks-${resetKey}`} engine={engine} />,
+    nuages: modules.nuages && <NuagesPanel key={`nuages-${resetKey}`} engine={engine} />,
+    maker: modules.maker && <MakerPanel key={`maker-${resetKey}`} engine={engine} onLibraryChange={bumpLib} />,
+    kontra: modules.kontra && <KontraPanel key={`kontra-${resetKey}`} engine={engine} />,
+    billes: modules.billes && <BillesPanel key={`billes-${resetKey}`} engine={engine} />,
+    croise: modules.croise && <CroisePanel key={`croise-${resetKey}`} engine={engine} />,
+    metal: modules.metal && <MetalPanel key={`metal-${resetKey}`} engine={engine} />,
+    dub: modules.dub && <DubPanel key={`dub-${resetKey}`} engine={engine} />,
+    gel: modules.gel && <GelPanel key={`gel-${resetKey}`} engine={engine} />,
+    vj: modules.vj && <VjPanel key={`vj-${engineGen}`} engine={engine} />,
+    phone: modules.phone && <PhonePanel key={`phone-${resetKey}`} engine={engine} />,
+    scratch: modules.scratch && <ScratchPanel key={`scratch-${resetKey}`} engine={engine} />,
+    djmidi: modules.djmidi && <DjMidiPanel key={`djmidi-${resetKey}`} engine={engine} />,
+    studio: modules.studio && <StudioPanel key={`studio-${resetKey}`} engine={engine} />,
     samplepad: modules.samplepad && <StemSamplePadPanel key={`samplepad-${resetKey}`} engine={engine} />,
     drumlab: modules.drumlab && <DrumLabPanel key={`drumlab-${resetKey}`} engine={engine} />,
     voicechop: modules.voicechop && <VoiceChopPanel key={`voicechop-${resetKey}`} engine={engine} />,
     session: modules.session && <AcoustiquePanel key={`session-${resetKey}`} engine={engine} />,
+    serenite: modules.serenite && <SerenitePanel key={`serenite-${resetKey}`} engine={engine} />,
+    tenebres: modules.tenebres && <TenebresPanel key={`tenebres-${resetKey}`} engine={engine} />,
+    solos: modules.solos && <SoloPanel key={`solos-${resetKey}`} engine={engine} />,
+    mashup: modules.mashup && <MashupPanel key={`mashup-${resetKey}`} engine={engine} />,
+    remix: modules.remix && <RemixPanel key={`remix-${resetKey}`} engine={engine} />,
+    microstems: modules.microstems && <MicroStemsPanel key={`microstems-${resetKey}`} engine={engine} />,
+    launcher: modules.launcher && <LauncherPanel key={`launcher-${resetKey}`} engine={engine} />,
     bassslice: modules.bassslice && <StemSlicePanel key={`bassslice-${resetKey}`} engine={engine} role="bass" />,
     otherslice: modules.otherslice && <StemSlicePanel key={`otherslice-${resetKey}`} engine={engine} role="other" />,
     guitarslice: modules.guitarslice && <StemSlicePanel key={`guitarslice-${resetKey}`} engine={engine} role="guitar" />,
@@ -980,94 +785,43 @@ const [showModulePicker, setShowModulePicker] = useState(false);
     solar42: modules.solar42 && <SolarLabPanel key={`solar42-${resetKey}`} engine={engine} />,
     voicelab: modules.voicelab && <VoiceLabPanel key={`voicelab-${resetKey}`} engine={engine} />,
   };
-  const rack = useRackSwap(RACK_SLOTS);
-  const S = (slot: string): [string, ReactNode] => { const id = rack.ownerOf(slot); return [id, rackNodes[id]]; };
-
   return (
     <main className="hw-body min-h-screen p-4 text-neutral-100">
       {/* silent mirror of the master mix — keeps iOS Safari from suspending
           playback in the background, see attachBackgroundAudio() above */}
       <audio ref={bgAudioRef} playsInline muted className="hidden" />
       {splash && <Splash onDone={dismissSplash} />}
-      <header className="hw-screwed hw-panel mb-4 flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
+      <header className="hw-panel mb-4 flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
         <div className="flex items-center gap-3">
           <h1 className="text-xl font-black tracking-tight">
-            <span className="hw-led text-[#38bdf8]">DJ</span>
-            <span className="hw-led text-[#ffcc00]">-AVA</span>
-            <span className="ml-2 text-[10px] font-bold uppercase tracking-[0.25em] text-neutral-400">
+            DJ-AVA
+            <span className="ml-2 hw-cap">
               Pro Console
             </span>
           </h1>
           {ready && (
-            <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-950/60 border border-emerald-500/30 text-[10px] font-mono text-emerald-400">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              LIVE
+            <div className="flex items-center gap-1.5 text-[11px] font-bold">
+              <i aria-hidden className="hw-lamp" data-on style={{ ["--led" as string]: "var(--sk-ok)" }} />
+              Live
             </div>
           )}
         </div>
 
         {ready && (
-          <div className="flex max-w-full overflow-x-auto rounded-lg ring-1 ring-white/10 bg-neutral-900/60 p-0.5 gap-0.5">
-            <button
-              onClick={() => setView("console")}
-              className={`inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap px-3.5 py-1.5 text-xs font-bold rounded-md transition-all ${view === "console" ? "hw-btn-on shadow-sm" : "text-neutral-400 hover:text-neutral-200"}`}
-              style={{ ["--led" as string]: "#38bdf8" }}
-              title="Le contrôleur DJ complet (decks, mixer, synthé, pads)"
-            >
-              <IconMixer className="w-3.5 h-3.5" />
-              <span>Console</span>
-            </button>
-            <button
-              onClick={() => { setView("radio"); setShowLibrary(false); }}
-              className={`inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap px-3.5 py-1.5 text-xs font-bold rounded-md transition-all ${view === "radio" ? "hw-btn-on shadow-sm" : "text-neutral-400 hover:text-neutral-200"}`}
-              style={{ ["--led" as string]: "#fbbf24" }}
-              title="Radio-AVA : donne tes artistes préférés, elle cherche sur YouTube, analyse les BPM et compose des sets qui s'enchaînent"
-            >
-              <IconRadio className="w-3.5 h-3.5" />
-              <span>Radio-AVA</span>
-            </button>
-            <button
-              onClick={() => { setView("platine"); setShowLibrary(false); }}
-              className={`inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap px-3.5 py-1.5 text-xs font-bold rounded-md transition-all ${view === "platine" ? "hw-btn-on shadow-sm" : "text-neutral-400 hover:text-neutral-200"}`}
-              style={{ ["--led" as string]: "#ffcc00" }}
-              title="Deux platines vinyles qui tournent : crossfade, Autofade et Autoplay pour un mix live simple"
-            >
-              <IconDisc className="w-3.5 h-3.5" />
-              <span>Platines</span>
-            </button>
-            <button
-              onClick={() => { setLibRefresh((n) => n + 1); setView("playlist"); }}
-              className={`inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap px-3.5 py-1.5 text-xs font-bold rounded-md transition-all ${view === "playlist" ? "hw-btn-on shadow-sm" : "text-neutral-400 hover:text-neutral-200"}`}
-              style={{ ["--led" as string]: "#a78bfa" }}
-              title="Sets en 4 étapes : choisir, ajouter des titres, régler le mix, lancer"
-            >
-              <IconPlaylist className="w-3.5 h-3.5" />
-              <span>Sets</span>
-            </button>
-            <button
-              onClick={() => { setView("preparation"); setShowLibrary(false); }}
-              className={`inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap px-3.5 py-1.5 text-xs font-bold rounded-md transition-all ${view === "preparation" ? "hw-btn-on shadow-sm" : "text-neutral-400 hover:text-neutral-200"}`}
-              style={{ ["--led" as string]: "#34d399" }}
-              title="Préparation : recherche YouTube, morceaux à jouer plus tard, stems, BPM, thèmes et listes"
-            >
-              <IconPlaylist className="w-3.5 h-3.5" />
-              <span>Préparation</span>
-            </button>
-            <button
-              onClick={() => setView("atelier")}
-              className={`inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap px-3.5 py-1.5 text-xs font-bold rounded-md transition-all ${view === "atelier" ? "hw-btn-on shadow-sm" : "text-neutral-400 hover:text-neutral-200"}`}
-              style={{ ["--led" as string]: "#22d3ee" }}
-              title="Atelier : récupère un single, retouche-le, découpe-le en samples, sépare les stems, sauve-les dans la banque et rejoue-les au mini clavier ou sur n'importe quel single (hors mix)"
-            >
-              <IconLayers className="w-3.5 h-3.5" />
-              <span>Atelier</span>
-            </button>
-          </div>
+          <nav className="flex max-w-full gap-1 overflow-x-auto p-0.5" aria-label="Pages">
+            {VIEWS.map(([id, name, Icon, title]) => (
+              <button key={id} type="button" aria-current={view === id ? "page" : undefined} className={`hw-btn inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3.5 ${view === id ? "hw-btn-on" : ""}`} title={title}
+                onClick={() => { setView(id); if (id === "playlist") setLibRefresh((n) => n + 1); else if (id !== "console" && id !== "atelier") setShowLibrary(false); }}>
+                <Icon className="h-3.5 w-3.5" />
+                <span>{name}</span>
+              </button>
+            ))}
+          </nav>
         )}
 
         <div className="flex flex-wrap items-center gap-2">
           <LcdClock />
-          <div className="flex overflow-hidden rounded-lg ring-1 ring-white/10">
+          <div className="flex gap-0.5" role="group" aria-label="Apparence">
             {(
               [
                 ["carbon", "Carbone"],
@@ -1078,8 +832,8 @@ const [showModulePicker, setShowModulePicker] = useState(false);
               <button
                 key={key}
                 onClick={() => chooseSkin(key)}
-                className={`px-2 py-1 text-[11px] font-bold ${skin === key ? "hw-btn-on" : "text-neutral-400"}`}
-                style={{ ["--led" as string]: "#ffcc00" }}
+                aria-pressed={skin === key}
+                className={`hw-btn px-2 ${skin === key ? "hw-btn-on" : ""}`}
                 title={`Skin ${label}`}
               >
                 {label}
@@ -1099,8 +853,7 @@ const [showModulePicker, setShowModulePicker] = useState(false);
             <button
               onClick={recoverSound}
               disabled={recovering}
-              className="hw-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-bold disabled:opacity-50"
-              style={{ ["--led" as string]: "#38bdf8", color: "#38bdf8" }}
+              className="hw-btn inline-flex items-center gap-1.5 px-2.5"
               title="Le son a coupé ? Recrée le moteur audio en gardant tes morceaux"
             >
               <IconRefresh className={`w-3.5 h-3.5 ${recovering ? "animate-spin" : ""}`} />
@@ -1113,8 +866,7 @@ const [showModulePicker, setShowModulePicker] = useState(false);
               <button
                 onClick={saveState}
                 disabled={!!stateBusy}
-                className="hw-btn inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold disabled:opacity-50"
-                style={{ ["--led" as string]: "#facc15", color: "#facc15" }}
+                className="hw-btn inline-flex items-center gap-1 px-2.5"
                 title="Sauvegarder l'état complet du mix"
               >
                 <IconSave className="w-3.5 h-3.5" />
@@ -1124,8 +876,7 @@ const [showModulePicker, setShowModulePicker] = useState(false);
                 <button
                   onClick={restoreState}
                   disabled={!!stateBusy}
-                  className="hw-btn inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold disabled:opacity-50"
-                  style={{ ["--led" as string]: "#facc15", color: "#facc15" }}
+                  className="hw-btn inline-flex items-center gap-1 px-2.5"
                   title="Restaurer le dernier état sauvegardé"
                 >
                   <IconDownload className="w-3.5 h-3.5" />
@@ -1133,7 +884,7 @@ const [showModulePicker, setShowModulePicker] = useState(false);
                 </button>
               )}
               {stateFlash && (
-                <span className="text-[10px] font-bold text-[#facc15]">{stateFlash}</span>
+                <span className="text-[10px] font-bold text-led">{stateFlash}</span>
               )}
               {engine && <MasterRecorder engine={engine} />}
             </div>
@@ -1143,7 +894,7 @@ const [showModulePicker, setShowModulePicker] = useState(false);
             <HoldButton
               onConfirm={panic}
               holdMs={700}
-              className="hw-panic inline-flex items-center gap-1 px-2.5 py-1 text-xs"
+              className="hw-panic inline-flex items-center gap-1"
               label={<><IconAlertTriangle className="w-3.5 h-3.5" /><span>PANIC</span></>}
               title="Tout remettre à zéro : maintiens 0,7 s (garde les morceaux chargés)"
             />
@@ -1152,20 +903,24 @@ const [showModulePicker, setShowModulePicker] = useState(false);
           {ready && view === "console" && (
             <button
               onClick={toggleSidebarLibrary}
-              className={`hw-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold transition-all ${sidebarLibrary ? "hw-btn-on text-amber-300" : "text-neutral-400"}`}
-              style={{ ["--led" as string]: "#ffcc00" }}
+              className={`hw-btn inline-flex items-center gap-1.5 px-3 ${sidebarLibrary ? "hw-btn-on " : ""}`}
               title="Afficher / masquer la bibliothèque à gauche de la console"
             >
               <IconSidebar className="w-3.5 h-3.5" />
-              <span>{sidebarLibrary ? "Bibliothèque Gauche ◀" : "Bibliothèque Gauche ▶"}</span>
+              <span>Bibliothèque à gauche</span>
             </button>
           )}
 
+          {ready && view !== "radio" && (
+            <button onClick={() => setOneClick(true)} className="hw-btn hw-btn-on inline-flex items-center gap-1.5 px-3" title="One click : choisir une ambiance et lancer un set entier">
+              <IconPlay className="w-3.5 h-3.5" />
+              <span>One click</span>
+            </button>
+          )}
           {ready && view !== "platine" && (
             <button
               onClick={() => setShowLibrary(true)}
-              className="hw-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-neutral-300"
-              style={{ ["--led" as string]: "#38bdf8" }}
+              className="hw-btn inline-flex items-center gap-1.5 px-3"
               title="Ouvrir la bibliothèque popup complète"
             >
               <IconMusic className="w-3.5 h-3.5" />
@@ -1177,74 +932,14 @@ const [showModulePicker, setShowModulePicker] = useState(false);
             <div className="relative">
               <button
                 onClick={() => setShowModulePicker((v) => !v)}
-                className={`hw-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-bold ${showModulePicker ? "hw-btn-on" : "text-neutral-300"}`}
-                style={{ ["--led" as string]: "#38bdf8" }}
-                title="Ajouter / retirer des modules"
+                className={`hw-btn inline-flex items-center gap-1.5 px-2.5 ${showModulePicker ? "hw-btn-on" : ""}`}
+                title="Choisir les modules : par usage, favoris, dispositions toutes prêtes"
               >
                 <IconLayers className="w-3.5 h-3.5" />
                 <span>Modules</span>
               </button>
               {showModulePicker && (
-                <div className="hw-panel absolute right-0 top-full z-50 mt-2 w-[min(94vw,760px)] max-h-[80vh] overflow-y-auto p-4 text-xs shadow-2xl border border-neutral-700/80">
-                  <div className="mb-3 flex items-center justify-between pb-2 border-b border-neutral-800">
-                    <span className="text-[11px] font-black uppercase tracking-[0.2em] text-[#38bdf8]">
-                      Processeurs & Modules
-                    </span>
-                    <button
-                      onClick={() => setShowModulePicker(false)}
-                      className="text-neutral-500 hover:text-white px-1 text-sm font-bold"
-                    >
-                      ✕
-                    </button>
-                  </div>
-
-                  <ModulePicker
-                    defs={[...MODULE_DEFS].sort((x, y) => MODULE_CATEGORIES.indexOf(x.category) - MODULE_CATEGORIES.indexOf(y.category))}
-                    active={modules as unknown as Record<string, boolean>}
-                    onToggle={(k) => toggleModule(k as keyof Modules)}
-                    categories={MODULE_CATEGORIES}
-                  />
-                  <div className="mt-4 pt-3 border-t border-neutral-800">
-  <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-    Modèles d&apos;affichage
-  </div>
-  <div className="flex gap-1 mb-2">
-    <input
-      value={templateName}
-      onChange={(e) => setTemplateName(e.target.value)}
-      placeholder="Nom du modèle"
-      className="flex-1 min-w-0 bg-neutral-900 border border-neutral-700 rounded px-2 py-1 text-[11px] text-neutral-100"
-    />
-    <button onClick={saveCurrentTemplate} className="hw-btn px-2 py-1 text-[10px] font-bold">
-      SAUVER
-    </button>
-  </div>
-  {templates.length === 0 && (
-    <div className="text-[10px] text-neutral-500">
-      Aucun modèle. Règle les modules puis sauve-les ici.
-    </div>
-  )}
-  <div className="space-y-1">
-    {templates.map((t) => (
-      <div key={t.id} className="flex items-center justify-between gap-2 py-1 px-1.5 rounded bg-neutral-900/40">
-        <span className="truncate text-[11px] text-neutral-200">{t.name}</span>
-        <div className="flex items-center gap-1">
-          <button onClick={() => applyTemplate(t)} className="hw-btn px-2 py-0.5 text-[10px] font-bold">
-            CHARGER
-          </button>
-          <button
-            onClick={() => deleteTemplate(t.id)}
-            className="px-1.5 text-[11px] text-neutral-500 hover:text-red-400"
-            title="Supprimer ce modèle"
-          >
-            ✕
-          </button>
-        </div>
-      </div>
-    ))}
-  </div>
-                  </div>
-                </div>
+                <ModulePicker layout={layout} onClose={() => setShowModulePicker(false)} />
               )}
             </div>
           )}
@@ -1253,8 +948,7 @@ const [showModulePicker, setShowModulePicker] = useState(false);
             <div className="relative">
               <button
                 onClick={() => setShowConfig((c) => !c)}
-                className={`hw-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-bold ${showConfig ? "hw-btn-on" : "text-neutral-300"}`}
-                style={{ ["--led" as string]: "#a78bfa" }}
+                className={`hw-btn inline-flex items-center gap-1.5 px-2.5 ${showConfig ? "hw-btn-on" : ""}`}
                 title="Configuration"
               >
                 <IconSettings className="w-3.5 h-3.5" />
@@ -1262,7 +956,7 @@ const [showModulePicker, setShowModulePicker] = useState(false);
               </button>
               {showConfig && (
                 <div className="hw-panel absolute right-0 top-full z-50 mt-2 w-64 p-3 text-sm">
-                  <div className="mb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-neutral-400">
+                  <div className="hw-cap mb-2">
                     Configuration Console
                   </div>
                   <label className="flex cursor-pointer items-center justify-between gap-3 py-1">
@@ -1271,10 +965,10 @@ const [showModulePicker, setShowModulePicker] = useState(false);
                     </span>
                     <button
                       onClick={toggleYouTube}
-                      className={`hw-btn px-2 py-1 text-xs font-bold ${showYouTube ? "hw-btn-on" : "text-neutral-400"}`}
-                      style={{ ["--led" as string]: "#ef4444" }}
+                      className={`hw-btn px-2 ${showYouTube ? "hw-btn-on" : ""}`}
+                      style={{ ["--led" as string]: "var(--sk-bad)" }}
                     >
-                      {showYouTube ? "ON" : "OFF"}
+                      {showYouTube ? "On" : "Off"}
                     </button>
                   </label>
                   <SettingsBackup />
@@ -1289,7 +983,6 @@ const [showModulePicker, setShowModulePicker] = useState(false);
                 <button
                   onClick={() => chooseDeviceMode("desktop")}
                   className={`inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold ${deviceMode === "desktop" ? "hw-btn-on" : "text-neutral-400"}`}
-                  style={{ ["--led" as string]: "#38bdf8" }}
                   title="Console complète, les deux decks côte à côte"
                 >
                   <IconMonitor className="w-3.5 h-3.5" />
@@ -1298,7 +991,6 @@ const [showModulePicker, setShowModulePicker] = useState(false);
                 <button
                   onClick={() => chooseDeviceMode("iphone")}
                   className={`inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold ${deviceMode === "iphone" ? "hw-btn-on" : "text-neutral-400"}`}
-                  style={{ ["--led" as string]: "#38bdf8" }}
                   title="Démarre avec un seul deck affiché pour mobile"
                 >
                   <IconSmartphone className="w-3.5 h-3.5" />
@@ -1307,8 +999,7 @@ const [showModulePicker, setShowModulePicker] = useState(false);
               </div>
               <button
                 onClick={init}
-                className="hw-btn hw-btn-on inline-flex items-center gap-1.5 px-4 py-2 text-sm font-bold"
-                style={{ ["--led" as string]: "#38bdf8" }}
+                className="hw-btn hw-btn-on inline-flex items-center gap-1.5 px-4"
               >
                 <IconPower className="w-4 h-4" />
                 <span>Démarrer l&apos;audio</span>
@@ -1320,6 +1011,12 @@ const [showModulePicker, setShowModulePicker] = useState(false);
 
       {ready && engine && (view === "console" || view === "platine") && <><NextUpBar />{view === "console" && <DeckMaps engine={engine} />}</>}
 
+      {ready && engine && oneClick && (
+        <dialog ref={(d) => { if (d && !d.open) d.showModal(); }} className="oc-pop" aria-label="One click" onClose={() => setOneClick(false)} onClick={(e) => { if (e.target === e.currentTarget) setOneClick(false); }}>
+          <form method="dialog"><button className="hw-btn px-3">Fermer</button></form>
+          <OneClick onOpenSets={() => { setOneClick(false); setView("playlist"); }} />
+        </dialog>
+      )}
       {ready && engine && showLibrary && view !== "platine" && (
         <LibraryPanel
           engine={engine}
@@ -1339,25 +1036,22 @@ const [showModulePicker, setShowModulePicker] = useState(false);
           </div>
         </div>
       ) : (
-        engine && (<>{atelierSeen && (<div hidden={view !== "atelier"}><AtelierView key={engineGen} engine={engine} active={view === "atelier"} /></div>)}<div hidden={view !== "playlist"}><MediaLibrary key={engineGen} engine={engine} onLoaded={bumpTick} stemRefresh={stemRefresh} libRefresh={libRefresh} launchTick={launchTick} splitLayout /></div>{view === "platine" ? (
+        engine && (<>{explorerSeen && (<div hidden={view !== "explorer"}><ExploreView key={engineGen} engine={engine} active={view === "explorer"} asked={exploreAsk} onLibrary={bumpLib} onOpenSet={(id) => launchSet("open", id)} /></div>)}{atelierSeen && (<div hidden={view !== "atelier"}><AtelierView onLibrary={bumpLib} key={engineGen} engine={engine} active={view === "atelier"} /></div>)}<div hidden={view !== "playlist"}><MediaLibrary key={engineGen} engine={engine} onLoaded={bumpTick} stemRefresh={stemRefresh} libRefresh={libRefresh} launchTick={launchTick} splitLayout /></div>{view === "platine" ? (
           <PlatineView engine={engine} />
         ) : view === "radio" ? (
-          <RadioView onLaunchSet={launchSet} />
-        ) : view === "atelier" ? null : view === "preparation" ? (
+          <RadioView onLaunchSet={launchSet} onOpenSets={() => setView("playlist")} />
+        ) : view === "atelier" || view === "explorer" ? null : view === "preparation" ? (
           <PrepView onLaunchSet={launchSet} />
         ) : view === "playlist" ? null : (
           <div className="flex flex-col lg:flex-row items-start gap-4">
             {/* Left Sidebar Library Dock (Option 3) */}
             {sidebarLibrary && (
               <aside className="w-full lg:w-80 xl:w-96 shrink-0 flex flex-col gap-2">
-                <div className="flex items-center justify-between px-2 py-1 rounded bg-neutral-900/80 border border-neutral-800 text-xs">
-                  <span className="font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
-                    <IconSidebar className="w-3.5 h-3.5" />
-                    Bibliothèque DJ (Gauche)
-                  </span>
+                <div className="hw-plate flex items-center justify-between px-3 py-1">
+                  <span className="text-[14px] font-bold">Bibliothèque à gauche</span>
                   <button
                     onClick={toggleSidebarLibrary}
-                    className="p-1 hover:text-white text-neutral-400 rounded hover:bg-neutral-800"
+                    className="hw-flat"
                     title="Replier la bibliothèque gauche"
                   >
                     <IconChevronLeft className="w-4 h-4" />
@@ -1379,14 +1073,11 @@ const [showModulePicker, setShowModulePicker] = useState(false);
               <div className="hidden lg:flex flex-col shrink-0">
                 <button
                   onClick={toggleSidebarLibrary}
-                  className="hw-btn p-2 flex flex-col items-center gap-2 text-xs font-bold text-amber-300"
-                  style={{ ["--led" as string]: "#ffcc00" }}
+                  className="hw-btn flex flex-col items-center gap-2 px-1.5 py-2"
                   title="Déplier la bibliothèque sur la gauche"
                 >
                   <IconChevronRight className="w-4 h-4" />
-                  <span className="[writing-mode:vertical-lr] tracking-widest uppercase text-[10px]">
-                    BIBLIOTHÈQUE
-                  </span>
+                  <span className="[writing-mode:vertical-lr]">Bibliothèque</span>
                 </button>
               </div>
             )}
@@ -1397,9 +1088,11 @@ const [showModulePicker, setShowModulePicker] = useState(false);
                 deckClosed.A ? "lg:grid-cols-[auto_1fr]" : deckClosed.B ? "lg:grid-cols-[1fr_auto]" : "lg:grid-cols-[1fr_auto_1fr]"
               }`}
             >
+            {/* everything above the rack wears its skin too, when asked; the rack itself is dressed module by module */}
+            <div className="contents" data-rs={rack.rack.skinDecks ? skinOf(rack.rack, "") : undefined}>
               {/* Edjay-style master screen: both tracks' spectra blended live */}
             <div
-              className={`zoom-zone hw-screwed hw-panel flex items-stretch gap-3 p-3 ${
+              className={`zoom-zone hw-panel flex items-stretch gap-3 p-3 ${
                 deckClosed.A || deckClosed.B ? "lg:col-span-2" : "lg:col-span-3"
               }`}
             >
@@ -1423,6 +1116,7 @@ const [showModulePicker, setShowModulePicker] = useState(false);
             {!deckClosed.A && (
             <DeckPanel
               key={`A-${resetKey}`}
+              engine={engine}
               deck={engine.deckA}
               side="A"
               color="#38bdf8"
@@ -1457,13 +1151,12 @@ const [showModulePicker, setShowModulePicker] = useState(false);
                 shimmer: modules.shimmer,
                 delay: modules.delay,
                 reverb: modules.reverb,
-                autotune: modules.autotune,
-              }}
+                autotune: modules.autotune }}
             />
             )}
 
-            <div className="hw-screwed hw-panel flex flex-col items-center justify-between gap-4 p-4 lg:w-52">
-              <span className="text-[10px] font-bold uppercase tracking-[0.25em] text-neutral-500">
+            <div className="hw-panel flex flex-col items-center gap-3 self-start p-4 lg:w-52">
+              <span className="hw-cap">
                 Mixer
               </span>
               {/* reopen a fully-closed deck — always at least one stays visible */}
@@ -1472,8 +1165,7 @@ const [showModulePicker, setShowModulePicker] = useState(false);
                   {deckClosed.A && (
                     <button
                       onClick={() => toggleDeckClosed("A")}
-                      className="hw-btn flex-1 px-2 py-1 text-[10px] font-bold"
-                      style={{ ["--led" as string]: "#ffcc00", color: "#ffcc00" }}
+                      className="hw-btn flex-1 px-2"
                       title="Rouvrir le Deck A"
                     >
                       + Deck A
@@ -1482,8 +1174,7 @@ const [showModulePicker, setShowModulePicker] = useState(false);
                   {deckClosed.B && (
                     <button
                       onClick={() => toggleDeckClosed("B")}
-                      className="hw-btn flex-1 px-2 py-1 text-[10px] font-bold"
-                      style={{ ["--led" as string]: "#ffcc00", color: "#ffcc00" }}
+                      className="hw-btn flex-1 px-2"
                       title="Rouvrir le Deck B"
                     >
                       + Deck B
@@ -1491,8 +1182,8 @@ const [showModulePicker, setShowModulePicker] = useState(false);
                   )}
                 </div>
               )}
-              <div className="hw-recess flex flex-col items-center gap-2 px-4 py-3">
-                <span className="hw-led text-[10px] uppercase text-amber-400">Master</span>
+              <div className="hw-recess flex w-full flex-col items-center gap-2 px-4 py-3">
+                <span className="hw-cap">Master</span>
                 <Fader
                   value={master}
                   min={0}
@@ -1501,7 +1192,8 @@ const [showModulePicker, setShowModulePicker] = useState(false);
                     setMaster(v);
                     engine.setMaster(v);
                   }}
-                  className="w-32"
+                  label="Volume général"
+                  className="fd-alu w-32"
                 />
               </div>
 
@@ -1514,15 +1206,14 @@ const [showModulePicker, setShowModulePicker] = useState(false);
               {/* Normalize: match the gain of both decks */}
               <button
                 onClick={normalizeLevels}
-                className={`hw-btn w-full px-3 py-2 text-[11px] font-bold tracking-widest ${normFlash ? "hw-btn-on" : ""}`}
-                style={{ ["--led" as string]: "#ffcc00" }}
-                title="Égalise automatiquement le volume des deux decks (ajuste le GAIN)"
+                className={`hw-btn w-full px-3 ${normFlash ? "hw-btn-on" : ""}`}
+                title="Égalise automatiquement le volume des deux decks (ajuste le Gain)"
               >
-                ⊜ NORMALIZE
+                Égaliser les niveaux
               </button>
 
               <div className="flex w-full flex-col items-center gap-2">
-                <span className="text-[10px] uppercase tracking-wide text-neutral-500">
+                <span className="hw-cap">
                   Crossfader
                 </span>
                 <input
@@ -1537,35 +1228,35 @@ const [showModulePicker, setShowModulePicker] = useState(false);
                     setCrossfade(v);
                     engine.setCrossfade(v);
                   }}
-                  className="dj-fader w-full"
+                  aria-label="Crossfader" className="dj-fader fd-cross w-full"
                 />
                 <div className="flex w-full justify-between text-xs font-black">
-                  <span className="hw-led text-[#38bdf8]">A</span>
-                  <span className="hw-led text-[#f59e0b]">B</span>
+                  <span className="text-[#38bdf8]">A</span>
+                  <span className="text-[#f59e0b]">B</span>
                 </div>
 
                 {/* automatic progressive crossfade */}
-                <div className="mt-1 flex w-full items-center gap-1.5">
+                <div className="mt-1 flex w-full items-stretch gap-1.5">
                   <button
                     onClick={toggleAutoArm}
                     onDoubleClick={forceAutoSwitch}
-                    className={`hw-btn flex-1 px-2 py-1 text-[11px] ${autoArmed ? "hw-btn-on" : "text-amber-300"}`}
-                    style={{ ["--led" as string]: "#ffcc00" }}
+                    aria-pressed={autoArmed}
+                    className={`hw-btn flex-1 whitespace-nowrap px-1 ${autoArmed ? "hw-btn-on" : ""}`}
                     title={`Bascule automatiquement vers l'autre platine ${autoDur}s avant la fin du morceau en cours — double-clic pour forcer maintenant`}
                   >
-                    {autoRunning ? "⇄ Transition…" : autoArmed ? "Auto-fade ON" : "⇄ Auto-fade"}
+                    {autoRunning ? "Transition…" : "Auto-fade"}
                   </button>
                   <button
                     onClick={() => setAutoFadeSync((s) => !s)}
-                    className={`hw-btn flex-1 px-2 py-1 text-[11px] ${autoFadeSync ? "hw-btn-on" : "text-neutral-300"}`}
-                    style={{ ["--led" as string]: "#ffcc00" }}
+                    aria-pressed={autoFadeSync}
+                    className={`hw-btn px-2 ${autoFadeSync ? "hw-btn-on" : ""}`}
                     title="Aligner aussi le tempo : la platine entrante glisse progressivement sur le BPM de l'autre pendant le fondu"
                   >
-                    SYNC BPM
+                    SYNC
                   </button>
                   <button
                     onClick={() => setAutoDur((d) => (d >= 16 ? 4 : d * 2))}
-                    className="hw-btn px-2 py-1 text-[11px] text-neutral-300 font-mono"
+                    className="hw-btn px-2 font-mono"
                     title="Déclenche le fondu N secondes avant la fin du morceau (aussi la durée du fondu)"
                   >
                     {autoDur}s
@@ -1586,6 +1277,7 @@ const [showModulePicker, setShowModulePicker] = useState(false);
             {!deckClosed.B && (
             <DeckPanel
               key={`B-${resetKey}`}
+              engine={engine}
               deck={engine.deckB}
               side="B"
               color="#f59e0b"
@@ -1620,8 +1312,7 @@ const [showModulePicker, setShowModulePicker] = useState(false);
                 shimmer: modules.shimmer,
                 delay: modules.delay,
                 reverb: modules.reverb,
-                autotune: modules.autotune,
-              }}
+                autotune: modules.autotune }}
             />
             )}
 
@@ -1635,54 +1326,16 @@ const [showModulePicker, setShowModulePicker] = useState(false);
               />
             </div>
 
-            {/* stem preparation queue + library of prepared stems */}
-            {modules.stemprep && (
-              <div id="mod-stemprep" className={`scroll-mt-12 ${deckClosed.A || deckClosed.B ? "lg:col-span-2" : "lg:col-span-3"}`}>
-                <StemPrepPanel engine={engine} />
-              </div>
-            )}
+            </div>
 
-            {/* instrument rack: optional modules side by side, aligned and the same height per row */}
-            {(modules.jambass || modules.jamvox || modules.vocoder || modules.jamsynth || modules.jambeat || modules.djkbd || modules.dance || modules.supersampler || modules.drums || modules.djsynth || modules.rhythm || modules.slicer || modules.harmony || modules.synth || modules.sampler || modules.soundfx || modules.dx7 || modules.solar42 || modules.voicelab || modules.drumlab || modules.voicechop || modules.bassslice || modules.otherslice || modules.guitarslice || modules.pianoslice || modules.session || modules.samplepad) && (
-              <RackCtx.Provider value={{ grip: rack.grip, dragId: rack.dragId, overId: rack.overId }}><div className={`hw-rack @container flex flex-col gap-4 ${deckClosed.A || deckClosed.B ? "lg:col-span-2" : "lg:col-span-3"}`}>
-                <ConsoleNav watch={Object.entries(modules).filter(([, v]) => v === true).map(([k]) => k).join(",")} />
-                {(modules.jambass || modules.jamvox || modules.jamsynth || modules.jambeat) && <JamMacroBar engine={engine} />}
-                {(modules.drumlab || modules.voicechop || modules.bassslice || modules.otherslice) && !(modules.jambass || modules.jamvox || modules.jamsynth || modules.jambeat) && <JamKeysHost engine={engine} />}
-                <RackRow onClose={closeRackModule} left={[S("samplepad")]} right={[]} />
-                <RackRow onClose={closeRackModule} left={[S("drumlab")]} right={[S("voicechop")]} />
-                <RackRow onClose={closeRackModule} left={[S("session")]} right={[]} />
-                <RackRow onClose={closeRackModule} left={[S("bassslice")]} right={[S("otherslice")]} />
-                <RackRow onClose={closeRackModule} left={[S("guitarslice")]} right={[S("pianoslice")]} />
-                <RackRow onClose={closeRackModule} left={[S("jambass")]} right={[S("jamvox")]} />
-                <RackRow onClose={closeRackModule} left={[S("vocoder")]} right={[]} />
-                <RackRow onClose={closeRackModule} left={[S("jamsynth")]} right={[S("jambeat")]} />
-                <RackRow onClose={closeRackModule} left={[S("rhythm")]} right={[]} />
-                <RackRow
-                  onClose={closeRackModule}
-                  left={[S("djkbd"), S("dance")]}
-                  right={[S("supersampler")]}
-                />
-                <RhythmRunner engine={engine} />
-                <RackRow
-                  onClose={closeRackModule}
-                  left={[S("drums")]}
-                  right={[S("djsynth")]}
-                />
-                <RackRow
-                  onClose={closeRackModule}
-                  left={[S("slicer")]}
-                  right={[S("harmony")]}
-                />
-                <RackRow
-                  onClose={closeRackModule}
-                  left={[S("synth")]}
-                  right={[S("sampler"), S("soundfx")]}
-                />
-                <RackRow onClose={closeRackModule} left={[S("dx7")]} right={[]} />
-                <RackRow onClose={closeRackModule} left={[S("solar42")]} right={[]} />
-                <RackRow onClose={closeRackModule} left={[S("voicelab")]} right={[]} />
-              </div></RackCtx.Provider>
-            )}
+            {/* the module rack: a bar that follows the page, then the open modules in the user's order */}
+            <div className={`hw-rack flex flex-col gap-4 ${deckClosed.A || deckClosed.B ? "lg:col-span-2" : "lg:col-span-3"}`}>
+              <ModuleRack nodes={rackNodes} control={rack} onClose={layout.toggle} onAdd={() => setShowModulePicker(true)} top={(seen) => {
+                const jam = ["jambass", "jamvox", "jamsynth", "jambeat"], keys = ["drumlab", "voicechop", "bassslice", "otherslice"], on = (k: string) => modules[k];
+                return jam.some(on) ? <div hidden={!jam.some((k) => seen.includes(k))}><JamMacroBar engine={engine} /></div> : keys.some(on) && <JamKeysHost engine={engine} />;
+              }} />
+              <RhythmRunner engine={engine} />
+            </div>
 
             {/* optional video tool — toggled in Config (⚙) */}
             {showYouTube && <YouTubeDeck />}
@@ -1691,9 +1344,6 @@ const [showModulePicker, setShowModulePicker] = useState(false);
         )}</>)
       )}
 
-      <footer className="mt-6 text-center text-xs text-neutral-600">
-        MVP+ — prochaines étapes : synthé sur la chanson, sources Audius, séparation de stems.
-      </footer>
     </main>
   );
 }

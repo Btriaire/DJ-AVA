@@ -21,7 +21,7 @@ export type Compat = { level: "same" | "good" | "boost" | "clash" | "unknown"; l
 export function keyCompat(a?: string | null, b?: string | null): Compat {
   const x = parseCamelot(a);
   const y = parseCamelot(b);
-  if (!x || !y) return { level: "unknown", label: "tonalité ?", color: "#5b6472" };
+  if (!x || !y) return { level: "unknown", label: "tonalité ?", color: "#c3cad4" };
   const d = Math.min((x.n - y.n + 12) % 12, (y.n - x.n + 12) % 12);
   if (d === 0 && x.l === y.l) return { level: "same", label: "même tonalité", color: "#34d399" };
   if (d === 0) return { level: "good", label: "relative", color: "#34d399" };

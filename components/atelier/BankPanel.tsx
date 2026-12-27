@@ -7,12 +7,12 @@ import type { DJEngine } from "@/lib/audio/engine";
 import type { Previewer } from "@/lib/atelier/players";
 
 const STEM_NAMES: Record<string, string> = {
-  drums: "BATTERIE",
-  bass: "BASSE",
-  other: "AUTRES",
-  vocals: "VOIX",
-  guitar: "GUITARE",
-  piano: "PIANO",
+  drums: "Batterie",
+  bass: "Basse",
+  other: "Autres",
+  vocals: "Voix",
+  guitar: "Guitare",
+  piano: "Piano",
 };
 
 export function BankPanel({
@@ -144,7 +144,7 @@ export function BankPanel({
   return (
     <div className="hw-panel flex flex-col gap-2 p-3">
       <div className="flex items-center justify-between">
-        <h2 className="text-[10px] font-bold uppercase tracking-[0.25em] text-neutral-500">
+        <h2 className="hw-cap">
           Banque
         </h2>
         <span className="text-[10px] text-neutral-400">{filteredItems.length} sons</span>
@@ -152,32 +152,32 @@ export function BankPanel({
 
       <div className="flex flex-wrap gap-1.5">
         <button
-          className={`hw-btn px-2 py-1 text-[11px] font-bold ${kindFilter === "all" ? "hw-btn-on" : ""}`}
+          className={`hw-btn px-2 ${kindFilter === "all" ? "hw-btn-on" : ""}`}
           onClick={() => setKindFilter("all")}
           style={{ ["--led" as string]: color }}
         >
-          TOUT
+          Tout
         </button>
         <button
-          className={`hw-btn px-2 py-1 text-[11px] font-bold ${kindFilter === "sample" ? "hw-btn-on" : ""}`}
+          className={`hw-btn px-2 ${kindFilter === "sample" ? "hw-btn-on" : ""}`}
           onClick={() => setKindFilter("sample")}
           style={{ ["--led" as string]: color }}
         >
-          SAMPLES
+          Samples
         </button>
         <button
-          className={`hw-btn px-2 py-1 text-[11px] font-bold ${kindFilter === "stem" ? "hw-btn-on" : ""}`}
+          className={`hw-btn px-2 ${kindFilter === "stem" ? "hw-btn-on" : ""}`}
           onClick={() => setKindFilter("stem")}
           style={{ ["--led" as string]: color }}
         >
-          STEMS
+          Stems
         </button>
         <input
           type="text"
           placeholder="Rechercher..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="hw-btn px-2 py-1 text-[11px] font-bold flex-grow"
+          className="prep-input px-2 text-[12px] flex-grow"
         />
       </div>
 
@@ -201,11 +201,11 @@ export function BankPanel({
                   defaultValue={item.name}
                   onBlur={(e) => handleRename(item, e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-                  className="hw-btn px-2 py-1 text-[11px] font-bold w-full"
+                  className="prep-input px-2 text-[12px] w-full"
                 />
               </div>
               <span className="text-[10px] text-neutral-400">
-                {item.kind === "sample" ? "SAMPLE" : STEM_NAMES[item.stem || ""] || item.stem?.toUpperCase()}
+                {item.kind === "sample" ? "Sample" : STEM_NAMES[item.stem || ""] || item.stem?.toUpperCase()}
               </span>
               <span className="text-[10px] text-neutral-400">de {item.from}</span>
               <span className="text-[10px] text-neutral-400">{item.dur.toFixed(1)}s</span>
@@ -220,18 +220,18 @@ export function BankPanel({
                 defaultValue={item.tags}
                 onBlur={(e) => handleUpdateTags(item, e.target.value)}
                 placeholder="tags"
-                className="hw-btn px-2 py-1 text-[10px] font-bold"
+                className="prep-input px-2 text-[12px]"
               />
               <button
-                className="hw-btn px-2 py-1 text-[11px] font-bold"
+                className="hw-btn px-2"
                 onClick={() => handleOpen(item)}
                 title="Ouvrir ce son dans l&apos;éditeur de l&apos;atelier"
                 style={{ ["--led" as string]: color }}
               >
-                OUVRIR
+                Ouvrir
               </button>
               <button
-                className="hw-btn px-2 py-1 text-[11px] font-bold"
+                className="hw-btn px-2"
                 onClick={() => handlePlay(item)}
                 title="Écouter"
                 style={{ ["--led" as string]: color }}
@@ -239,46 +239,46 @@ export function BankPanel({
                 ▶
               </button>
               <button
-                className="hw-btn px-2 py-1 text-[11px] font-bold"
+                className="hw-btn px-2"
                 onClick={() => handleToKeys(item)}
                 title="Envoyer au clavier"
               >
-                CLAVIER
+                Clavier
               </button>
               <button
-                className="hw-btn px-2 py-1 text-[11px] font-bold"
+                className="hw-btn px-2"
                 onClick={() => handleToSampler(item)}
                 title="Le son devient jouable au clavier et aux pads du Super Sampler, par-dessus n'importe quel single"
               >
-                → SAMPLER
+                → Sampler
               </button>
               <button
-                className="hw-btn px-2 py-1 text-[11px] font-bold"
+                className="hw-btn px-2"
                 onClick={() => handleToDeck(item, "A")}
                 title="Charger comme un morceau sur la platine A"
               >
                 → A
               </button>
               <button
-                className="hw-btn px-2 py-1 text-[11px] font-bold"
+                className="hw-btn px-2"
                 onClick={() => handleToDeck(item, "B")}
                 title="Charger comme un morceau sur la platine B"
               >
                 → B
               </button>
               <button
-                className="hw-btn px-2 py-1 text-[11px] font-bold"
+                className="hw-btn px-2"
                 onClick={() => handleDownload(item)}
                 title="Télécharger en WAV"
               >
-                ⤓ WAV
+                WAV
               </button>
-              <button
-                className={`hw-btn px-2 py-1 text-[11px] font-bold ${confirmDelete === item.id ? "text-red-500" : ""}`}
+              <button data-danger={confirmDelete === item.id || undefined}
+                className={`hw-btn px-2`}
                 onClick={() => handleDelete(item)}
                 title="Supprimer"
               >
-                {confirmDelete === item.id ? "SÛR ?" : "✕"}
+                {confirmDelete === item.id ? "Sûr ?" : "×"}
               </button>
             </div>
           ))}

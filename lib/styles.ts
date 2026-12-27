@@ -136,8 +136,6 @@ export const CALM_COLLECTIONS: Collection[] = [
     songs: [s("Hania Rani", "Esja"), s("Nils Frahm", "Says"), s("Ólafur Arnalds", "Saman"), s("Poppy Ackroyd", "Sinking"), s("Max Richter", "Vladimir's Blues"), s("Dustin O'Halloran", "Opus 55"), s("Chilly Gonzales", "Gogol"), s("Ludovico Einaudi", "I Giorni"), s("Yiruma", "Maybe"), s("Arvo Pärt", "Spiegel im Spiegel")],
   },
 ];
-
-export const findStyle = (key: string): Style | undefined => STYLES.find((x) => x.key === key);
 export const findCollection = (name: string): Collection | undefined => [...COLLECTIONS, ...ZEN_COLLECTIONS, ...CALM_COLLECTIONS].find((c) => c.label.toLowerCase() === name.trim().toLowerCase());
 
 // `count` songs of the collection, moving along the list on every call (`offset`): "Autre" and "Régénérer" get other songs

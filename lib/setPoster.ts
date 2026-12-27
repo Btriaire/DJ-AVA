@@ -92,7 +92,7 @@ export const LOOKS: Look[] = [
 function fitLines(g: CanvasRenderingContext2D, text: string, maxW: number): { lines: string[]; size: number } {
   const words = text.split(/\s+/).filter(Boolean);
   for (let size = 64; size >= 22; size -= 2) {
-    g.font = `900 ${size}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+    g.font = `900 ${size}px "Helvetica Neue", Arial, sans-serif`;
     const lines: string[] = [];
     let cur = "";
     let ok = true;
@@ -108,7 +108,7 @@ function fitLines(g: CanvasRenderingContext2D, text: string, maxW: number): { li
     if (cur) lines.push(cur);
     if (ok && lines.length <= 3) return { lines, size };
   }
-  g.font = `900 22px system-ui, sans-serif`;
+  g.font = `700 22px "Helvetica Neue", Arial, sans-serif`;
   return { lines: [text.slice(0, 40)], size: 22 };
 }
 
@@ -128,7 +128,7 @@ export function drawPoster(lookKey: string, name: string, subtitle: string, side
   const top = look.key === "vinyl" || look.key === "sunset" ? 40 + size : SIDE - 64 - lineH * (lines.length - 1);
   lines.forEach((l, i) => g.fillText(l, left, top + i * lineH));
   g.shadowBlur = 0;
-  g.font = `700 15px system-ui, sans-serif`;
+  g.font = `700 15px "Helvetica Neue", Arial, sans-serif`;
   g.fillStyle = sub;
   g.fillText(subtitle, left, top + (lines.length - 1) * lineH + 30);
   return c.toDataURL("image/jpeg", 0.85);

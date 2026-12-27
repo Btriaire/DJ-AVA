@@ -4,7 +4,7 @@ import type { EqView } from "@/lib/audio/Rack";
 import { EQ_FREQS } from "@/lib/audio/Rack";
 import { EQ_PRESETS, presetGains } from "@/lib/audio/eqPresets";
 import { GESTURES, MOVES, type EqLab, balanceCurve, makeRoomCurve, matchCurve, unmaskCurve } from "@/lib/audio/eqLab";
-import { Knob } from "./Knob";
+import { HwKnob as Knob } from "./hw/HwKnob";
 
 export function EqLabControls({ lab, curve, otherView, spectra, prepared, stemNames, color, flashLcd, onChanged }: { lab: EqLab; curve: number; otherView: EqView | null; spectra: (c: (number | "other")[]) => Promise<number[][]>; prepared: boolean; stemNames: string[]; color: string; flashLcd: (t: string) => void; onChanged: () => void }) {
   const [bars, setBars] = useState(4);
@@ -13,7 +13,6 @@ export function EqLabControls({ lab, curve, otherView, spectra, prepared, stemNa
   const [heldGroup, setHeldGroup] = useState<string | null>(null);
   const ls = lab.loopState(curve);
 
-  const btn = (on: boolean) => on ? { background: color, color: "#0a0a0a" } : { background: "rgba(255,255,255,0.08)", color: "#d4d4d4" };
 
   const run = async (name: string, fn: () => Promise<number[] | null>) => {
     setBusy(name);
@@ -32,7 +31,7 @@ export function EqLabControls({ lab, curve, otherView, spectra, prepared, stemNa
   return (
     <div className="flex flex-col gap-2 rounded p-2 ring-1 ring-neutral-800">
       <div className="flex flex-wrap items-center gap-1">
-        <span className="w-20 shrink-0 text-[9px] font-bold uppercase tracking-wider text-neutral-400" title="Un bouton bouge les 15 bandes d’un coup">Gestes</span>
+        <span className="hw-cap w-[98px] shrink-0" title="Un bouton bouge les 15 bandes d’un coup">Gestes</span>
         {GESTURES.map(g => (
           <div key={g.id} title={g.title}>
             <Knob
@@ -43,7 +42,6 @@ export function EqLabControls({ lab, curve, otherView, spectra, prepared, stemNa
               defaultValue={0}
               size={40}
               color={color}
-              led
               format={v => `${v > 0 ? "+" : ""}${Math.round(v * 100)}%`}
               onChange={v => { lab.setGesture(curve, g.id, v); flashLcd(`${g.label.toUpperCase()} ${Math.round(v * 100)}%`); onChanged(); }}
             />
@@ -51,10 +49,10 @@ export function EqLabControls({ lab, curve, otherView, spectra, prepared, stemNa
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-1">
-        <span className="w-20 shrink-0 text-[9px] font-bold uppercase tracking-wider text-neutral-400" title={prepared ? "Analyse du morceau prête : calcul instantané sur tout le morceau" : "Morceau pas encore analysé : l’EQ écoute 1,5 s"}>Intelligent{prepared ? " ·" : ""}</span>
+        <span className="hw-cap w-[98px] shrink-0" title={prepared ? "Analyse du morceau prête : calcul instantané sur tout le morceau" : "Morceau pas encore analysé : l’EQ écoute 1,5 s"}>Intelligent{prepared ? " ·" : ""}</span>
         <button
-          className="rounded px-2 py-1 text-[10px] font-bold disabled:opacity-40"
-          style={btn(false)}
+          className="hw-btn px-2"
+         
           disabled={busy !== null}
           onClick={() => run("Équilibrer", async () => {
             const [e] = await spectra([curve]);
@@ -65,8 +63,8 @@ export function EqLabControls({ lab, curve, otherView, spectra, prepared, stemNa
           {busy === "Équilibrer" ? (prepared ? "Calcul…" : "J’écoute…") : "Équilibrer"}
         </button>
         <button
-          className="rounded px-2 py-1 text-[10px] font-bold disabled:opacity-40"
-          style={btn(false)}
+          className="hw-btn px-2"
+         
           disabled={busy !== null || !otherView}
           onClick={() => run("Copier l’autre deck", async () => {
             const [self, other] = await spectra([curve, "other"]);
@@ -77,8 +75,8 @@ export function EqLabControls({ lab, curve, otherView, spectra, prepared, stemNa
           {busy === "Copier l’autre deck" ? "J’écoute…" : "Copier l’autre deck"}
         </button>
         <button
-          className="rounded px-2 py-1 text-[10px] font-bold disabled:opacity-40"
-          style={btn(false)}
+          className="hw-btn px-2"
+         
           disabled={busy !== null || !otherView}
           onClick={() => run("Place à l’autre deck", async () => {
             const [self, other] = await spectra([curve, "other"]);
@@ -91,8 +89,8 @@ export function EqLabControls({ lab, curve, otherView, spectra, prepared, stemNa
         </button>
         {curve >= 0 && stemNames[curve] !== "vocals" && stemNames.includes("vocals") && (
           <button
-            className="rounded px-2 py-1 text-[10px] font-bold disabled:opacity-40"
-            style={btn(false)}
+            className="hw-btn px-2"
+           
             disabled={busy !== null}
             onClick={() => run("Dégager la voix", async () => {
               const [focus, self] = await spectra([stemNames.indexOf("vocals"), curve]);
@@ -107,14 +105,14 @@ export function EqLabControls({ lab, curve, otherView, spectra, prepared, stemNa
         )}
       </div>
       <div className="flex flex-wrap items-center gap-1">
-        <span className="w-20 shrink-0 text-[9px] font-bold uppercase tracking-wider text-neutral-400">
+        <span className="hw-cap w-[98px] shrink-0">
           Durée
         </span>
         {[1, 2, 4, 8, 16].map(n => (
           <button
             key={n}
-            className="rounded px-2 py-1 text-[10px] font-bold disabled:opacity-40"
-            style={btn(bars === n)}
+            className={`hw-btn px-2 ${bars === n ? "hw-btn-on" : ""}`}
+            aria-pressed={bars === n}
             onClick={() => setBars(n)}
             title="Durée des mouvements, des morphings et de la boucle, en mesures"
           >
@@ -123,14 +121,14 @@ export function EqLabControls({ lab, curve, otherView, spectra, prepared, stemNa
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-1">
-        <span className="w-20 shrink-0 text-[9px] font-bold uppercase tracking-wider text-neutral-400">
+        <span className="hw-cap w-[98px] shrink-0">
           Mouvements
         </span>
         {MOVES.map(m => (
           <button
             key={m.id}
-            className="rounded px-2 py-1 text-[10px] font-bold disabled:opacity-40"
-            style={btn(lab.moving(curve) === m.id)}
+            className={`hw-btn px-2 ${lab.moving(curve) === m.id ? "hw-btn-on" : ""}`}
+            aria-pressed={lab.moving(curve) === m.id}
             onClick={() => {
               if (lab.moving(curve) === m.id) {
                 lab.stopMove(curve);
@@ -148,11 +146,11 @@ export function EqLabControls({ lab, curve, otherView, spectra, prepared, stemNa
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-1">
-        <span className="w-20 shrink-0 text-[9px] font-bold uppercase tracking-wider text-neutral-400">
+        <span className="hw-cap w-[98px] shrink-0">
           Morphing
         </span>
         <select
-          className="rounded bg-neutral-900 px-1 py-1 text-[10px] text-neutral-200"
+          className="hw-btn px-1"
           aria-label="Courbe d’arrivée du morphing"
           value=""
           onChange={e => {
@@ -176,12 +174,12 @@ export function EqLabControls({ lab, curve, otherView, spectra, prepared, stemNa
         </span>
       </div>
       <div className="flex flex-wrap items-center gap-1">
-        <span className="w-20 shrink-0 text-[9px] font-bold uppercase tracking-wider text-neutral-400">
+        <span className="hw-cap w-[98px] shrink-0">
           Boucle
         </span>
         <button
-          className="rounded px-2 py-1 text-[10px] font-bold disabled:opacity-40"
-          style={btn(ls !== "off")}
+          className={`hw-btn px-2 ${ls !== "off" ? "hw-btn-on" : ""}`}
+          aria-pressed={ls !== "off"}
           onClick={() => {
             if (ls === "off") {
               lab.record(curve, bars);
@@ -192,28 +190,28 @@ export function EqLabControls({ lab, curve, otherView, spectra, prepared, stemNa
           }}
           title="Enregistre tes gestes sur la durée choisie, puis les rejoue en boucle calée sur les mesures"
         >
-          {ls === "off" ? "REC" : ls === "armed" ? "ATTEND LA MESURE" : ls === "rec" ? "ENREGISTRE…" : "STOP BOUCLE"}
+          {ls === "off" ? "REC" : ls === "armed" ? "Attend la mesure" : ls === "rec" ? "Enregistre…" : "Stop boucle"}
         </button>
         <span className="text-[10px] text-neutral-400">
           bouge les bandes ou les gestes pendant l’enregistrement
         </span>
       </div>
       <div className="flex flex-wrap items-center gap-1">
-        <span className="w-20 shrink-0 text-[9px] font-bold uppercase tracking-wider text-neutral-400" title="Tiens appuyé pour couper, comme une table de mixage">
+        <span className="hw-cap w-[98px] shrink-0" title="Tiens appuyé pour couper, comme une table de mixage">
           Coupures
         </span>
-        {["LOW", "MID", "HIGH"].map(group => (
+        {["Grave", "Médium", "Aigu"].map(group => (
           <button
             key={group}
-            className="rounded px-2 py-1 text-[10px] font-bold disabled:opacity-40 select-none touch-none"
-            style={btn(!!held && heldGroup === group)}
+            className={`hw-btn px-2 select-none touch-none ${!!held && heldGroup === group ? "hw-btn-on" : ""}`}
+            aria-pressed={!!held && heldGroup === group}
             onPointerDown={() => {
               const saved = lab.read(curve);
               setHeld(saved);
               setHeldGroup(group);
               lab.apply(curve, saved.map((g, i) => {
-                const inGroup = group === "LOW" ? EQ_FREQS[i] <= 250 :
-                                group === "MID" ? EQ_FREQS[i] >= 400 && EQ_FREQS[i] <= 2500 :
+                const inGroup = group === "Grave" ? EQ_FREQS[i] <= 250 :
+                                group === "Médium" ? EQ_FREQS[i] >= 400 && EQ_FREQS[i] <= 2500 :
                                 EQ_FREQS[i] >= 4000;
                 return inGroup ? -18 : g;
               }));

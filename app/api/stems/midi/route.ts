@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { hashBytes, isModel, StemModel } from "@/lib/stems";
-import { ensureMidi, isMidiCached, prefetchMidi, readMidi } from "@/lib/stemsMidi";
+import { ensureMidi, isMidiCached, midiError, prefetchMidi, readMidi } from "@/lib/stemsMidi";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,6 +11,14 @@ export async function GET(req: NextRequest) {
   const hash = req.nextUrl.searchParams.get("hash") || "";
   const modelParam = req.nextUrl.searchParams.get("model") || "htdemucs";
   const model: StemModel = isModel(modelParam) ? modelParam : "htdemucs";
+  const searchParams = req.nextUrl.searchParams;
+  if (searchParams.get("probe") === "1") {
+    if (!hash.match(/^[0-9a-f]{8,64}$/)) {
+      return NextResponse.json({ error: "bad request" }, { status: 400 });
+    }
+    const cached = isMidiCached(hash, model);
+    return NextResponse.json({ cached, error: cached ? null : midiError(hash, model) });
+  }
   if (!hash || !isMidiCached(hash, model)) {
     return NextResponse.json({ error: "not ready" }, { status: 404 });
   }

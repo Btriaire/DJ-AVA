@@ -1,9 +1,9 @@
 // The brain of the 15-band EQ Lab: gestures that move every band at once, linked bands,
 // curves suggested from the live spectrum, and tempo-synced movements, morphs and loops.
 import { EQ_FREQS, type EqView } from "./Rack";
+import { clamp } from "../mathUtil";
 
 export const N = EQ_FREQS.length;
-const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const oct = (f: number) => Math.log2(f / 1000); // octaves from 1 kHz
 const mean = (a: number[]) => a.reduce((s, v) => s + v, 0) / a.length;
 const smooth3 = (a: number[]) => a.map((_, i) => mean(a.slice(Math.max(0, i - 1), Math.min(N, i + 2))));

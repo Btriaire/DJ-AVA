@@ -1,7 +1,4 @@
-function clamp(v: number, lo: number, hi: number): number {
-  return Math.min(hi, Math.max(lo, v));
-}
-
+import { clamp } from "../mathUtil";
 export type AmbienceSampleName = 'rain' | 'wind' | 'bowlStrike' | 'bowlSing';
 
 export interface AmbienceSample {
@@ -172,7 +169,6 @@ export function sampleSelfCheck(): string[] {
   const errors: string[] = [];
 
   const sampleRate = 48000;
-  const duration = 16384 / sampleRate;
   const t = new Float32Array(16384);
   for (let i = 0; i < 16384; i++) {
     t[i] = 0.5 * Math.sin(2 * Math.PI * 220 * i / sampleRate);

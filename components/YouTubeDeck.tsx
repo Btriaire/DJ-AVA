@@ -138,13 +138,13 @@ export function YouTubeDeck() {
     <div className="hw-panel flex flex-col gap-3 p-4 lg:col-span-3">
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-black tracking-tight">
-          <span className="hw-led text-red-400">YOUTUBE</span>{" "}
-          <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-neutral-500">
+          <span className="text-bad">YouTube</span>{" "}
+          <span className="hw-cap">
             lecture simple
           </span>
         </h2>
-        <span className="rounded bg-amber-500/15 px-2 py-0.5 text-[10px] text-amber-300">
-          ⚠ hors mixeur / effets (limitation YouTube)
+        <span className="rounded bg-warn/15 px-2 py-0.5 text-[10px] text-warn">
+          hors mixeur / effets (limitation YouTube)
         </span>
       </div>
 
@@ -160,12 +160,12 @@ export function YouTubeDeck() {
               onChange={(e) => setUrl(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && load()}
               placeholder="Colle un lien YouTube (ou un ID vidéo)…"
-              className="flex-1 rounded bg-neutral-800 px-3 py-2 text-sm outline-none ring-1 ring-neutral-700 focus:ring-red-500"
+              className="prep-input px-2 text-[12px] flex-1"
             />
             <button
               onClick={load}
-              className="hw-btn hw-btn-on px-4 py-2 text-sm"
-              style={{ ["--led" as string]: "#ef4444" }}
+              className="hw-btn hw-btn-on px-4"
+              style={{ ["--led" as string]: "var(--sk-bad)" }}
             >
               Charger
             </button>
@@ -175,13 +175,13 @@ export function YouTubeDeck() {
             <button
               onClick={toggle}
               disabled={!hasPlayer}
-              className="hw-btn px-4 py-2 text-sm text-red-300 disabled:opacity-40"
-              style={{ ["--led" as string]: "#ef4444" }}
+              className="hw-btn px-4"
+              style={{ ["--led" as string]: "var(--sk-bad)" }}
             >
-              {playing ? "❚❚ Pause" : "▶ Play"}
+              {playing ? "Pause" : "Lire"}
             </button>
             <div className="flex flex-1 items-center gap-2">
-              <span className="text-[10px] uppercase text-neutral-500">Volume</span>
+              <span className="hw-cap">Volume</span>
               <input
                 type="range"
                 min={0}
@@ -192,7 +192,7 @@ export function YouTubeDeck() {
                   setVol(v);
                   playerRef.current?.setVolume(v);
                 }}
-                className="dj-fader flex-1"
+                aria-label="Volume YouTube" className="dj-fader fd-alu flex-1"
               />
             </div>
           </div>
@@ -201,11 +201,10 @@ export function YouTubeDeck() {
           <button
             onClick={convertCurrent}
             disabled={!currentId}
-            className="hw-btn px-3 py-2 text-xs text-amber-300 disabled:opacity-40"
-            style={{ ["--led" as string]: "#ffcc00" }}
+            className="hw-btn px-3"
             title="Télécharge l'audio de la vidéo en cours en MP3"
           >
-            {converting ? "conversion en cours…" : "⤓ Convertir cette vidéo en MP3"}
+            {converting ? "conversion en cours…" : "Convertir cette vidéo en MP3"}
           </button>
 
           <p className="text-[10px] text-neutral-600">

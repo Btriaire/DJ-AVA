@@ -70,7 +70,7 @@ const dup = ["Daft Punk - Get Lucky (Official Audio) ft. Pharrell", "Daft Punk -
 assert.equal(composeShows(dup, { ...advanced, soloSets: false, durationMin: 0 }, 0)[0].trackIds.length, 5, "the duplicate upload is dropped, the remix kept");
 // kinds of recording: each search keeps only titles of the wanted kind
 const kinds = [yt("k1", "Daft Punk - Around The World (Official Audio)"), yt("k2", "Daft Punk - Around The World (Live at Coachella)"), yt("k3", "Daft Punk - Around The World (Instrumental)"), yt("k4", "Daft Punk - Around The World (Acapella)"), yt("k5", "Daft Punk - Around The World (Karaoke Instrumental)"), yt("k6", "Daft Punk - Around The World (Acoustic Version)")];
-const ids = (content: "studio" | "live" | "instrumental" | "acapella" | "acoustic") => pickCandidates(kinds.map((k, i) => ({ ...k, title: k.title + " " + "x".repeat(0), id: k.id })), "Daft Punk", 9, new Set(), { content }).map((r) => r.id);
+const ids = (content: "studio" | "live" | "instrumental" | "acapella" | "acoustic") => pickCandidates(kinds.map((k) => ({ ...k, title: k.title + " " + "x".repeat(0), id: k.id })), "Daft Punk", 9, new Set(), { content }).map((r) => r.id);
 assert.deepEqual(ids("studio").sort(), ["k1"]);
 assert.deepEqual(ids("live"), ["k2"]);
 assert.deepEqual(ids("instrumental"), ["k3"], "karaoke is not an instrumental");

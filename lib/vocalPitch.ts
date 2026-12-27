@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { homedir } from "node:os";
+import { heavy } from "@/lib/heavyLane";
 import { stemPath } from "@/lib/stems";
 import type { StemModel, StemOpts } from "@/lib/stems";
 
@@ -30,7 +31,8 @@ export async function analyseVocalPitch(
   hash: string,
   model: StemModel,
   opts?: StemOpts,
-  force = false
+  force = false,
+  first = false // someone is waiting for it
 ): Promise<VocalPitch | null> {
   const vocalsPath = stemPath(hash, model, "vocals", opts);
   const cachePath = join(dirname(vocalsPath), CACHE_FILE);
@@ -50,7 +52,7 @@ export async function analyseVocalPitch(
     const args = [script, vocalsPath];
     if (otherPath) args.push(otherPath);
 
-    const result = await new Promise<string>((resolve, reject) => {
+    const result = await heavy(`pitch ${vocalsPath}`, () => new Promise<string>((resolve, reject) => {
       const child = spawn("nice", ["-n", "19", python, ...args], { timeout: TIMEOUT_MS });
 
       let stdout = "";
@@ -67,7 +69,7 @@ export async function analyseVocalPitch(
         child.kill();
         reject(new Error("Python script timeout"));
       });
-    });
+    }), first);
 
     const data: VocalPitch = JSON.parse(result);
     if (data.version !== 1) return null;
@@ -129,33 +131,15 @@ export function camelot(k: KeyInfo): string {
   return CAMEROT_MAP[keyStr] || "1B"; // Default to C maj if not found
 }
 
-export function keyDistance(a: KeyInfo, b: KeyInfo): number {
-  const aCamelot = camelot(a);
-  const bCamelot = camelot(b);
-
-  if (aCamelot === bCamelot) return 0;
-
-  const aNum = parseInt(aCamelot.slice(0, -1));
-  const bNum = parseInt(bCamelot.slice(0, -1));
-  const aMode = aCamelot.slice(-1);
-  const bMode = bCamelot.slice(-1);
-
-  const numDiff = Math.min(Math.abs(aNum - bNum), 12 - Math.abs(aNum - bNum));
-  const modeDiff = aMode !== bMode ? 1 : 0;
-
-  return Math.min(numDiff + modeDiff, 6);
-}
-
 // songs prepared before the voice map existed get it once, in the background, one at a time
-let backfill: Promise<unknown> = Promise.resolve();
 export function backfillVocalPitch(hash: string, model: StemModel, opts?: StemOpts): void {
   if (readVocalPitch(hash, model, opts)) return;
-  backfill = backfill.then(() => analyseVocalPitch(hash, model, opts)).catch(() => undefined);
+  void analyseVocalPitch(hash, model, opts);
 }
 
 // songs analysed with an older version are redone once, in the background, one at a time
 export function upgradeVocalPitch(hash: string, model: StemModel, opts?: StemOpts): void {
   const cur = readVocalPitch(hash, model, opts);
   if (!cur || cur.rev === PITCH_REV) return;
-  backfill = backfill.then(() => analyseVocalPitch(hash, model, opts, true)).catch(() => undefined);
+  void analyseVocalPitch(hash, model, opts, true);
 }
