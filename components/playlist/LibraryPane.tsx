@@ -91,6 +91,21 @@ export function LibraryPane({
   const [confirm, setConfirm] = useState<string | null>(null);
   const [showMaintenance, setShowMaintenance] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
+  const [coverGrid, setCoverGrid] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("djsynth.sets.libCoverGrid.v1") !== "0";
+    } catch {
+      return true;
+    }
+  });
+  const toggleCoverGrid = (next: boolean) => {
+    setCoverGrid(next);
+    try {
+      localStorage.setItem("djsynth.sets.libCoverGrid.v1", next ? "1" : "0");
+    } catch {
+      /* ignore */
+    }
+  };
   const [smart, setSmart] = useState<SmartCollection | null>(null);
   const [newTags, setNewTags] = useState("");
   const [now] = useState(() => Date.now());
@@ -346,6 +361,10 @@ export function LibraryPane({
               >
                 Filtres{(theme ? 1 : 0) + (group ? 1 : 0) + (smart ? 1 : 0) > 0 ? ` (${(theme ? 1 : 0) + (group ? 1 : 0) + (smart ? 1 : 0)})` : ""}
               </button>
+              <div className="prep-seg inline-flex shrink-0" role="group" aria-label="Affichage bibliothèque">
+                <button type="button" className="px-2 text-[11px] font-bold" aria-pressed={coverGrid} onClick={() => toggleCoverGrid(true)}>Pochettes</button>
+                <button type="button" className="px-2 text-[11px] font-bold" aria-pressed={!coverGrid} onClick={() => toggleCoverGrid(false)}>Liste</button>
+              </div>
               <button
                 type="button"
                 className="hw-go flex shrink-0 items-center gap-1 px-2.5 text-xs"
@@ -488,8 +507,8 @@ export function LibraryPane({
             <span className="ml-auto tabular-nums">{visible.length} / {tracks.length} titres</span>
           </div>
 
-          {/* List */}
-          <ul className="flex flex-col gap-0.5 p-2 pt-0 lg:max-h-[62vh] lg:overflow-y-auto" aria-label="Titres de la bibliothèque">
+          {/* List or Explorer-style Cover Grid */}
+          <ul className={coverGrid && visible.length > 0 ? "pl-lib-grid p-2 pt-0 lg:max-h-[62vh] lg:overflow-y-auto" : "flex flex-col gap-0.5 p-2 pt-0 lg:max-h-[62vh] lg:overflow-y-auto"} aria-label="Titres de la bibliothèque">
             {tracks.length === 0 ? (
               <li className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-line px-4 py-8 text-center text-neutral-500">
                 <Icon name="crate" size={32} />
@@ -509,6 +528,75 @@ export function LibraryPane({
                   </button>
                 )}
               </li>
+            ) : coverGrid ? (
+              visible.map((t) => (
+                <li
+                  key={t.id}
+                  className="pl-cover-card hw-panel flex cursor-grab flex-col gap-2 p-2 active:cursor-grabbing"
+                  data-checked={selected.has(t.id)}
+                  draggable
+                  title={activeSetName !== null && !inSet.has(t.id) ? `Double-clic ou glisser pour ajouter à « ${activeSetName} »` : t.name}
+                  onDoubleClick={() => {
+                    if (activeSetName !== null && !inSet.has(t.id)) onAdd([t.id]);
+                  }}
+                  onDragStart={(e) => handleDragStart(e, t.id, t.name)}
+                  onDragEnd={endDrag}
+                >
+                  <div className="relative w-full">
+                    <Cover art={t.art} name={t.name} camelot={t.camelot} fill rounded={8} />
+                    <input
+                      type="checkbox"
+                      className="absolute left-1.5 top-1.5 h-4 w-4 cursor-pointer accent-cyan-400"
+                      checked={selected.has(t.id)}
+                      onChange={() => toggleSelect(t.id)}
+                      aria-label={`Sélectionner ${t.name}`}
+                    />
+                    {inSet.has(t.id) && (
+                      <span className="absolute right-1.5 top-1.5 rounded bg-emerald-500/90 px-1.5 py-0.5 text-[10px] font-bold text-black">
+                        Dans le set
+                      </span>
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="line-clamp-2 text-[12px] font-bold leading-snug text-neutral-100" title={t.name}>
+                      {t.name}
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-1 text-[10px]">
+                      <BpmChip bpm={t.bpm} estimated={t.bpmEstimated} />
+                      <KeyChip camelot={t.camelot} />
+                      <StemPill info={stemOf(t.id)} onPrepare={() => onPrepareStems(t.id)} />
+                    </div>
+                  </div>
+                  <div className="mt-auto flex items-center justify-between gap-1 border-t border-line pt-1.5">
+                    <div className="flex items-center gap-1">
+                      {(["A", "B"] as const).map((side) => (
+                        <button
+                          key={side}
+                          type="button"
+                          className="hw-flat font-mono text-[10px] font-bold"
+                          style={{ color: DECK_COLOR[side] }}
+                          disabled={busyKey === t.id + side}
+                          onClick={() => onLoad(t.id, side)}
+                          title={`Charger sur le deck ${side}`}
+                        >
+                          {busyKey === t.id + side ? "…" : side}
+                        </button>
+                      ))}
+                    </div>
+                    {activeSetName !== null && !inSet.has(t.id) && (
+                      <button
+                        type="button"
+                        className="hw-go flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold"
+                        onClick={() => onAdd([t.id])}
+                        title={`Ajouter à « ${activeSetName} »`}
+                      >
+                        <Icon name="plus" size={10} />
+                        Set
+                      </button>
+                    )}
+                  </div>
+                </li>
+              ))
             ) : (
               visible.map(t => (
                 <li key={t.id}>
@@ -532,7 +620,7 @@ export function LibraryPane({
                         aria-label={`Sélectionner ${t.name}`}
                       />
                     </label>
-                    <Cover art={t.art} name={t.name} camelot={t.camelot} size={68} rounded={8} />
+                    <Cover art={t.art} name={t.name} camelot={t.camelot} size={84} rounded={10} />
 
                     <div className="min-w-0 flex-1 basis-[150px]">
                       <div className="truncate text-[13px] font-semibold text-neutral-100" title={t.name}>

@@ -252,6 +252,7 @@ export interface CopilotPlan {
   explanation: string;
   style: StyleGuide;
   blendStyle?: StyleGuide;
+  soloArtist?: string;
   artists: string[];
   durationMin: number;
   djSummary: string;
@@ -271,6 +272,11 @@ const MOMENT_STYLES: Record<Exclude<CopilotMoment, "library">, string[]> = {
   dinner: ["jazz", "pop-fr", "deep"],
   focus: ["calm", "zen", "deep"],
   retro: ["80s", "disco-funk", "rock"],
+};
+
+const hasWord = (haystack: string, needle: string): boolean => {
+  const esc = needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?:^|[^a-z0-9])${esc}(?:$|[^a-z0-9])`).test(haystack);
 };
 
 const STYLE_WORDS = new Set(
@@ -341,6 +347,7 @@ export function copilotRecommend(
   }
 
   let namedArtist: string | undefined;
+  let matchedArtistGuide: StyleGuide | undefined;
   const aMatch = input.match(/(?:comme|style|avec|fa[cç]on)\s+([A-Za-zÀ-ÖØ-öø-ÿ0-9.&'\-\s]{2,36})/i);
   if (aMatch) {
     const cleaned = aMatch[1]
@@ -349,6 +356,42 @@ export function copilotRecommend(
       .trim();
     if (cleaned.length >= 2 && !STYLE_WORDS.has(norm(cleaned))) {
       namedArtist = cleaned;
+    }
+  }
+
+  // Direct artist detection (e.g., user simply types "Depeche Mode", "Daft Punk", "Fred again" without "comme")
+  if (!namedArtist && nInput.length >= 2) {
+    const stripped = input
+      .replace(/\d+\s*(h(?:\s*\d{1,2})?|min|bpm)/gi, "")
+      .replace(/\b(radio|mix|set|soiree|soirée|musique|music|sans parole|instrumental|plus|club|doux)\b/gi, "")
+      .trim();
+    const nStripped = norm(stripped);
+    // 1. Check known artists across all Style Guides
+    for (const g of STYLE_GUIDES) {
+      for (const a of g.artists) {
+        const na = norm(a);
+        if (nInput.includes(na) || (nStripped.length >= 3 && na.includes(nStripped))) {
+          namedArtist = a;
+          matchedArtistGuide = g;
+          break;
+        }
+      }
+      if (namedArtist) break;
+    }
+    // 2. Check user's library artists
+    if (!namedArtist && opts?.libraryArtists?.length && nStripped.length >= 2) {
+      const libHit = opts.libraryArtists.find((a) => {
+        const na = norm(a);
+        return nInput.includes(na) || na.includes(nStripped);
+      });
+      if (libHit) namedArtist = libHit;
+    }
+    // 3. Any other non-style query typed by the user IS treated directly as an artist name!
+    if (!namedArtist && nStripped.length >= 2 && !STYLE_WORDS.has(nStripped)) {
+      const hasAnyStyleKw = STYLE_GUIDES.some((g) => g.keywords.some((kw) => hasWord(nInput, norm(kw))) || hasWord(nInput, norm(g.label)));
+      if (!hasAnyStyleKw) {
+        namedArtist = stripped.replace(/\s+/g, " ").trim();
+      }
     }
   }
 
@@ -378,9 +421,9 @@ export function copilotRecommend(
     let kwScore = 0;
     for (const kw of g.keywords) {
       const nk = norm(kw);
-      if (nInput.includes(nk)) kwScore += nk.length >= 5 ? 3 : 2;
+      if (hasWord(nInput, nk)) kwScore += nk.length >= 5 ? 3 : 2;
     }
-    if (nInput.includes(norm(g.label))) kwScore += 4;
+    if (hasWord(nInput, norm(g.label))) kwScore += 4;
     let score = kwScore;
     if (opts?.moment && opts.moment !== "library") {
       const prefList = MOMENT_STYLES[opts.moment];
@@ -409,18 +452,19 @@ export function copilotRecommend(
     return blended;
   }
 
-  const g = top1.guide;
-  const isGentle = g.mode === "zen" || g.mode === "calm";
+  const g = matchedArtistGuide ?? top1.guide;
+  const isGentle = !namedArtist && (g.mode === "zen" || g.mode === "calm");
   const artists = namedArtist
     ? [namedArtist, ...g.artists.filter((a) => a.toLowerCase() !== namedArtist!.toLowerCase()).slice(0, 4)]
     : g.artists.slice(0, 5);
 
   return {
-    title: namedArtist ? `Esprit ${namedArtist}` : g.label,
+    title: namedArtist ? `Radio ${namedArtist}` : g.label,
     explanation: namedArtist
-      ? `Radio construite autour de ${namedArtist} dans un univers ${g.label} (${g.bpmRange}).`
+      ? `Radio centrée sur ${namedArtist}${matchedArtistGuide ? ` (${g.label} · ${g.bpmRange})` : ""}. Tu peux lancer 100 % ${namedArtist} ou avec artistes proches.`
       : `${g.label} (${g.bpmRange}) : ${g.signature}`,
     style: g,
+    soloArtist: namedArtist,
     artists,
     durationMin,
     djSummary: isGentle
@@ -458,6 +502,12 @@ export function selfTest(): void {
 
   const p3 = copilotRecommend("Comme Depeche Mode mais plus club");
   assert(p3.artists[0] === "Depeche Mode", `named artist got ${p3.artists[0]}`);
+
+  const pDirect = copilotRecommend("Depeche Mode");
+  assert(pDirect.artists[0] === "Depeche Mode" && pDirect.soloArtist === "Depeche Mode" && pDirect.style.key === "80s", `direct artist got ${pDirect.artists[0]} / ${pDirect.style.key}`);
+
+  const pUnknown = copilotRecommend("Fred again");
+  assert(pUnknown.artists[0] === "Fred again" && pUnknown.soloArtist === "Fred again", `unknown direct artist got ${pUnknown.artists[0]}`);
 
   const p4 = copilotRecommend("", { moment: "focus" });
   assert((p4.style.key === "calm" || p4.style.key === "zen") && p4.prefsPatch.analysis === "none", "focus calm/zen");

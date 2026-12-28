@@ -897,6 +897,64 @@ export function renameShow(key: string, name: string) {
   emit({ shows: state.shows.map((s) => (s.key === key ? { ...s, name: clean } : s)), savedShows: saved });
 }
 
+// Keep or drop a searched radio item (updates composed shows live)
+export function curateRadioItem(itemKey: string, action: "keep" | "drop") {
+  const item = state.items.find((i) => i.key === itemKey);
+  if (!item) return;
+  const saved = { ...state.savedShows };
+  if (action === "drop") {
+    const nextShows = state.shows.map((s) => {
+      if (!s.trackIds.includes(item.trackId)) return s;
+      delete saved[s.key];
+      const ids = s.trackIds.filter((id) => id !== item.trackId);
+      return { ...s, trackIds: ids, plan: planMix(tracksOfShow(ids), s.arc, state.prefs ? djFor(state.prefs) : DEFAULT_DJ, s.plan) };
+    });
+    emit({
+      items: state.items.filter((i) => i.key !== itemKey),
+      shows: nextShows,
+      savedShows: saved,
+    });
+  } else if (state.shows.length > 0 && item.trackId) {
+    // Ensure kept track is present in the first show
+    const first = state.shows[0];
+    if (!first.trackIds.includes(item.trackId)) {
+      delete saved[first.key];
+      const ids = [...first.trackIds, item.trackId];
+      emit({
+        shows: state.shows.map((s, idx) =>
+          idx === 0 ? { ...s, trackIds: ids, plan: planMix(tracksOfShow(ids), s.arc, state.prefs ? djFor(state.prefs) : DEFAULT_DJ, s.plan) } : s,
+        ),
+        savedShows: saved,
+      });
+    }
+  }
+}
+
+// Drag-and-drop reorder found items (and keep the first show in sync)
+export function reorderRadioItems(fromKey: string, toKey: string) {
+  if (fromKey === toKey) return;
+  const list = [...state.items];
+  const fromIdx = list.findIndex((x) => x.key === fromKey);
+  const toIdx = list.findIndex((x) => x.key === toKey);
+  if (fromIdx < 0 || toIdx < 0) return;
+  const [moved] = list.splice(fromIdx, 1);
+  list.splice(toIdx, 0, moved);
+
+  const saved = { ...state.savedShows };
+  const nextShows = state.shows.map((s) => {
+    const a = s.trackIds.indexOf(moved.trackId);
+    const targetItem = state.items[toIdx];
+    const b = targetItem ? s.trackIds.indexOf(targetItem.trackId) : -1;
+    if (a < 0 || b < 0 || a === b) return s;
+    delete saved[s.key];
+    const ids = [...s.trackIds];
+    const [tid] = ids.splice(a, 1);
+    ids.splice(b, 0, tid);
+    return { ...s, trackIds: ids, plan: planMix(tracksOfShow(ids), s.arc, state.prefs ? djFor(state.prefs) : DEFAULT_DJ, s.plan) };
+  });
+  emit({ items: list, shows: nextShows, savedShows: saved });
+}
+
 // the user picks another style / length for one transition: it sticks, whatever the plan says
 export function setStep(key: string, index: number, patch: Partial<MixStep>) {
   const saved = { ...state.savedShows };

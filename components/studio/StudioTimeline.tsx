@@ -7,6 +7,8 @@ import type { Roll } from "@/lib/studioRoll";
 import type { StudioMarker } from "@/lib/studioMaster";
 import { evalAutomation, type AutoPoint, type ChannelStrip } from "@/lib/studioStrip";
 
+export type TrackKind = "audio" | "stem" | "vst" | "drums" | "mic";
+
 export interface Track {
   id: string;
   name: string;
@@ -19,9 +21,27 @@ export interface Track {
   redo: boolean;
   stem: boolean;
   free: boolean;
+  kind?: TrackKind;
+  locked?: boolean;
   rack?: Rack;
   roll?: Roll;
   strip?: ChannelStrip;
+}
+
+const KIND_TAG: Record<TrackKind, string> = {
+  audio: "AUD",
+  stem: "STM",
+  vst: "VST",
+  drums: "DRM",
+  mic: "MIC",
+};
+
+function kindOfTrack(t: Track): TrackKind {
+  if (t.kind) return t.kind;
+  if (t.rack) return "drums";
+  if (t.roll) return "vst";
+  if (t.stem) return "stem";
+  return "audio";
 }
 export interface Cycle { a: number; b: number }
 
@@ -47,7 +67,7 @@ function Region({ t, total, bpm, showAuto, onMove, onNotes }: { t: Track; total:
   const move = (e: PointerEvent) => { const g = grab.current; if (g) onMove(snap(g.start + ((e.clientX - g.x) / g.w) * total, bpm)); };
   const place = { left: `${(t.start / total) * 100}%`, width: `${(t.buf.duration / total) * 100}%` };
   const inner = <><b>{t.name}</b><svg viewBox="0 0 500 100" preserveAspectRatio="none" aria-hidden="true"><path d={path} /></svg></>;
-  if (!t.free || showAuto) return <div className="lg-region" style={place}>{inner}</div>;
+  if (!t.free || showAuto || t.locked) return <div className="lg-region" style={place}>{inner}</div>;
   return (
     <button type="button" className="lg-region lg-free" style={place} aria-label={`${t.name} : déplacer avec les flèches`} title={t.roll || t.rack ? "Glisse pour déplacer, double-clique pour changer le motif" : "Glisse pour déplacer"} onDoubleClick={onNotes}
       onPointerDown={(e) => { e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); grab.current = { x: e.clientX, start: t.start, w: e.currentTarget.parentElement!.clientWidth }; }}
@@ -133,6 +153,7 @@ interface Props {
   onTrack: (id: string, p: Partial<Track>) => void;
   onRemove: (id: string) => void;
   onDuplicate?: (t: Track) => void;
+  onTileLoop?: (t: Track) => void;
   onSplit?: (id: string) => void;
   onAutomation?: (id: string, pts: AutoPoint[]) => void;
   onPattern: (t: Track) => void;
@@ -154,6 +175,7 @@ export function StudioTimeline({
   onTrack,
   onRemove,
   onDuplicate,
+  onTileLoop,
   onSplit,
   onAutomation,
   onPattern,
@@ -182,6 +204,7 @@ export function StudioTimeline({
           const hasComp = !!(st && st.comp > 0.01);
           const hasFx = !!(st && (st.reverb > 0.01 || st.delay > 0.01));
           const hasAuto = !!(st?.auto?.length);
+          const tk = kindOfTrack(t);
           return (
             <div
               key={t.id}
@@ -193,9 +216,28 @@ export function StudioTimeline({
             >
               <i aria-hidden="true" />
               <div className="flex min-w-0 items-center justify-between gap-1">
-                <strong title={`${t.name} — cliquer pour ouvrir ses Smart Controls`}>{t.name}</strong>
-                {(hasEq || hasComp || hasFx || hasAuto) && (
+                <div className="flex min-w-0 items-center gap-1">
+                  <span
+                    className="shrink-0 rounded px-1 py-px font-mono text-[8px] font-black tracking-wider text-black"
+                    style={{ background: `oklch(0.76 0.14 ${t.hue})` }}
+                    title={`Type de piste : ${tk.toUpperCase()}`}
+                  >
+                    {KIND_TAG[tk]}
+                  </span>
+                  <strong
+                    title={`${t.name} — cliquer pour Smart Controls, double-cliquer pour renommer`}
+                    onDoubleClick={(e) => {
+                      e.stopPropagation();
+                      const next = window.prompt("Nouveau nom de la piste :", t.name);
+                      if (next && next.trim()) onTrack(t.id, { name: next.trim().slice(0, 48) });
+                    }}
+                  >
+                    {t.name}
+                  </strong>
+                </div>
+                {(hasEq || hasComp || hasFx || hasAuto || t.locked) && (
                   <span className="lg-badges" aria-label="Traitements actifs">
+                    {t.locked && <b title="Piste verrouillée (Freeze)">L</b>}
                     {hasEq && <b title="Channel EQ actif">EQ</b>}
                     {hasComp && <b title="Compresseur actif">C</b>}
                     {hasFx && <b title="Bus Reverb/Delay actif">FX</b>}
@@ -207,10 +249,12 @@ export function StudioTimeline({
                 <button type="button" className="hw-btn" aria-pressed={t.mute} aria-label={`Couper ${t.name}`} title="Couper le son" onClick={() => onTrack(t.id, { mute: !t.mute })}>M</button>
                 <button type="button" className="hw-btn" aria-pressed={t.solo} aria-label={`Isoler ${t.name}`} title="Écouter seule" onClick={() => onTrack(t.id, { solo: !t.solo })}>S</button>
                 <button type="button" className="hw-btn lg-redo" aria-pressed={t.redo} aria-label={`Refaire ${t.name}`} title="À refaire dans un autre style" onClick={() => onTrack(t.id, { redo: !t.redo })}>R</button>
-                {onSplit && <button type="button" className="hw-btn" aria-label={`Scinder ${t.name} à la tête`} title="Scinder à la tête de lecture (touche T)" onClick={() => onSplit(t.id)}>|</button>}
+                <button type="button" className="hw-btn" aria-pressed={!!t.locked} aria-label={`Verrouiller ${t.name}`} title="Verrouiller / Geler la piste (empêche les déplacements)" onClick={() => onTrack(t.id, { locked: !t.locked })}>L</button>
+                {onSplit && !t.locked && <button type="button" className="hw-btn" aria-label={`Scinder ${t.name} à la tête`} title="Scinder à la tête de lecture (touche T)" onClick={() => onSplit(t.id)}>|</button>}
                 {(t.roll || t.rack) && <button type="button" className="hw-btn" aria-label={`Changer le motif de ${t.name}`} title="Changer le motif, en bas" onClick={() => onPattern(t)}>N</button>}
                 {t.free && onDuplicate && <button type="button" className="hw-btn" aria-label={`Dupliquer ${t.name}`} title="Dupliquer cette piste à la suite" onClick={() => onDuplicate(t)}>D</button>}
-                {t.free && <button type="button" className="hw-btn" aria-label={`Retirer ${t.name}`} title="Retirer la piste" onClick={() => onRemove(t.id)}>×</button>}
+                {t.free && !t.locked && onTileLoop && <button type="button" className="hw-btn" aria-label={`Boucler ${t.name} sur tout le morceau`} title="Boucler cette piste sur toute la durée du morceau" onClick={() => onTileLoop(t)}>∞</button>}
+                {t.free && !t.locked && <button type="button" className="hw-btn" aria-label={`Retirer ${t.name}`} title="Retirer la piste" onClick={() => onRemove(t.id)}>×</button>}
               </span>
               <input type="range" min={0} max={1.5} step={0.01} value={t.gain} aria-label={`Volume ${t.name}`} onClick={(e) => e.stopPropagation()} onChange={(e) => onTrack(t.id, { gain: +e.target.value })} onDoubleClick={() => onTrack(t.id, { gain: 1 })} />
             </div>

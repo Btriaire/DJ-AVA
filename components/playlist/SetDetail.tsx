@@ -121,9 +121,9 @@ const COVER_VIEW_KEY = "djsynth.sets.coverView.v1";
 
 function readCoverView(): boolean {
   try {
-    return localStorage.getItem(COVER_VIEW_KEY) === "1";
+    return localStorage.getItem(COVER_VIEW_KEY) !== "0";
   } catch {
-    return false;
+    return true;
   }
 }
 
@@ -813,7 +813,7 @@ export function SetDetail(props: SetDetailProps) {
                       >
                         <Icon name="grip" size={14} className="hidden text-neutral-600 sm:block" />
                         <div className="w-5 shrink-0 text-right font-mono text-[11px] text-neutral-500">{i + 1}</div>
-                        <Cover art={t.art} name={t.name} camelot={t.camelot} size={72} rounded={9} />
+                        <Cover art={t.art} name={t.name} camelot={t.camelot} size={84} rounded={10} />
                         <div className="min-w-0 flex-1 basis-[150px]">
                           <div className="flex min-w-0 items-center gap-1.5">
                             <span className="truncate text-[13px] font-semibold text-neutral-100" title={t.name}>

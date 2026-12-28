@@ -1,5 +1,5 @@
 // Real instruments: FluidR3 GM (Frank Wen, CC BY 3.0), Musyng Kite and FatBoy (CC BY-SA 3.0) soundfonts, one mp3 per note (MaRuche/Codestral)
-export type InstrumentFamily = "Acoustique" | "Claviers" | "Percussions mélodiques" | "Cordes" | "Voix" | "Vents" | "Guitares" | "Nappes" | "Basses" | "Cuivres" | "Orchestre" | "Monde" | "Mes instruments";
+export type InstrumentFamily = "Acoustique" | "Claviers" | "Percussions mélodiques" | "Cordes" | "Voix" | "Vents" | "Guitares" | "Nappes" | "Synthés & Leads" | "Effets & Textures" | "Basses" | "Cuivres" | "Orchestre" | "Monde" | "Mes instruments";
 
 export interface Instrument {
   id: string;
@@ -155,6 +155,42 @@ export const INSTRUMENTS: Instrument[] = [
   { id: "sfz_rhodes", label: "Fender Rhodes MKI", family: "Claviers", lo: 21, hi: 108, pad: false, sfz: "jlearman/rhodes-mki/jrhodes3dst.websfz.json", sfzPath: "jRhodes3d-st/" },
   { id: "sfz_upright_bass", label: "Contrebasse pizz", family: "Basses", lo: 21, hi: 108, pad: false, sfz: "dsmolken/double-bass/dsmolkenrubnerbasspizz.websfz.json" },
   { id: "sfz_upright_bass_arco", label: "Contrebasse à l'archet", family: "Basses", lo: 21, hi: 107, pad: true, sfz: "dsmolken/double-bass/dsmolkenrubnerbassarco.websfz.json" },
+  // Synthés & Leads (FluidR3 / MusyngKite / FatBoy)
+  { id: "lead_1_square", label: "Lead Square 80s", family: "Synthés & Leads", lo: 36, hi: 96, pad: true },
+  { id: "fb_lead_1_square", label: "Lead Square · FatBoy", family: "Synthés & Leads", lo: 36, hi: 96, pad: true, font: "FatBoy", src: "lead_1_square" },
+  { id: "lead_2_sawtooth", label: "Lead Saw Club", family: "Synthés & Leads", lo: 36, hi: 96, pad: true },
+  { id: "mk_lead_2_sawtooth", label: "Lead Saw · Musyng", family: "Synthés & Leads", lo: 36, hi: 96, pad: true, font: "MusyngKite", src: "lead_2_sawtooth" },
+  { id: "lead_3_calliope", label: "Lead Calliope", family: "Synthés & Leads", lo: 48, hi: 96, pad: true },
+  { id: "lead_4_chiff", label: "Lead Chiff", family: "Synthés & Leads", lo: 48, hi: 96, pad: true },
+  { id: "lead_5_charang", label: "Lead Charang", family: "Synthés & Leads", lo: 36, hi: 96, pad: true },
+  { id: "lead_7_fifths", label: "Lead Quintes Rave", family: "Synthés & Leads", lo: 36, hi: 96, pad: true },
+  // Nappes & Atmosphères étendues
+  { id: "pad_3_polysynth", label: "Nappe Polysynth", family: "Nappes", lo: 36, hi: 96, pad: true },
+  { id: "pad_4_choir", label: "Nappe Chœur Céleste", family: "Nappes", lo: 36, hi: 96, pad: true },
+  { id: "pad_5_bowed", label: "Nappe Verre frotté", family: "Nappes", lo: 36, hi: 96, pad: true },
+  { id: "pad_6_metallic", label: "Nappe Métallique", family: "Nappes", lo: 36, hi: 96, pad: true },
+  { id: "pad_7_halo", label: "Nappe Halo", family: "Nappes", lo: 36, hi: 96, pad: true },
+  { id: "pad_8_sweep", label: "Nappe Sweep", family: "Nappes", lo: 36, hi: 96, pad: true },
+  { id: "mk_pad_2_warm", label: "Nappe chaude · Musyng", family: "Nappes", lo: 36, hi: 96, pad: true, font: "MusyngKite", src: "pad_2_warm" },
+  { id: "fb_pad_2_warm", label: "Nappe chaude · FatBoy", family: "Nappes", lo: 36, hi: 96, pad: true, font: "FatBoy", src: "pad_2_warm" },
+  // Effets & Textures Cinématiques
+  { id: "fx_1_rain", label: "Pluie cristalline", family: "Effets & Textures", lo: 36, hi: 96, pad: true },
+  { id: "fx_2_soundtrack", label: "Soundtrack Cinéma", family: "Effets & Textures", lo: 36, hi: 96, pad: true },
+  { id: "fx_3_crystal", label: "Cristal Ambient", family: "Effets & Textures", lo: 48, hi: 96, pad: false },
+  { id: "fx_4_atmosphere", label: "Atmosphère Spatiale", family: "Effets & Textures", lo: 36, hi: 96, pad: true },
+  { id: "fx_5_brightness", label: "Éclat Brillant", family: "Effets & Textures", lo: 48, hi: 96, pad: true },
+  { id: "fx_7_echoes", label: "Échos Profonds", family: "Effets & Textures", lo: 36, hi: 96, pad: true },
+  { id: "fx_8_scifi", label: "Sci-Fi Cyber", family: "Effets & Textures", lo: 36, hi: 96, pad: true },
+  // Claviers, Basses, Percussions & Monde enrichis
+  { id: "mk_electric_piano_2", label: "Piano FM · Musyng", family: "Claviers", lo: 36, hi: 96, pad: false, font: "MusyngKite", src: "electric_piano_2" },
+  { id: "tango_accordion", label: "Bandonéon Tango", family: "Claviers", lo: 48, hi: 84, pad: true },
+  { id: "slap_bass_2", label: "Basse Slap Funk 2", family: "Basses", lo: 28, hi: 67, pad: false },
+  { id: "mk_slap_bass_1", label: "Basse Slap · Musyng", family: "Basses", lo: 28, hi: 67, pad: false, font: "MusyngKite", src: "slap_bass_1" },
+  { id: "taiko_drum", label: "Tambour Taiko", family: "Percussions mélodiques", lo: 36, hi: 72, pad: false },
+  { id: "melodic_tom", label: "Tom Mélodique", family: "Percussions mélodiques", lo: 36, hi: 72, pad: false },
+  { id: "synth_drum", label: "Tom Synthé 80s", family: "Percussions mélodiques", lo: 36, hi: 72, pad: false },
+  { id: "mk_koto", label: "Koto · Musyng", family: "Monde", lo: 48, hi: 89, pad: false, font: "MusyngKite", src: "koto" },
+  { id: "mk_sitar", label: "Sitar · Musyng", family: "Monde", lo: 48, hi: 84, pad: false, font: "MusyngKite", src: "sitar" },
 ];
 
 export function instrument(id: string): Instrument | undefined {

@@ -313,31 +313,72 @@ interface SepArgs {
 async function separateWithTorch(a: SepArgs): Promise<string> {
   const overlap = a.opts.ultra ? "0.25" : process.env.STEMS_OVERLAP || "0.1";
   const ext = stemExt(a.opts);
-  const device = process.env.DEMUCS_DEVICE || "cpu";
-  const args = ["-n", a.model, "-d", device, "--overlap", overlap];
-  if (ext === "mp3") args.push("--mp3", "--mp3-bitrate", "256");
-  if (process.env.STEMS_SEGMENT) args.push("--segment", process.env.STEMS_SEGMENT);
-  const shiftsEff = a.opts.ultra ? Math.max(a.shifts, 2) : a.shifts;
-  if (shiftsEff > 0) args.push("--shifts", String(Math.min(shiftsEff, 10)));
-  args.push("-o", a.out, a.wav);
-  // Demucs prints a tqdm bar to stderr while separating ("  45%|███ |...");
-  // scrape the last percentage out of each chunk (tqdm redraws via \r, so a
-  // single chunk can contain several updates — keep only the latest).
-  await run(DEMUCS, args, a.niceness, (chunk) => {
-    const matches = chunk.match(/(\d{1,3})%\|/g);
-    if (!matches || !matches.length) return;
-    const pct = parseInt(matches[matches.length - 1], 10);
-    if (!isNaN(pct)) progress.set(a.pKey, Math.min(99, pct)); // 100 reserved for "done"
-  });
-  return join(a.out, a.model, "source");
+  const preferMps = !process.env.DEMUCS_DEVICE && process.platform === "darwin" && process.arch === "arm64";
+  const devices = process.env.DEMUCS_DEVICE
+    ? [process.env.DEMUCS_DEVICE]
+    : preferMps
+      ? ["mps", "cpu"]
+      : ["cpu"];
+
+  let lastErr: unknown;
+  for (const device of devices) {
+    try {
+      const args = ["-n", a.model, "-d", device, "--overlap", overlap];
+      if (ext === "mp3") args.push("--mp3", "--mp3-bitrate", "256");
+      if (process.env.STEMS_SEGMENT) args.push("--segment", process.env.STEMS_SEGMENT);
+      const shiftsEff = a.opts.ultra ? Math.max(a.shifts, 2) : a.shifts;
+      if (shiftsEff > 0) args.push("--shifts", String(Math.min(shiftsEff, 10)));
+      args.push("-o", a.out, a.wav);
+      await run(
+        DEMUCS,
+        args,
+        a.niceness,
+        (chunk) => {
+          const matches = chunk.match(/(\d{1,3})%\|/g);
+          if (!matches || !matches.length) return;
+          const pct = parseInt(matches[matches.length - 1], 10);
+          if (!isNaN(pct)) progress.set(a.pKey, Math.min(99, pct));
+        },
+        device === "mps" ? { PYTORCH_ENABLE_MPS_FALLBACK: "1" } : undefined,
+      );
+      return join(a.out, a.model, "source");
+    } catch (e) {
+      lastErr = e;
+      if (device === "mps") {
+        console.warn(`[stems] PyTorch MPS échoué, bascule CPU : ${(e as Error).message.slice(0, 160)}`);
+      }
+    }
+  }
+  throw lastErr instanceof Error ? lastErr : new Error(String(lastErr));
 }
 
-async function separateWithMlx(a: SepArgs, maxOps: string): Promise<string> {
+async function separateWithMlx(
+  a: SepArgs,
+  maxOps: string,
+  fastMode = true,
+): Promise<string> {
   const mlxOut = join(a.out, "mlx");
   if (existsSync(mlxOut)) await rm(mlxOut, { recursive: true, force: true });
   const overlap = a.opts.ultra ? "0.25" : process.env.STEMS_OVERLAP || "0.1";
   const shiftsEff = String(Math.min(a.opts.ultra ? Math.max(a.shifts, 2) : a.shifts, 10));
-  const args = ["-n", a.model, "--overlap", overlap, "-b", "1", "--shifts", shiftsEff, "-v", "-o", mlxOut, a.wav];
+  const batchSize = fastMode ? (process.env.STEMS_MLX_BATCH || "2") : "1";
+  // Apple Silicon M2/M3/M4 optimizations:
+  // - --attention fp16 halves Metal working-set RAM and speeds up transformer blocks (~1.6-2x)
+  // - --compile fuses Metal MLX kernels on primary pass; retry uses --no-compile -b 1 for safety
+  // - --write-workers 4 writes stems concurrently to disk
+  const args = [
+    "-n", a.model,
+    "--overlap", overlap,
+    "-b", batchSize,
+    "--shifts", shiftsEff,
+    "--attention", process.env.STEMS_MLX_ATTENTION || "fp16",
+    fastMode ? "--compile" : "--no-compile",
+    "--write-workers", "4",
+    "-v",
+    "-o", mlxOut,
+    a.wav,
+  ];
+  if (process.env.STEMS_SEGMENT) args.push("--segment", process.env.STEMS_SEGMENT);
   // demucs-mlx prints two tqdm bars: "Tracks: 0%|…" (whole batch) and
   // "<file>.wav:  25%|…" (steps of this file) — follow the per-file one.
   await run(MLX_BIN, args, a.niceness, (chunk) => {
@@ -415,17 +456,22 @@ async function doSeparate(
     let produced: string | null = null;
     let mlxError = "";
     if (USE_MLX) {
-      // Metal's GPU watchdog kills long command buffers: a 3-minute+ track times out
-      // with 8 ops per buffer but separates fine with 2 (measured: 200 s in 39 s).
-      // So the retry uses the lighter setting instead of repeating the same failure.
-      const opsPerBuffer = [process.env.MLX_MAX_OPS_PER_BUFFER || "8", "2"];
-      for (const maxOps of opsPerBuffer) {
+      // Optimized 2-tier Apple Silicon Metal schedule:
+      // - htdemucs_ft runs 4 sub-models sequentially -> use conservative ops=2 + batch=1 + fp16 from the start to avoid GPU watchdog kills
+      // - htdemucs / htdemucs_6s start with fp16 + compiled graph + batch=2 + ops=4, falling back to conservative ops=2 + no-compile
+      const attempts: [string, boolean][] = model === "htdemucs_ft"
+        ? [["2", false]]
+        : [
+            [process.env.MLX_MAX_OPS_PER_BUFFER || "4", true],
+            ["2", false],
+          ];
+      for (const [maxOps, fastMode] of attempts) {
         if (produced) break;
         try {
-          produced = await separateWithMlx(sepArgs, maxOps);
+          produced = await separateWithMlx(sepArgs, maxOps, fastMode);
         } catch (e) {
           const msg = (e as Error).message;
-          console.warn(`[stems] MLX (ops=${maxOps}) échoué : ${msg.slice(0, 200)}`);
+          console.warn(`[stems] MLX (ops=${maxOps}, fast=${fastMode}) échoué : ${msg.slice(0, 200)}`);
           mlxError = msg.slice(0, 200);
         }
       }

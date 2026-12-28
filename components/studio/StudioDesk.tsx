@@ -11,6 +11,7 @@ import { DEFAULT_STRIP, STRIP_PRESETS, stripOf, type AutoPreset, type ChannelStr
 import { euclideanSteps } from "@/lib/studioTools";
 import { PianoRoll } from "./PianoRoll";
 import { EqCurveSvg, SmartControls } from "./SmartControls";
+import { StudioVstTrack } from "./StudioVstTrack";
 import type { Track } from "./StudioTimeline";
 import { PatternKeys, useLoop, usePast, type Clock, type LoopOf, type PanelOf } from "./pattern";
 
@@ -44,6 +45,12 @@ interface Props extends Omit<LoopOf, "clockRef"> {
   onTracks?: (next: Track[]) => void;
   onHush: (ids: string) => void;
   onLay: (name: string, hue: number, make: (beat: number, bars: number) => Stereo, of: Pattern, at: number | null) => string | null;
+  onAddVstTrack?: (name: string, stereo: Stereo) => void;
+  monoCheck?: boolean;
+  onToggleMono?: () => void;
+  onClubMaster?: () => void;
+  onWidenMaster?: () => void;
+  onBounceAll?: () => void;
 }
 
 function RackPanel({ hz, busy, taken, on, setOn, linked, onFree, onLay, onSync, ...loop }: PanelOf<Rack> & { hz: number }) {
@@ -134,7 +141,12 @@ function Mixer({
   onTrack,
   onStrip,
   onTracks,
-}: Pick<Props, "tracks" | "selectedId" | "onSelect" | "position" | "heard" | "onTrack" | "onStrip" | "onTracks"> & { onOpenSmart: (id: string) => void }) {
+  monoCheck,
+  onToggleMono,
+  onClubMaster,
+  onWidenMaster,
+  onBounceAll,
+}: Pick<Props, "tracks" | "selectedId" | "onSelect" | "position" | "heard" | "onTrack" | "onStrip" | "onTracks" | "monoCheck" | "onToggleMono" | "onClubMaster" | "onWidenMaster" | "onBounceAll"> & { onOpenSmart: (id: string) => void }) {
   const box = useRef<HTMLDivElement>(null), now = useRef({ tracks, position, heard });
   useEffect(() => { now.current = { tracks, position, heard }; });
   useEffect(() => { // live stereo L/R VU metering per strip + Stereo Out master bus
@@ -224,6 +236,23 @@ function Mixer({
               onClick={() => onSelect(t.id)}
             >
               <strong title={t.name}>{t.name}</strong>
+              <div className="flex items-center justify-center gap-1" role="group" aria-label={`Couleur de ${t.name}`} onClick={(e) => e.stopPropagation()}>
+                {[245, 145, 75, 300, 195, 22].map((hue) => (
+                  <button
+                    key={hue}
+                    type="button"
+                    aria-label={`Couleur ${hue}`}
+                    title="Changer la couleur de piste (style Logic Pro)"
+                    className="h-2.5 w-2.5 rounded-full transition-transform hover:scale-125"
+                    style={{
+                      background: `oklch(0.75 0.16 ${hue})`,
+                      outline: t.hue === hue ? "2px solid #fff" : "none",
+                      outlineOffset: 1,
+                    }}
+                    onClick={() => onTrack(t.id, { hue })}
+                  />
+                ))}
+              </div>
               <select
                 className="prep-input w-full px-1 py-0.5 text-[10px]"
                 aria-label={`Preset de ${t.name}`}
@@ -278,18 +307,61 @@ function Mixer({
           );
         })}
 
-        {/* Logic Pro Stereo Out Master Bus Strip */}
+        {/* Logic Pro Stereo Out Master Bus Strip (Interactive Pol Design) */}
         <div className="lg-strip lg-strip-pro lg-master-strip" data-vu-master="" role="group" aria-label="Sortie Stéréo Master">
           <strong>Stereo Out</strong>
           <span className="text-[10px] text-neutral-400">Bus 1 · Reverb</span>
           <span className="text-[10px] text-neutral-400">Bus 2 · Delay</span>
+          <div className="mt-1 flex w-full flex-col gap-1">
+            {onToggleMono && (
+              <button
+                type="button"
+                className={`hw-btn w-full py-1 text-[10px] font-bold ${monoCheck ? "hw-btn-on" : ""}`}
+                aria-pressed={monoCheck}
+                title="Écoute Mono pour vérifier la phase club"
+                onClick={onToggleMono}
+              >
+                {monoCheck ? "MONO ON" : "MONO"}
+              </button>
+            )}
+            {onWidenMaster && (
+              <button
+                type="button"
+                className="hw-btn w-full py-1 text-[10px] font-bold"
+                title="Élargir l'image stéréo du mix (+25%)"
+                onClick={onWidenMaster}
+              >
+                Stéréo +25%
+              </button>
+            )}
+            {onClubMaster && (
+              <button
+                type="button"
+                className="hw-btn w-full py-1 text-[10px] font-bold"
+                title="Appliquer le traitement Club Master (EQ + Limiter)"
+                onClick={onClubMaster}
+              >
+                Club Master
+              </button>
+            )}
+            {onBounceAll && (
+              <button
+                type="button"
+                className="hw-go w-full py-1 text-[10px] font-black"
+                title="Fusionner toutes les pistes (EQ, Comp, FX, Automation)"
+                onClick={onBounceAll}
+              >
+                Bounce
+              </button>
+            )}
+          </div>
           <div className="lg-fader mt-auto">
             <div className="lg-vu-pair" aria-hidden="true">
               <div className="lg-vu"><i /></div>
               <div className="lg-vu"><i /></div>
             </div>
           </div>
-          <output>L / R</output>
+          <output>{monoCheck ? "MONO" : "L / R"}</output>
           <span className="text-[10px] font-bold text-led">MASTER</span>
         </div>
       </div>
@@ -297,12 +369,13 @@ function Mixer({
   );
 }
 
-type Tab = "smart" | "mixer" | "rack" | "roll";
+type Tab = "smart" | "mixer" | "rack" | "roll" | "vst";
 const TABS: [Tab, string][] = [
   ["smart", "Smart Controls & EQ"],
   ["mixer", "Console Logic"],
   ["rack", "Séquenceur à pas"],
   ["roll", "Piano roll"],
+  ["vst", "VST & MIDI"],
 ];
 
 export function StudioDesk({
@@ -331,6 +404,12 @@ export function StudioDesk({
   onTracks,
   onHush,
   onLay,
+  onAddVstTrack,
+  monoCheck,
+  onToggleMono,
+  onClubMaster,
+  onWidenMaster,
+  onBounceAll,
   from,
   ...p
 }: Props) {
@@ -404,10 +483,18 @@ export function StudioDesk({
           onTrack={onTrack}
           onStrip={onStrip}
           onTracks={onTracks}
+          monoCheck={monoCheck}
+          onToggleMono={onToggleMono}
+          onClubMaster={onClubMaster}
+          onWidenMaster={onWidenMaster}
+          onBounceAll={onBounceAll}
         />
       )}
       <div hidden={tab !== "rack"}><RackPanel {...of("rack")} clockRef={clockRef} taken={laid.rack.taken} hz={rootOf(songKey).hz / 2} /></div>
       <div hidden={tab !== "roll"}><PianoRoll {...of("roll")} clockRef={clockRef} taken={laid.roll.taken} songKey={songKey} stems={stems} sourceAt={sourceAt} first={first} shown={tab === "roll"} /></div>
+      {tab === "vst" && onAddVstTrack && (
+        <StudioVstTrack bpm={bpm} songKey={songKey} busy={busy} onAddVstTrack={onAddVstTrack} />
+      )}
     </section>
   );
 }

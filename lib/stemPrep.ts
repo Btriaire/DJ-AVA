@@ -2,13 +2,13 @@ import { getMemLevel } from "@/lib/memoryGovernor";
 import { requestFreeMemory } from "@/lib/memory";
 import { idbGetBlob, idbPutBlob, loadLibrary, saveLibrary, uid, extractCover, type LibTrack, type TrackSource } from "@/lib/library";
 
-// The prepared stems: 4 tracks (htdemucs) or 6 (htdemucs_6s: + guitar and piano), chosen in Préparation and remembered.
-// htdemucs_ft overruns the Metal GPU watchdog on MLX; htdemucs and htdemucs_6s (one model each) stay reliable.
-export type PrepModel = "htdemucs" | "htdemucs_6s";
+// The prepared stems: 4 tracks fast (htdemucs), 4 tracks HD ensemble (htdemucs_ft), or 6 (htdemucs_6s: + guitar and piano).
+export type PrepModel = "htdemucs" | "htdemucs_ft" | "htdemucs_6s";
 export const PREP_MODEL: PrepModel = "htdemucs"; // the model of entries prepared before the choice existed
 export const PREP_SHIFTS = 2;
 export const PREP_STEMS_BY_MODEL: Record<PrepModel, readonly string[]> = {
   htdemucs: ["drums", "bass", "other", "vocals"],
+  htdemucs_ft: ["drums", "bass", "other", "vocals"],
   htdemucs_6s: ["drums", "bass", "other", "vocals", "guitar", "piano"],
 };
 const MODEL_KEY = "djsynth.stemprep.model.v1";
@@ -17,7 +17,7 @@ export function getPrepModel(): PrepModel {
   if (prepModel) return prepModel;
   try {
     const v = localStorage.getItem(MODEL_KEY);
-    prepModel = v === "htdemucs" || v === "htdemucs_6s" ? v : "htdemucs_6s";
+    prepModel = v === "htdemucs" || v === "htdemucs_ft" || v === "htdemucs_6s" ? v : "htdemucs_6s";
   } catch {
     prepModel = "htdemucs_6s";
   }
@@ -35,7 +35,7 @@ export function setPrepModel(m: PrepModel): void {
 // the model a prepared song was made with (by its stems hash): 4-track entries from before keep working
 export function prepModelOf(hash: string | undefined): PrepModel {
   const r = hash ? state.ready.find((x) => x.hash === hash) : undefined;
-  return r?.model === "htdemucs_6s" ? "htdemucs_6s" : "htdemucs";
+  return r?.model === "htdemucs_6s" ? "htdemucs_6s" : r?.model === "htdemucs_ft" ? "htdemucs_ft" : "htdemucs";
 }
 // several hashes asked to the server in one call per model (their stems live in different cache folders)
 export function hashesByModel(hashes: string[]): [PrepModel, string[]][] {

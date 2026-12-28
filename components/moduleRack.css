@@ -64,8 +64,12 @@
 .mp-card[data-on] { border-color: var(--g); background: color-mix(in oklab, var(--g) 13%, var(--sk-front)); }
 .mp-toggle { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; text-align: left; }
 .mp-toggle:hover { background: oklch(1 0 0 / 0.05); }
-.mp-pic { display: grid; place-items: center; min-height: 84px; background: var(--sk-well); overflow: hidden; }
+.mp-pic { position: relative; display: grid; place-items: center; min-height: 84px; background: var(--sk-well); overflow: hidden; }
 .mp-pic img { width: 100%; height: 100%; object-fit: cover; object-position: top left; }
+.mp-stem-tag { position: absolute; left: 4px; bottom: 4px; padding: 2px 5px; font-style: normal; font-family: var(--font-mono); font-size: 9px; font-weight: 900; letter-spacing: 0.06em; border-radius: 3px; color: #0b0d12; background: oklch(0.82 0.12 205); box-shadow: 0 2px 6px oklch(0 0 0 / 0.65); }
+.mp-stem-tag[data-req] { background: oklch(0.82 0.17 58); color: #120c02; }
+.mr-stem-pill { flex: none; padding: 1px 6px; font-style: normal; font-family: var(--font-mono); font-size: 9px; font-weight: 900; letter-spacing: 0.06em; border-radius: 3px; background: oklch(0.82 0.12 205 / 0.25); border: 1px solid oklch(0.82 0.12 205 / 0.7); color: oklch(0.92 0.09 205); }
+.mr-stem-pill[data-req] { background: oklch(0.82 0.17 58); border-color: oklch(0.90 0.16 65); color: #120c02; }
 .mp-txt { padding: 0.5rem 0.6rem 2.1rem; min-width: 0; }
 .mp-txt b { display: block; padding-right: 1.5rem; font-size: 13px; }
 .mp-txt span { display: block; margin-top: 0.15rem; font-size: 11px; line-height: 1.35; color: var(--sk-soft); }

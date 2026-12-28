@@ -113,6 +113,33 @@ const SamplerPanel = dynamic(() => import("@/components/SamplerPanel").then((m) 
 const SoundFxPanel = dynamic(() => import("@/components/SoundFxPanel").then((m) => m.SoundFxPanel), { ssr: false });
 const Dx7LabPanel = dynamic(() => import("@/components/jam/Dx7LabPanel").then((m) => m.Dx7LabPanel), { ssr: false });
 const SolarLabPanel = dynamic(() => import("@/components/jam/SolarLabPanel").then((m) => m.SolarLabPanel), { ssr: false });
+const SerumVstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.SerumVstPanel), { ssr: false });
+const JunoVstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.JunoVstPanel), { ssr: false });
+const MoogVstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.MoogVstPanel), { ssr: false });
+const AlchemyVstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.AlchemyVstPanel), { ssr: false });
+const Tb303VstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.Tb303VstPanel), { ssr: false });
+const Fm8VstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.Fm8VstPanel), { ssr: false });
+const OrganVstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.OrganVstPanel), { ssr: false });
+const PluckVstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.PluckVstPanel), { ssr: false });
+const ProphetVstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.ProphetVstPanel), { ssr: false });
+const ObxaVstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.ObxaVstPanel), { ssr: false });
+const Cs80VstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.Cs80VstPanel), { ssr: false });
+const SolinaVstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.SolinaVstPanel), { ssr: false });
+const Arp2600VstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.Arp2600VstPanel), { ssr: false });
+const Stage73VstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.Stage73VstPanel), { ssr: false });
+const Ms20VstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.Ms20VstPanel), { ssr: false });
+const BuchlaVstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.BuchlaVstPanel), { ssr: false });
+const Jupiter8VstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.Jupiter8VstPanel), { ssr: false });
+const SynclavierVstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.SynclavierVstPanel), { ssr: false });
+const EmulatorVstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.EmulatorVstPanel), { ssr: false });
+const MellotronVstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.MellotronVstPanel), { ssr: false });
+const PigmentsVstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.PigmentsVstPanel), { ssr: false });
+const WavestationVstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.WavestationVstPanel), { ssr: false });
+const PpgWaveVstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.PpgWaveVstPanel), { ssr: false });
+const BasildonVstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.BasildonVstPanel), { ssr: false });
+const HansaVstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.HansaVstPanel), { ssr: false });
+const ViolatorVstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.ViolatorVstPanel), { ssr: false });
+const DrumVstPanel = dynamic(() => import("@/components/jam/VstDrumPanel").then((m) => m.DrumVstPanel), { ssr: false });
 const VoiceLabPanel = dynamic(() => import("@/components/jam/VoiceLabPanel").then((m) => m.VoiceLabPanel), { ssr: false });
 const RadioView = dynamic(() => import("@/components/radio/RadioView"), { ssr: false });
 const ExploreView = dynamic(() => import("@/components/explore/ExploreView"), { ssr: false });
@@ -132,7 +159,7 @@ const VIEWS = [
   ["platine", "Platines", IconDisc, "Deux platines vinyles qui tournent : crossfade, Autofade et Autoplay pour un mix live simple"],
   ["playlist", "Sets", IconPlaylist, "Sets en 4 étapes : choisir, ajouter des titres, régler le mix, lancer"],
   ["preparation", "Préparation", IconMusic, "Préparation : recherche YouTube, morceaux à jouer plus tard, stems, BPM, thèmes et listes"],
-  ["atelier", "Atelier", IconLayers, "Atelier : récupère un single, retouche-le, découpe-le en samples, sépare les stems, sauve-les dans la banque et rejoue-les au mini clavier ou sur n'importe quel single (hors mix)"],
+  ["atelier", "AVA Studio", IconWaveform, "AVA Music Studio : studio multipiste façon Logic Pro, morceaux & stems et cellules sauvées"],
 ] as const;
 
 export default function Home() {
@@ -183,7 +210,7 @@ export default function Home() {
   const [view, setView] = useState<(typeof VIEWS)[number][0]>("console"); // top-level workspace
   const [launchTick, setLaunchTick] = useState(0);
   const [atelierSeen, setAtelierSeen] = useState(false); // the Atelier stays mounted (hidden) once opened, so its session survives tab switches
-  const [atelierMode, setAtelierMode] = useState<AtelierMode>("cells");
+  const [atelierMode, setAtelierMode] = useState<AtelierMode>("ace");
   const [atelierModeSignal, setAtelierModeSignal] = useState<{ mode: AtelierMode; seq: number } | null>(null);
   const [engineGen, setEngineGen] = useState(0); // bumps on each new engine: remounts the Atelier on fresh audio objects
   const [oneClick, setOneClick] = useState(false);
@@ -780,8 +807,7 @@ export default function Home() {
         const idx = Number(e.key) - 1;
         if (idx === 7) goView("atelier", { atelierMode: "ace" });
         else if (VIEWS[idx]) {
-          const id = VIEWS[idx][0];
-          goView(id, id === "atelier" ? { atelierMode: atelierMode === "ace" ? "cells" : atelierMode } : undefined);
+          goView(VIEWS[idx][0]);
         }
       }
     };
@@ -847,6 +873,33 @@ export default function Home() {
     soundfx: modules.soundfx && <SoundFxPanel engine={engine} />,
     dx7: modules.dx7 && <Dx7LabPanel key={`dx7-${resetKey}`} engine={engine} />,
     solar42: modules.solar42 && <SolarLabPanel key={`solar42-${resetKey}`} engine={engine} />,
+    vstserum: modules.vstserum && <SerumVstPanel key={`vstserum-${resetKey}`} engine={engine} />,
+    vstjuno: modules.vstjuno && <JunoVstPanel key={`vstjuno-${resetKey}`} engine={engine} />,
+    vstmoog: modules.vstmoog && <MoogVstPanel key={`vstmoog-${resetKey}`} engine={engine} />,
+    vstalchemy: modules.vstalchemy && <AlchemyVstPanel key={`vstalchemy-${resetKey}`} engine={engine} />,
+    vsttb303: modules.vsttb303 && <Tb303VstPanel key={`vsttb303-${resetKey}`} engine={engine} />,
+    vstfm8: modules.vstfm8 && <Fm8VstPanel key={`vstfm8-${resetKey}`} engine={engine} />,
+    vstorgan: modules.vstorgan && <OrganVstPanel key={`vstorgan-${resetKey}`} engine={engine} />,
+    vstpluck: modules.vstpluck && <PluckVstPanel key={`vstpluck-${resetKey}`} engine={engine} />,
+    vstprophet: modules.vstprophet && <ProphetVstPanel key={`vstprophet-${resetKey}`} engine={engine} />,
+    vstobxa: modules.vstobxa && <ObxaVstPanel key={`vstobxa-${resetKey}`} engine={engine} />,
+    vstcs80: modules.vstcs80 && <Cs80VstPanel key={`vstcs80-${resetKey}`} engine={engine} />,
+    vstsolina: modules.vstsolina && <SolinaVstPanel key={`vstsolina-${resetKey}`} engine={engine} />,
+    vstarp: modules.vstarp && <Arp2600VstPanel key={`vstarp-${resetKey}`} engine={engine} />,
+    vstpiano: modules.vstpiano && <Stage73VstPanel key={`vstpiano-${resetKey}`} engine={engine} />,
+    vstms20: modules.vstms20 && <Ms20VstPanel key={`vstms20-${resetKey}`} engine={engine} />,
+    vstbuchla: modules.vstbuchla && <BuchlaVstPanel key={`vstbuchla-${resetKey}`} engine={engine} />,
+    vstjup8: modules.vstjup8 && <Jupiter8VstPanel key={`vstjup8-${resetKey}`} engine={engine} />,
+    vstsync: modules.vstsync && <SynclavierVstPanel key={`vstsync-${resetKey}`} engine={engine} />,
+    vstemu: modules.vstemu && <EmulatorVstPanel key={`vstemu-${resetKey}`} engine={engine} />,
+    vstmello: modules.vstmello && <MellotronVstPanel key={`vstmello-${resetKey}`} engine={engine} />,
+    vstpigments: modules.vstpigments && <PigmentsVstPanel key={`vstpigments-${resetKey}`} engine={engine} />,
+    vstwave: modules.vstwave && <WavestationVstPanel key={`vstwave-${resetKey}`} engine={engine} />,
+    vstppg: modules.vstppg && <PpgWaveVstPanel key={`vstppg-${resetKey}`} engine={engine} />,
+    vstbasildon: modules.vstbasildon && <BasildonVstPanel key={`vstbasildon-${resetKey}`} engine={engine} />,
+    vsthansa: modules.vsthansa && <HansaVstPanel key={`vsthansa-${resetKey}`} engine={engine} />,
+    vstviolator: modules.vstviolator && <ViolatorVstPanel key={`vstviolator-${resetKey}`} engine={engine} />,
+    vstdrum: modules.vstdrum && <DrumVstPanel key={`vstdrum-${resetKey}`} engine={engine} />,
     voicelab: modules.voicelab && <VoiceLabPanel key={`voicelab-${resetKey}`} engine={engine} />,
   };
   return (
@@ -874,7 +927,7 @@ export default function Home() {
         {ready && (
           <nav className="flex max-w-full gap-1 overflow-x-auto p-0.5" aria-label="Pages">
             {VIEWS.map(([id, name, Icon, title], idx) => {
-              const activePage = id === "atelier" ? view === "atelier" && atelierMode !== "ace" : view === id;
+              const activePage = view === id;
               return (
                 <button
                   key={id}
@@ -882,25 +935,13 @@ export default function Home() {
                   aria-current={activePage ? "page" : undefined}
                   className={`hw-btn inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3 ${activePage ? "hw-btn-on" : ""}`}
                   title={`${title} (Alt+${idx + 1})`}
-                  onClick={() =>
-                    goView(id, id === "atelier" ? { atelierMode: atelierMode === "ace" ? "cells" : atelierMode } : undefined)
-                  }
+                  onClick={() => goView(id)}
                 >
                   <Icon className="h-3.5 w-3.5" />
                   <span>{name}</span>
                 </button>
               );
             })}
-            <button
-              type="button"
-              aria-current={view === "atelier" && atelierMode === "ace" ? "page" : undefined}
-              className={`hw-btn inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3 ${view === "atelier" && atelierMode === "ace" ? "hw-btn-on" : ""}`}
-              title="AVA Music Studio : créer, prolonger, remixer et maîtriser tes morceaux (Alt+8)"
-              onClick={() => goView("atelier", { atelierMode: "ace" })}
-            >
-              <IconWaveform className="h-3.5 w-3.5" />
-              <span>AVA Studio</span>
-            </button>
           </nav>
         )}
 

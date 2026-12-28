@@ -189,7 +189,7 @@ export function SetRail(props: SetRailProps) {
           aria-pressed={active}
           onClick={() => props.onSelect(p.id)}
         >
-          <SetArt set={p} tracks={tracks} accent={setAccent(p, i, LIST_ACCENTS)} size={80} />
+          <SetArt set={p} tracks={tracks} accent={setAccent(p, i, LIST_ACCENTS)} size={96} />
 
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[13px] font-bold text-neutral-200" title={p.name}>

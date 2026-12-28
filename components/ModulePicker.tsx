@@ -1,6 +1,6 @@
 "use client";
 import { memo, useEffect, useRef, useState, type CSSProperties } from "react";
-import { GROUPS, MODULES, SETUPS, findModules, type ModuleDef } from "@/lib/moduleCatalog";
+import { GROUPS, MODULES, SETUPS, findModules, stemsRequirement, type ModuleDef } from "@/lib/moduleCatalog";
 import type { ModuleLayout } from "./useModules";
 import "./moduleRack.css";
 
@@ -14,7 +14,7 @@ export default memo(function ModulePicker({ layout, onClose }: { layout: ModuleL
   const [q, setQ] = useState(""), [pick, setPick] = useState("tous"), [name, setName] = useState("");
   useEffect(() => { const d = box.current; d?.showModal(); return () => d?.close(); }, []);
   const count = (f: (m: ModuleDef) => boolean) => MODULES.filter(f).length, on = (m: ModuleDef) => !!active[m.key];
-  const filter = (m: ModuleDef) => pick === "tous" || (pick === "favoris" ? favs.includes(m.key) : pick === "ouverts" ? on(m) : m.group === pick);
+  const filter = (m: ModuleDef) => pick === "tous" || (pick === "favoris" ? favs.includes(m.key) : pick === "ouverts" ? on(m) : pick === "stems" ? stemsRequirement(m.key) === "required" : m.group === pick);
   const found = findModules(q).filter((m) => q.trim() || filter(m)); // a search looks everywhere
   const sections = q.trim() ? [{ id: "q", label: `${found.length} résultat${found.length > 1 ? "s" : ""}`, hint: "", accent: "oklch(0.95 0.008 260)", mods: found }] : GROUPS.map((g) => ({ ...g, mods: found.filter((m) => m.group === g.id) })).filter((g) => g.mods.length);
   const choose = (id: string) => { setPick(id); setQ(""); listBox.current?.scrollTo(0, 0); };
@@ -40,6 +40,7 @@ export default memo(function ModulePicker({ layout, onClose }: { layout: ModuleL
         {side("tous", "Tous", String(MODULES.length))}
         {side("ouverts", "Ouverts", String(count(on)))}
         {side("favoris", "Favoris", String(favs.length))}
+        {side("stems", "Nécessite Stems", String(count((m) => stemsRequirement(m.key) === "required")), "oklch(0.80 0.16 55)")}
         {GROUPS.map((g) => { const n = count((m) => m.group === g.id && on(m)); return side(g.id, g.label, n ? String(n) : "", g.accent); })}
       </div>
       <div className="mp-list" ref={listBox}>
@@ -49,11 +50,15 @@ export default memo(function ModulePicker({ layout, onClose }: { layout: ModuleL
             <h3>{g.label}<small>{g.hint}</small></h3>
             <div className="mp-cards">
               {g.mods.map((m) => {
-                const is = on(m), accent = GROUPS.find((x) => x.id === m.group)!.accent, fav = favs.includes(m.key);
+                const is = on(m), accent = GROUPS.find((x) => x.id === m.group)!.accent, fav = favs.includes(m.key), stemReq = stemsRequirement(m.key);
                 return (
-                  <div key={m.key} className="mp-card" data-on={is ? "" : undefined} style={{ "--g": accent } as CSSProperties}>
+                  <div key={m.key} className="mp-card" data-on={is ? "" : undefined} data-stems={stemReq ?? undefined} style={{ "--g": accent } as CSSProperties}>
                     <button type="button" className="mp-toggle" aria-pressed={is} title={is ? "Fermer ce module" : "Ouvrir ce module"} onClick={() => onToggle(m.key)}>
-                      <span className="mp-pic"><img src={`/module-thumbs/${m.key}.jpg`} alt="" loading="lazy" decoding="async" draggable={false} /></span>
+                      <span className="mp-pic">
+                        <img src={`/module-thumbs/${m.key}.jpg`} alt="" loading="lazy" decoding="async" draggable={false} />
+                        {stemReq === "required" && <em className="mp-stem-tag" data-req>STEMS REQUIS</em>}
+                        {stemReq === "enhanced" && <em className="mp-stem-tag">STEMS +</em>}
+                      </span>
                       <span className="mp-txt"><b>{m.name}</b><span>{m.what}</span></span>
                     </button>
                     <button type="button" className="mp-star" aria-pressed={fav} aria-label={`${fav ? "Retirer des" : "Mettre en"} favoris : ${m.name}`} onClick={() => onStar(m.key)}><svg viewBox="0 0 20 20" aria-hidden><path d="M10 2l2.5 5.2 5.7.8-4.1 4 1 5.7L10 15l-5.1 2.7 1-5.7-4.1-4 5.7-.8z" fill={fav ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /></svg></button>

@@ -1,0 +1,363 @@
+/* Photorealistic 1980s Roland TR-808 / TR-909 + Arturia DrumBrute Hardware Chassis
+   Pure CSS + SVG, zero emojis, zero external assets. */
+.drm-chassis {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 16px 26px 18px;
+  border-radius: 8px;
+  isolation: isolate;
+  --vst-c: #f97316;
+  --vst-lcd-fg: #ff453a;
+  background:
+    repeating-linear-gradient(90deg, rgba(255,255,255,0.018) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, #2d2b2a 0%, #1d1c1b 48%, #141312 100%);
+  border: 2px solid #4c4641;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.2),
+    inset 0 -4px 14px rgba(0,0,0,0.75),
+    0 18px 38px rgba(0,0,0,0.62);
+  color: #f3ece2;
+}
+.drm-chassis::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(255,255,255,0.07) 0%, transparent 14%, transparent 88%, rgba(0,0,0,0.3) 100%);
+  pointer-events: none;
+  z-index: 0;
+}
+.drm-chassis > * { position: relative; z-index: 1; }
+
+/* Oiled American Walnut Side Cheeks */
+.drm-cheek {
+  position: absolute !important;
+  top: -1px;
+  bottom: -1px;
+  width: 15px;
+  z-index: 4 !important;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(176deg, rgba(255, 198, 138, 0.08) 0 2px, rgba(22, 9, 2, 0.2) 2px 6px, transparent 6px 11px),
+    linear-gradient(90deg, #3c210e 0%, #6d3d1b 42%, #522c13 78%, #2a1508 100%);
+}
+.drm-cheek-l {
+  left: -1px;
+  border-radius: 6px 0 0 6px;
+  box-shadow: inset -2px 0 4px rgba(0,0,0,0.65), inset 2px 0 2px rgba(255,220,175,0.2), 4px 0 10px rgba(0,0,0,0.55);
+}
+.drm-cheek-r {
+  right: -1px;
+  border-radius: 0 6px 6px 0;
+  box-shadow: inset 2px 0 4px rgba(0,0,0,0.65), inset -2px 0 2px rgba(255,220,175,0.16), -4px 0 10px rgba(0,0,0,0.55);
+}
+
+/* 4-Corner Brushed Steel Chassis Screws */
+.drm-screw {
+  position: absolute !important;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  z-index: 6 !important;
+  pointer-events: none;
+  background: radial-gradient(circle at 34% 30%, #f1f5f9 0%, #94a3b8 42%, #475569 78%, #1e293b 100%);
+  box-shadow: inset 0 1px 1px rgba(255,255,255,0.55), inset 0 -1px 2px rgba(0,0,0,0.7), 0 1px 3px rgba(0,0,0,0.78);
+}
+.drm-screw::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  background:
+    linear-gradient(125deg, transparent 42%, #0f172a 42% 58%, transparent 58%),
+    linear-gradient(35deg, transparent 42%, #0f172a 42% 58%, transparent 58%);
+  opacity: 0.85;
+}
+.drm-screw-tl { top: 6px; left: 19px; }
+.drm-screw-tr { top: 6px; right: 19px; }
+.drm-screw-bl { bottom: 6px; left: 19px; }
+.drm-screw-br { bottom: 6px; right: 19px; }
+
+/* Faceted Red Power Pilot Jewel Lamp */
+.drm-jewel {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 1.5px solid #57534e;
+  background:
+    radial-gradient(circle at 35% 30%, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0.28) 26%, transparent 45%),
+    radial-gradient(circle at 52% 54%, #ff3b30 0%, #991b1b 70%, #1c0505 100%);
+  box-shadow: inset 0 1px 2px rgba(255,255,255,0.45), 0 0 8px rgba(255, 59, 48, 0.7), 0 1px 3px rgba(0,0,0,0.8);
+}
+.drm-jewel[data-live="true"] {
+  box-shadow: inset 0 1px 2px rgba(255,255,255,0.7), 0 0 14px 3px rgba(255, 59, 48, 0.9), 0 0 24px 4px rgba(249, 115, 22, 0.45);
+}
+
+.drm-stripe {
+  height: 5px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #dc2626 0 25%, #ea580c 25% 50%, #eab308 50% 75%, #f5efe6 75% 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), 0 2px 7px rgba(234, 88, 12, 0.45);
+}
+.drm-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.drm-brand { display: flex; flex-direction: column; gap: 1px; }
+.drm-brand strong {
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: #f97316;
+  text-shadow: 0 1px 0 #000, 0 0 12px rgba(249, 115, 22, 0.35);
+}
+.drm-brand small {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #d6c8b8;
+}
+
+/* Recessed Glass 7-Segment LED Readout with Ghost 888 & Specular Glare */
+.drm-led-screen {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  border-radius: 5px;
+  overflow: hidden;
+  background: linear-gradient(180deg, #0b0303, #190505);
+  border: 2px solid #090707;
+  box-shadow: inset 0 3px 10px #000, 0 1px 0 rgba(255,255,255,0.14);
+  font-family: var(--font-mono);
+}
+.drm-led-screen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(255,255,255,0.11) 0%, rgba(255,255,255,0.025) 38%, transparent 45%);
+  pointer-events: none;
+}
+.drm-led-num-wrap {
+  position: relative;
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+}
+.drm-led-ghost {
+  position: absolute;
+  inset: 0;
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #ff3b30;
+  opacity: 0.14;
+  pointer-events: none;
+  user-select: none;
+}
+.drm-led-num {
+  position: relative;
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #ff3b30;
+  text-shadow: 0 0 11px rgba(255, 59, 48, 0.9);
+}
+.drm-led-sub { font-size: 10px; font-weight: 800; color: #fbbf24; text-transform: uppercase; }
+
+/* Glass Bezel Oscilloscope */
+.drm-scope-box {
+  position: relative;
+  border-radius: 5px;
+  overflow: hidden;
+  border: 2px solid #090707;
+  box-shadow: inset 0 3px 10px #000, 0 1px 0 rgba(255,255,255,0.14);
+}
+.drm-scope-box::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0.02) 38%, transparent 45%);
+  pointer-events: none;
+}
+.drm-scope { width: 174px; height: 48px; display: block; background: #070505; cursor: pointer; }
+
+/* Sculpted Matte-Rubber MPC / DrumBrute Live Trigger Pads */
+.drm-pads { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 7px; }
+.drm-pad {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 8px 7px;
+  border-radius: 6px;
+  background:
+    radial-gradient(rgba(255,255,255,0.03) 1px, transparent 1px) 0 0 / 4px 4px,
+    linear-gradient(180deg, #363331 0%, #242220 55%, #1a1817 100%);
+  border: 1.5px solid #524d48;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.18),
+    inset 0 -3px 6px rgba(0,0,0,0.6),
+    0 4px 8px rgba(0,0,0,0.55);
+  cursor: pointer;
+  transition: transform 55ms ease, border-color 100ms ease, box-shadow 80ms ease;
+}
+.drm-pad[data-sel="true"] {
+  border-color: var(--ch-c);
+  box-shadow:
+    0 0 0 1px var(--ch-c),
+    inset 0 1px 0 rgba(255,255,255,0.22),
+    inset 0 0 18px color-mix(in oklab, var(--ch-c) 28%, transparent),
+    0 4px 12px color-mix(in oklab, var(--ch-c) 30%, rgba(0,0,0,0.6));
+}
+.drm-pad:active { transform: translateY(1.5px); box-shadow: inset 0 3px 8px rgba(0,0,0,0.75); }
+.drm-pad-head { display: flex; align-items: center; justify-content: space-between; font-family: var(--font-mono); font-size: 10px; font-weight: 900; }
+.drm-pad-led {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #3a3634, #141211 70%);
+  border: 1px solid #000;
+  box-shadow: inset 0 1px 2px rgba(0,0,0,0.8);
+}
+.drm-pad[data-sel="true"] .drm-pad-led {
+  background: radial-gradient(circle at 35% 30%, #fff, var(--ch-c) 60%);
+  box-shadow: 0 0 10px var(--ch-c);
+}
+.drm-pad-name { font-size: 11px; font-weight: 800; color: #f8f5f0; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.drm-pad-ms { display: flex; gap: 3px; }
+.drm-pad-ms button {
+  flex: 1;
+  height: 18px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 800;
+  border-radius: 2px;
+  border: 1px solid #57524e;
+  background: linear-gradient(180deg, #252322, #171615);
+  color: #a8a29e;
+  cursor: pointer;
+}
+.drm-pad-ms button[aria-pressed="true"] {
+  background: var(--ch-c);
+  color: #0b0908;
+  border-color: var(--ch-c);
+  box-shadow: 0 0 6px color-mix(in oklab, var(--ch-c) 65%, transparent);
+}
+
+/* Sound Design Strip */
+.drm-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #262422, #181716);
+  border: 1px solid #443f3b;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.09), inset 0 -2px 8px rgba(0,0,0,0.55);
+}
+
+/* 16/32-Step Iconic 3D TR-808 Rectangular Step Matrix */
+.drm-matrix {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #161514, #0f0e0d);
+  border: 1px solid #3c3733;
+  box-shadow: inset 0 2px 10px rgba(0,0,0,0.82);
+}
+.drm-row { display: grid; grid-template-columns: 78px repeat(16, minmax(0, 1fr)); gap: 4px; align-items: center; }
+.drm-row-lbl {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  color: #d6d3d1;
+  cursor: pointer;
+  padding: 3px 5px;
+  border-radius: 3px;
+  text-align: left;
+}
+.drm-row-lbl[data-sel="true"] { background: rgba(255,255,255,0.1); color: #fff; }
+
+/* 3D Raised TR-808 Rectangular Keys with Specular Top Lip & Recessed LED Bar */
+.drm-step {
+  position: relative;
+  height: 32px;
+  border-radius: 3px;
+  border: 1px solid rgba(0,0,0,0.75);
+  background: linear-gradient(180deg, #33302d 0%, #23211f 70%, #191816 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.22),
+    0 3px 0 #090808,
+    0 4px 5px rgba(0,0,0,0.6);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding-bottom: 3px;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 900;
+  color: rgba(255,255,255,0.62);
+  transition: transform 45ms ease, box-shadow 45ms ease;
+}
+.drm-step:active { transform: translateY(2px); box-shadow: inset 0 2px 4px rgba(0,0,0,0.65), 0 1px 0 #090808; }
+
+/* Authentic 4-color TR-808 button banks (Red, Orange, Yellow, Cream) */
+.drm-step[data-grp="0"] { border-top: 4px solid #dc2626; }
+.drm-step[data-grp="1"] { border-top: 4px solid #ea580c; }
+.drm-step[data-grp="2"] { border-top: 4px solid #eab308; }
+.drm-step[data-grp="3"] { border-top: 4px solid #f5efe6; }
+
+.drm-step[data-lvl="1"] {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--ch-c) 44%, #2d2a28), color-mix(in oklab, var(--ch-c) 26%, #191716));
+  color: #fff;
+}
+.drm-step[data-lvl="2"] {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--ch-c) 82%, #fff), var(--ch-c));
+  color: #0b0908;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), 0 3px 0 #090808, 0 0 8px color-mix(in oklab, var(--ch-c) 50%, transparent);
+}
+.drm-step[data-lvl="3"] {
+  background: linear-gradient(180deg, #fff 0%, color-mix(in oklab, var(--ch-c) 85%, #fff) 22%, var(--ch-c) 100%);
+  color: #0b0908;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.7), 0 3px 0 #090808, 0 0 12px color-mix(in oklab, var(--ch-c) 85%, transparent);
+}
+.drm-step[data-now="true"] {
+  outline: 2px solid #fff;
+  outline-offset: -1px;
+}
+.drm-step-dot {
+  position: absolute;
+  top: 4px;
+  width: 9px;
+  height: 3.5px;
+  border-radius: 1.5px;
+  background: #140908;
+  border: 0.5px solid rgba(0,0,0,0.7);
+}
+.drm-step[data-lvl="1"] .drm-step-dot {
+  background: #fb923c;
+  box-shadow: 0 0 4px #fb923c;
+}
+.drm-step[data-lvl="2"] .drm-step-dot,
+.drm-step[data-lvl="3"] .drm-step-dot {
+  background: #ff2d20;
+  box-shadow: 0 0 7px #ff2d20, 0 0 2px #fff;
+}
+
+@media (max-width: 820px) {
+  .drm-pads { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .drm-row { grid-template-columns: 54px repeat(8, minmax(0, 1fr)); }
+}

@@ -58,6 +58,7 @@ import { ShowCard } from "./ShowCard";
 import { pickTopLibraryArtists } from "@/lib/radioPresets";
 import type { CopilotPlan } from "@/lib/radioCopilot";
 import { RadioCopilot } from "./RadioCopilot";
+import { RadioQuickMode, type QuickLaunchOpts } from "./RadioQuickMode";
 import "./radio.css";
 
 const ACCENTS = [
@@ -108,8 +109,9 @@ export default function RadioView({
   };
 
   const busy = radio.phase === "search" || radio.phase === "analyze";
-  // Simple by default ("copilot"): hides expert complexity until requested; switches to shows once composed
-  const [folded, setFolded] = useState(false), [expert, setExpert] = useState(false), [quick, setQuick] = useState(false);
+  // Express ("rapid") mode by default for 1-click flow; switches cleanly to Copilot, Shows, or Expert
+  const [folded, setFolded] = useState(false), [modeTab, setModeTab] = useState<"express" | "copilot" | "expert">("express"), [quick, setQuick] = useState(false);
+  const expert = modeTab === "expert";
   const setupVisible = !folded || radio.phase === "idle";
 
   // a finished radio brings its sets into view
@@ -168,20 +170,30 @@ export default function RadioView({
     commit({ ...book, current: id });
   };
   const addStation = () => {
+    if (busy) return;
     const id = uid();
+    let n = book.stations.length + 1;
+    while (book.stations.some((st) => st.name === `Radio ${n}`)) n++;
+    const name = `Radio ${n}`;
     commit({
       current: id,
       stations: [
         ...book.stations,
         {
           id,
-          name: `Radio ${book.stations.length + 1}`,
-          prefs: { ...DEFAULT_PREFS, dj: { ...prefs.dj } },
+          name,
+          prefs: {
+            ...DEFAULT_PREFS,
+            artists: [],
+            classical: { ...DEFAULT_PREFS.classical, eras: [] },
+            dj: normalDj({ ...DEFAULT_PREFS.dj }),
+          },
         },
       ],
     });
     resetRadio();
     setFolded(false);
+    flash(`Nouvelle radio « ${name} » créée — choisis un style ou tes artistes.`);
   };
   const duplicateStation = (id: string) => {
     const src = book.stations.find((st) => st.id === id);
@@ -606,9 +618,58 @@ export default function RadioView({
         st.id === station.id ? { ...st, name: plan.title.slice(0, 40), prefs: nextPrefs } : st,
       ),
     });
-    setExpert(true);
+    setModeTab("expert");
     setFolded(false);
     flash(`Proposition « ${plan.title} » chargée en mode expert.`);
+  };
+
+  const launchQuickExpress = (opts: QuickLaunchOpts) => {
+    const isGentle = opts.genre === "calm" || opts.genre === "zen";
+    const baseDj = isGentle ? gentlePatch("calm").dj! : { ...normalDj(prefs.dj), genre: opts.genre };
+    const perArtist: RadioPrefs["perArtist"] = opts.artists.length === 1 ? 8 : opts.artists.length <= 3 ? 5 : 3;
+    const nextPrefs: RadioPrefs = {
+      ...DEFAULT_PREFS,
+      ...prefs,
+      mode: "artists",
+      durationMin: opts.durationMin,
+      analysis: opts.fast ? "none" : "full",
+      perArtist,
+      dj: baseDj,
+      artists: opts.artists.map((name) => ({
+        id: uid(),
+        name,
+        love: 2 as const,
+        ...(opts.topic ? { topic: true } : {}),
+      })),
+    };
+    commit({
+      ...book,
+      stations: book.stations.map((st) =>
+        st.id === station.id ? { ...st, name: opts.label.slice(0, 40), prefs: nextPrefs } : st,
+      ),
+    });
+    setFolded(true);
+    void startRadio(nextPrefs, { fresh: false });
+    setTimeout(
+      () => document.getElementById("radio-run")?.scrollIntoView({ behavior: "smooth", block: "start" }),
+      120,
+    );
+    flash(`Mode Rapide : « ${opts.label} » lancée${opts.fast ? " (instantané)" : " (analysé)"} !`);
+  };
+
+  const launchSurpriseLibrary = (durationMin: number, fast: boolean) => {
+    const top = pickTopLibraryArtists(libraryAll, 5);
+    if (!top.length) {
+      flash("Ajoute d'abord quelques titres dans ta bibliothèque.");
+      return;
+    }
+    launchQuickExpress({
+      label: "Surprise Bibliothèque",
+      artists: top,
+      genre: "auto",
+      durationMin,
+      fast,
+    });
   };
 
   const saveAllShows = () => {
@@ -634,7 +695,7 @@ export default function RadioView({
         canSend={!!onLaunchSet}
         setupVisible={setupVisible}
         hideIdleLaunch={setupVisible && !expert && radio.shows.length === 0}
-        cover={allIds.length > 0 && <Mosaic tracks={tracksOf(allIds).slice(0, 4)} size={116} accent="var(--sk-led)" />}
+        cover={allIds.length > 0 && <Mosaic tracks={tracksOf(allIds).slice(0, 4)} size={148} accent="var(--sk-led)" />}
         onLaunch={(fresh) => launch(fresh)}
         onCancel={cancelRadio}
         onEdit={() => setFolded(false)}
@@ -670,11 +731,23 @@ export default function RadioView({
             <button
               type="button"
               role="tab"
-              className="px-3 text-xs font-bold"
-              aria-selected={setupVisible && !expert}
+              className="px-3 text-xs font-black"
+              aria-selected={setupVisible && modeTab === "express"}
               onClick={() => {
                 setFolded(false);
-                setExpert(false);
+                setModeTab("express");
+              }}
+            >
+              Mode rapide
+            </button>
+            <button
+              type="button"
+              role="tab"
+              className="px-3 text-xs font-bold"
+              aria-selected={setupVisible && modeTab === "copilot"}
+              onClick={() => {
+                setFolded(false);
+                setModeTab("copilot");
               }}
             >
               Copilote &amp; Styles
@@ -694,10 +767,10 @@ export default function RadioView({
               type="button"
               role="tab"
               className="px-3 text-xs font-bold"
-              aria-selected={setupVisible && expert}
+              aria-selected={setupVisible && modeTab === "expert"}
               onClick={() => {
                 setFolded(false);
-                setExpert(true);
+                setModeTab("expert");
               }}
             >
               Mode expert
@@ -707,8 +780,17 @@ export default function RadioView({
         {setupVisible && expert && <RadioSearch composer={classical} library={libraryAll.map((x) => x.name)} locked={busy} full={prefs.artists.length >= MAX_ARTISTS} onAdd={addWords} />}
       </div>
 
-      {setupVisible && !expert ? (
+      {setupVisible && modeTab === "express" ? (
+        <RadioQuickMode
+          busy={busy}
+          hasLibrary={libraryAll.length > 0}
+          onQuickLaunch={launchQuickExpress}
+          onSurpriseLibrary={launchSurpriseLibrary}
+          onSwitchMode={(m) => setModeTab(m)}
+        />
+      ) : setupVisible && modeTab === "copilot" ? (
         <RadioCopilot
+          key={station.id}
           libraryArtists={pickTopLibraryArtists(libraryAll, 8)}
           locked={busy}
           onLaunchPlan={launchCopilotPlan}

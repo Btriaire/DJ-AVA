@@ -1335,7 +1335,7 @@ function Melody({ song, cycle, busy, onAct }: Props & { song: Song }) {
 }
 
 export function StudioInspector(p: Props) {
-  const [tab, setTab] = useState<Tab>(p.song && last.tab === "create" ? "edit" : last.tab);
+  const [tab, setTab] = useState<Tab>(last.tab);
   const lastSeq = useRef(0);
   useEffect(() => {
     if (!p.inspireSignal || p.inspireSignal.seq === lastSeq.current) return;

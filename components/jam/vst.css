@@ -1,0 +1,1392 @@
+/* 16 Distinct Photorealistic 1970s/80s/90s Hardware VST Chassis Skins
+   (Arturia V-Collection / Roland / Moog / Yamaha / Oberheim / Fairlight / Buchla / Rhodes)
+   Pure CSS + SVG, zero emojis, zero external assets. */
+.vst-chassis {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px 18px;
+  border-radius: 8px;
+  isolation: isolate;
+  --vst-c: oklch(0.80 0.14 205);
+  --vst-panel: linear-gradient(180deg, #252a33 0%, #171b22 54%, #101318 100%);
+  --vst-border: #3f4654;
+  --vst-lcd-bg: linear-gradient(180deg, #05080c, #0c141d);
+  --vst-lcd-fg: var(--vst-c);
+  --vst-ink: #f1f5f9;
+  --vst-muted: #94a3b8;
+  --vst-section: linear-gradient(180deg, rgba(16, 19, 25, 0.72), rgba(7, 9, 13, 0.78));
+  --vst-felt: #7c1824;
+  background: var(--vst-panel);
+  border: 2px solid var(--vst-border);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -4px 14px rgba(0, 0, 0, 0.72),
+    0 18px 38px rgba(0, 0, 0, 0.62),
+    0 2px 6px rgba(0, 0, 0, 0.45);
+  color: var(--vst-ink);
+}
+
+/* Subtle anodized brushed-metal sheen & studio overhead bevel highlight */
+.vst-chassis::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.016) 0 1px,
+      transparent 1px 3px
+    ),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, transparent 14%, transparent 88%, rgba(0, 0, 0, 0.28) 100%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.vst-chassis > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* 4-Corner Machined Slotted / Phillips Steel Rack Screws */
+.vst-screw {
+  position: absolute !important;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  z-index: 6 !important;
+  pointer-events: none;
+  background: radial-gradient(circle at 34% 30%, #f1f5f9 0%, #94a3b8 42%, #475569 78%, #1e293b 100%);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.55),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.7),
+    0 1px 3px rgba(0, 0, 0, 0.78);
+}
+.vst-screw::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  background:
+    linear-gradient(125deg, transparent 42%, #0f172a 42% 58%, transparent 58%),
+    linear-gradient(35deg, transparent 42%, #0f172a 42% 58%, transparent 58%);
+  opacity: 0.85;
+}
+.vst-screw-tl { top: 6px; left: 6px; }
+.vst-screw-tr { top: 6px; right: 6px; }
+.vst-screw-bl { bottom: 6px; left: 6px; }
+.vst-screw-br { bottom: 6px; right: 6px; }
+
+/* Faceted Glass Pilot Power Jewel Lamp */
+.vst-jewel {
+  position: relative;
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 1.5px solid #475569;
+  background:
+    radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.25) 26%, transparent 45%),
+    radial-gradient(circle at 52% 54%, var(--vst-lcd-fg) 0%, color-mix(in oklab, var(--vst-lcd-fg) 58%, #000) 70%, #090a0d 100%);
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 0.5),
+    0 0 8px 1px color-mix(in oklab, var(--vst-lcd-fg) 68%, transparent),
+    0 1px 3px rgba(0, 0, 0, 0.8);
+}
+.vst-jewel[data-live="true"] {
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 0.7),
+    0 0 12px 3px color-mix(in oklab, var(--vst-lcd-fg) 88%, transparent),
+    0 0 22px 4px color-mix(in oklab, var(--vst-lcd-fg) 38%, transparent);
+}
+
+/* Realistic 3D Wood & Anodized Aluminum Side-Cheek Grain Helper (Walnut, Mahogany, Teak, Aluminum, Ivory) */
+.vst-chassis[data-wood="walnut"],
+.vst-chassis[data-wood="mahogany"],
+.vst-chassis[data-wood="teak"],
+.vst-chassis[data-wood="aluminum"],
+.vst-chassis[data-wood="ivory"] {
+  padding-left: 26px;
+  padding-right: 26px;
+}
+.vst-cheek {
+  position: absolute !important;
+  top: -1px;
+  bottom: -1px;
+  width: 15px;
+  z-index: 4 !important;
+  pointer-events: none;
+}
+.vst-cheek-l {
+  left: -1px;
+  border-radius: 6px 0 0 6px;
+  box-shadow:
+    inset -2px 0 4px rgba(0, 0, 0, 0.65),
+    inset 2px 0 2px rgba(255, 224, 178, 0.22),
+    4px 0 10px rgba(0, 0, 0, 0.55);
+}
+.vst-cheek-r {
+  right: -1px;
+  border-radius: 0 6px 6px 0;
+  box-shadow:
+    inset 2px 0 4px rgba(0, 0, 0, 0.65),
+    inset -2px 0 2px rgba(255, 224, 178, 0.18),
+    -4px 0 10px rgba(0, 0, 0, 0.55);
+}
+.vst-chassis[data-wood="walnut"] .vst-cheek {
+  background:
+    repeating-linear-gradient(176deg, rgba(255, 200, 140, 0.08) 0 2px, rgba(20, 8, 2, 0.18) 2px 6px, transparent 6px 11px),
+    linear-gradient(90deg, #3c210e 0%, #6f3f1d 42%, #552e14 78%, #2e1709 100%);
+}
+.vst-chassis[data-wood="mahogany"] .vst-cheek {
+  background:
+    repeating-linear-gradient(178deg, rgba(255, 160, 110, 0.07) 0 2px, rgba(25, 4, 2, 0.22) 2px 7px, transparent 7px 12px),
+    linear-gradient(90deg, #32120a 0%, #5e2214 44%, #44170c 78%, #220b05 100%);
+}
+.vst-chassis[data-wood="teak"] .vst-cheek {
+  background:
+    repeating-linear-gradient(177deg, rgba(255, 225, 165, 0.09) 0 2px, rgba(45, 22, 6, 0.16) 2px 6px, transparent 6px 10px),
+    linear-gradient(90deg, #523015 0%, #8c5527 45%, #6d411c 78%, #3c220d 100%);
+}
+.vst-chassis[data-wood="aluminum"] .vst-cheek {
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.12) 0 1px, rgba(0, 0, 0, 0.06) 1px 2px),
+    linear-gradient(90deg, #646a73 0%, #c8cdd4 45%, #9ca3af 78%, #4b5059 100%);
+}
+.vst-chassis[data-wood="ivory"] .vst-cheek {
+  background:
+    repeating-linear-gradient(178deg, rgba(160, 145, 118, 0.09) 0 2px, transparent 2px 7px),
+    linear-gradient(90deg, #b8ae99 0%, #f5f0e2 45%, #dfd7c4 78%, #9e947f 100%);
+}
+.vst-chassis[data-wood] .vst-screw-tl,
+.vst-chassis[data-wood] .vst-screw-bl { left: 19px; }
+.vst-chassis[data-wood] .vst-screw-tr,
+.vst-chassis[data-wood] .vst-screw-br { right: 19px; }
+
+/* 1. SERUM X — 1996 Cyberpunk Brushed Gunmetal Titanium & Electric Cyan OLED */
+.vst-chassis[data-vst="serum"] {
+  --vst-panel: repeating-linear-gradient(90deg, rgba(255,255,255,0.022) 0 1px, transparent 1px 3px), linear-gradient(180deg, #2b323e 0%, #191e26 48%, #10141a 100%);
+  --vst-border: #4b5a6e;
+  --vst-lcd-bg: linear-gradient(180deg, #020c14, #041d2e);
+  --vst-lcd-fg: #38bdf8;
+}
+
+/* 2. JUNO-106 PRO — 1984 Roland Dark Slate Steel, Walnut Cheeks & Red/Blue/White Accent Strip */
+.vst-chassis[data-vst="juno"] {
+  --vst-panel: linear-gradient(180deg, #2d3540 0%, #1f262f 52%, #161c23 100%);
+  --vst-border: #525d6b;
+  --vst-lcd-bg: linear-gradient(180deg, #190303, #2b0606);
+  --vst-lcd-fg: #ff3b30;
+}
+.vst-chassis[data-vst="juno"] .vst-stripe {
+  height: 5px;
+  background: linear-gradient(90deg, #ef4444 0 38%, #f8fafc 38% 58%, #2563eb 58% 100%);
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.55);
+}
+
+/* 3. MINI V / SUB-37 MOOG — 1978 Oiled American Walnut Cabinet & Matte Black Faceplate */
+.vst-chassis[data-vst="moog"] {
+  --vst-panel: radial-gradient(circle at 50% 0%, rgba(255,255,255,0.045), transparent 60%), linear-gradient(180deg, #1d1c1a 0%, #12110f 58%, #0a0a09 100%);
+  --vst-border: #6f4522;
+  --vst-lcd-bg: linear-gradient(180deg, #171004, #281a06);
+  --vst-lcd-fg: #f59e0b;
+}
+.vst-chassis[data-vst="moog"] .vst-stripe {
+  height: 3px;
+  background: linear-gradient(90deg, #92400e, #f59e0b, #fbbf24, #92400e);
+}
+
+/* 4. ALCHEMY SPECTRAL — 1994 Champagne-Silver Workstation & Cobalt Backlit LCD */
+.vst-chassis[data-vst="alchemy"] {
+  --vst-panel: repeating-linear-gradient(90deg, rgba(255,255,255,0.045) 0 2px, transparent 2px 5px), linear-gradient(180deg, #43403a 0%, #2d2b27 52%, #1e1d1a 100%);
+  --vst-border: #877f77;
+  --vst-lcd-bg: linear-gradient(180deg, #051836, #0b3066);
+  --vst-lcd-fg: #93c5fd;
+  --vst-section: linear-gradient(180deg, rgba(16, 20, 32, 0.66), rgba(9, 12, 20, 0.72));
+}
+
+/* 5. ACID V / TB-303 — 1982 Roland Brushed Silver Aluminum Box */
+.vst-chassis[data-vst="tb303"] {
+  --vst-panel: repeating-linear-gradient(90deg, rgba(255,255,255,0.09) 0 1px, rgba(0,0,0,0.035) 1px 3px), linear-gradient(180deg, #d3d7df 0%, #abb1bc 46%, #8d939f 100%);
+  --vst-border: #64748b;
+  --vst-ink: #0f172a;
+  --vst-muted: #334155;
+  --vst-section: linear-gradient(180deg, rgba(26, 30, 38, 0.9), rgba(17, 20, 26, 0.92));
+  --vst-lcd-bg: linear-gradient(180deg, #170404, #2b0707);
+  --vst-lcd-fg: #ff453a;
+}
+.vst-chassis[data-vst="tb303"] .vst-section { color: #f1f5f9; }
+.vst-chassis[data-vst="tb303"] .vst-section-title { color: #fde047; }
+.vst-chassis[data-vst="tb303"] .vst-stripe {
+  height: 5px;
+  background: linear-gradient(90deg, #111827 0 68%, #f59e0b 68% 85%, #eab308 85% 100%);
+}
+
+/* 6. DX7 V / SYTRUS FM-8 — 1983 Yamaha Charcoal Brown, Teal Membrane Buttons & Green Dot-Matrix LCD */
+.vst-chassis[data-vst="fm8"] {
+  --vst-panel: linear-gradient(180deg, #2d2624 0%, #1d1817 55%, #131010 100%);
+  --vst-border: #14b8a6;
+  --vst-lcd-bg: linear-gradient(180deg, #193617, #275023);
+  --vst-lcd-fg: #86efac;
+  --vst-section: linear-gradient(180deg, rgba(12, 26, 24, 0.74), rgba(7, 16, 15, 0.8));
+}
+.vst-chassis[data-vst="fm8"] .vst-stripe {
+  height: 5px;
+  background: linear-gradient(90deg, #0d9488 0 64%, #a855f7 64% 82%, #2dd4bf 82% 100%);
+}
+
+/* 7. B-3 V HAMMOND PRO — 1974 Vintage Mahogany Console & Warm Tube Glow */
+.vst-chassis[data-vst="organ"] {
+  --vst-panel: repeating-linear-gradient(14deg, rgba(190,98,52,0.08) 0 4px, transparent 4px 11px), linear-gradient(180deg, #422214 0%, #2a140a 56%, #1a0b05 100%);
+  --vst-border: #8a4b26;
+  --vst-lcd-bg: linear-gradient(180deg, #261404, #402207);
+  --vst-lcd-fg: #fcd34d;
+}
+
+/* 8. CMI / SAKURA PLUCK — 1981 Fairlight Cream-Beige Computer Chassis & Phosphor Green CRT */
+.vst-chassis[data-vst="pluck"] {
+  --vst-panel: radial-gradient(rgba(0,0,0,0.03) 1px, transparent 1px) 0 0 / 5px 5px, linear-gradient(180deg, #e5dfd1 0%, #cfc7b5 52%, #b9b09c 100%);
+  --vst-border: #78716c;
+  --vst-ink: #1c1917;
+  --vst-muted: #44403c;
+  --vst-section: linear-gradient(180deg, rgba(24, 24, 22, 0.9), rgba(14, 15, 13, 0.93));
+  --vst-lcd-bg: linear-gradient(180deg, #021806, #062f0d);
+  --vst-lcd-fg: #4ade80;
+}
+.vst-chassis[data-vst="pluck"] .vst-section { color: #f5f5f4; }
+.vst-chassis[data-vst="pluck"] .vst-section-title { color: #86efac; }
+
+/* 9. PROPHET-5 V — 1978 Sequential Circuits Rich Walnut Cabinet & Bright Red 7-Segment LEDs */
+.vst-chassis[data-vst="prophet"] {
+  --vst-panel: linear-gradient(180deg, #1e1d20 0%, #121114 58%, #0a090b 100%);
+  --vst-border: #7c3f18;
+  --vst-lcd-bg: linear-gradient(180deg, #1d0303, #330505);
+  --vst-lcd-fg: #ef4444;
+  border-top: 4px solid #7c3f18;
+}
+.vst-chassis[data-vst="prophet"] .vst-stripe {
+  height: 4px;
+  background: linear-gradient(90deg, #dc2626 0 40%, #f59e0b 40% 72%, #78350f 72% 100%);
+}
+
+/* 10. OB-XA V — 1981 Oberheim Matte Black Steel with Iconic Horizontal Cobalt-Blue Pinstripes */
+.vst-chassis[data-vst="obxa"] {
+  --vst-panel: repeating-linear-gradient(180deg, rgba(37, 99, 235, 0.16) 0 2px, transparent 2px 13px), linear-gradient(180deg, #17191f 0%, #0d0f14 100%);
+  --vst-border: #2563eb;
+  --vst-lcd-bg: linear-gradient(180deg, #040d21, #081c45);
+  --vst-lcd-fg: #60a5fa;
+}
+.vst-chassis[data-vst="obxa"] .vst-stripe {
+  height: 6px;
+  background: repeating-linear-gradient(180deg, #3b82f6 0 2px, #0a0c10 2px 3px);
+}
+
+/* 11. CS-80 V — 1977 Yamaha Vangelis Dark Bronze Tolex & Iconic Multicolor Lever Bar */
+.vst-chassis[data-vst="cs80"] {
+  --vst-panel: radial-gradient(circle at 18% 0%, rgba(217, 119, 6, 0.15), transparent 55%), linear-gradient(180deg, #27221e 0%, #161311 100%);
+  --vst-border: #9a4712;
+  --vst-lcd-bg: linear-gradient(180deg, #1f0d02, #361704);
+  --vst-lcd-fg: #fb923c;
+}
+.vst-chassis[data-vst="cs80"] .vst-stripe {
+  height: 5px;
+  background: linear-gradient(90deg, #f97316 0 25%, #eab308 25% 50%, #22c55e 50% 75%, #f8fafc 75% 100%);
+}
+
+/* 12. SOLINA & MELLOTRON V — 1974 Teak Wood, Deep Espresso Panel & Cream Rocker Aesthetic */
+.vst-chassis[data-vst="solina"] {
+  --vst-panel: linear-gradient(180deg, #32271f 0%, #1e1712 100%);
+  --vst-border: #a16207;
+  --vst-lcd-bg: linear-gradient(180deg, #1a140b, #2e2313);
+  --vst-lcd-fg: #fde68a;
+}
+.vst-chassis[data-vst="solina"] .vst-stripe {
+  height: 4px;
+  background: linear-gradient(90deg, #fef3c7 0 50%, #ea580c 50% 100%);
+}
+
+/* 13. ARP 2600 V — 1971 Semi-Modular Matte Black Steel & Safety-Orange Patch Lines */
+.vst-chassis[data-vst="arp2600"] {
+  --vst-panel: repeating-linear-gradient(90deg, rgba(249,115,22,0.07) 0 1px, transparent 1px 44px), linear-gradient(180deg, #1a1918 0%, #0d0d0c 100%);
+  --vst-border: #ea580c;
+  --vst-lcd-bg: linear-gradient(180deg, #1b0a02, #2e1204);
+  --vst-lcd-fg: #fb923c;
+}
+.vst-chassis[data-vst="arp2600"] .vst-stripe {
+  height: 5px;
+  background: repeating-linear-gradient(90deg, #f97316 0 28px, #111 28px 34px);
+}
+
+/* 14. STAGE-73 & PIANO V — 1975 Fender Rhodes Black Pebble Tolex & Brushed Chrome Plate */
+.vst-chassis[data-vst="stage73"] {
+  --vst-panel: radial-gradient(rgba(255,255,255,0.045) 1px, transparent 1px) 0 0 / 5px 5px, linear-gradient(180deg, #272624 0%, #171615 58%, #0f0e0d 100%);
+  --vst-border: #cbd5e1;
+  --vst-lcd-bg: linear-gradient(180deg, #14120d, #262115);
+  --vst-lcd-fg: #fef08a;
+  border-top: 6px solid #e2e8f0;
+}
+.vst-chassis[data-vst="stage73"] .vst-stripe {
+  height: 6px;
+  background: linear-gradient(90deg, #f8fafc 0%, #94a3b8 32%, #e2e8f0 52%, #64748b 78%, #f8fafc 100%);
+  box-shadow: inset 0 1px 0 #fff, 0 2px 6px rgba(0, 0, 0, 0.55);
+}
+
+/* 15. MS-20 V — 1978 Korg Matte Charcoal Patch-Bay with Bold White Technical Lines */
+.vst-chassis[data-vst="ms20"] {
+  --vst-panel: radial-gradient(rgba(255,255,255,0.025) 1px, transparent 1px) 0 0 / 4px 4px, linear-gradient(180deg, #232427 0%, #141517 100%);
+  --vst-border: #71717a;
+  --vst-lcd-bg: linear-gradient(180deg, #1a0406, #30070b);
+  --vst-lcd-fg: #f87171;
+}
+.vst-chassis[data-vst="ms20"] .vst-stripe {
+  height: 4px;
+  background: repeating-linear-gradient(90deg, #f8fafc 0 18px, #ef4444 18px 24px);
+}
+
+/* 16. BUCHLA EASEL V — 1973 West-Coast Cobalt Blue Anodized Faceplate & Yellow/Red Banana-Jack Trim */
+.vst-chassis[data-vst="buchla"] {
+  --vst-panel: repeating-linear-gradient(90deg, rgba(255,255,255,0.025) 0 1px, transparent 1px 3px), linear-gradient(180deg, #183d70 0%, #10284c 55%, #091831 100%);
+  --vst-border: #eab308;
+  --vst-lcd-bg: linear-gradient(180deg, #06132b, #0c234d);
+  --vst-lcd-fg: #fde047;
+  --vst-section: linear-gradient(180deg, rgba(7, 17, 37, 0.72), rgba(4, 10, 24, 0.78));
+}
+.vst-chassis[data-vst="buchla"] .vst-stripe {
+  height: 5px;
+  background: linear-gradient(90deg, #eab308 0 25%, #ef4444 25% 50%, #f8fafc 50% 75%, #38bdf8 75% 100%);
+}
+
+/* 17. JUP-8 V (ROLAND JUPITER-8) — 1981 Satin Charcoal Steel, Brushed Silver Cheeks & Multicolor Stripe */
+.vst-chassis[data-vst="jupiter8"] {
+  --vst-panel: repeating-linear-gradient(90deg, rgba(255,255,255,0.018) 0 1px, transparent 1px 3px), linear-gradient(180deg, #2b2f35 0%, #1c1f24 52%, #131519 100%);
+  --vst-border: #64748b;
+  --vst-lcd-bg: linear-gradient(180deg, #160303, #2b0505);
+  --vst-lcd-fg: #ff3b28;
+}
+.vst-chassis[data-vst="jupiter8"] .vst-stripe {
+  height: 6px;
+  background: linear-gradient(90deg, #f97316 0 26%, #fbbf24 26% 50%, #38bdf8 50% 74%, #f5efe0 74% 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 1px 4px rgba(0,0,0,0.6);
+}
+
+/* 18. SYNCLAVIER V (NED SYNCLAVIER II) — 1980 Brushed Champagne-Silver Aluminum, Rosewood & Crimson LEDs */
+.vst-chassis[data-vst="synclavier"] {
+  --vst-panel: repeating-linear-gradient(90deg, rgba(255,255,255,0.08) 0 1px, rgba(0,0,0,0.025) 1px 3px), linear-gradient(180deg, #d6d0c4 0%, #bab3a5 48%, #9f988a 100%);
+  --vst-border: #5c2a1a;
+  --vst-ink: #171513;
+  --vst-muted: #44403c;
+  --vst-section: linear-gradient(180deg, rgba(23, 21, 20, 0.9), rgba(13, 12, 11, 0.94));
+  --vst-lcd-bg: linear-gradient(180deg, #1a0305, #33060b);
+  --vst-lcd-fg: #ff2e4c;
+}
+.vst-chassis[data-vst="synclavier"] .vst-section { color: #f5f5f4; }
+.vst-chassis[data-vst="synclavier"] .vst-section-title { color: #fda4af; }
+.vst-chassis[data-vst="synclavier"] .vst-stripe {
+  height: 4px;
+  background: linear-gradient(90deg, #1c1917 0 65%, #dc2626 65% 88%, #1c1917 88% 100%);
+}
+
+/* 19. EMULATOR II V (E-MU 1984) — Slate-Blue Studio Computer Steel, 5.25" Floppy & Green LCD */
+.vst-chassis[data-vst="emulator"] {
+  --vst-panel:
+    linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px) 0 0 / 36px 36px,
+    linear-gradient(180deg, #2a3c52 0%, #1d2b3c 55%, #131d29 100%);
+  --vst-border: #64748b;
+  --vst-lcd-bg: linear-gradient(180deg, #0a2410, #123e1b);
+  --vst-lcd-fg: #4ade80;
+  --vst-section: linear-gradient(180deg, rgba(14, 21, 32, 0.8), rgba(8, 13, 21, 0.86));
+}
+.vst-chassis[data-vst="emulator"] .vst-stripe {
+  height: 4px;
+  background: linear-gradient(90deg, #f8fafc 0 42%, #38bdf8 42% 72%, #22c55e 72% 100%);
+}
+
+/* 20. MELLOTRON M400 V (1970) — Matte Antique Bone-Ivory Wooden Cabinet & Charcoal Control Well */
+.vst-chassis[data-vst="mellotron"] {
+  --vst-panel: radial-gradient(rgba(80,65,40,0.04) 1px, transparent 1px) 0 0 / 5px 5px, linear-gradient(180deg, #f0eadc 0%, #dcd3bf 54%, #c7bda6 100%);
+  --vst-border: #8c826d;
+  --vst-ink: #1f1b16;
+  --vst-muted: #4b4338;
+  --vst-section: linear-gradient(180deg, rgba(26, 24, 22, 0.9), rgba(16, 15, 14, 0.94));
+  --vst-lcd-bg: linear-gradient(180deg, #261606, #3f2409);
+  --vst-lcd-fg: #fbbf24;
+}
+.vst-chassis[data-vst="mellotron"] .vst-section { color: #f5f0e4; }
+.vst-chassis[data-vst="mellotron"] .vst-section-title { color: #fde68a; }
+.vst-chassis[data-vst="mellotron"] .vst-stripe {
+  height: 4px;
+  background: linear-gradient(90deg, #b91c1c 0 34%, #1f1b16 34% 68%, #b91c1c 68% 100%);
+}
+
+/* 21. PIGMENTS POLYCHROME V (Arturia Modern Flagship) — Matte Pearl-Obsidian & Luminous Polychrome Rings */
+.vst-chassis[data-vst="pigments"] {
+  --vst-panel: radial-gradient(circle at 80% 0%, rgba(232, 121, 249, 0.1), transparent 52%), radial-gradient(circle at 18% 0%, rgba(56, 189, 248, 0.1), transparent 50%), linear-gradient(180deg, #1d212b 0%, #12151c 56%, #0b0d12 100%);
+  --vst-border: #475569;
+  --vst-lcd-bg: linear-gradient(180deg, #090616, #140b29);
+  --vst-lcd-fg: #f0abfc;
+}
+.vst-chassis[data-vst="pigments"] .vst-stripe {
+  height: 5px;
+  background: linear-gradient(90deg, #38bdf8 0%, #e879f9 36%, #f59e0b 68%, #34d399 100%);
+  box-shadow: 0 0 12px rgba(232, 121, 249, 0.45);
+}
+
+/* 22. WAVESTATION / PROPHET VS VECTOR V (1990) — Jet-Black Brushed Rack, Gold Trim & Emerald Dot-Matrix */
+.vst-chassis[data-vst="wavestation"] {
+  --vst-panel: repeating-linear-gradient(90deg, rgba(255,255,255,0.015) 0 1px, transparent 1px 3px), linear-gradient(180deg, #1b1e24 0%, #101217 55%, #090a0d 100%);
+  --vst-border: #b4934b;
+  --vst-lcd-bg: linear-gradient(180deg, #04211e, #083b35);
+  --vst-lcd-fg: #2dd4bf;
+}
+.vst-chassis[data-vst="wavestation"] .vst-stripe {
+  height: 4px;
+  background: linear-gradient(90deg, #92712c 0%, #e7c978 48%, #2dd4bf 52%, #0f766e 100%);
+}
+
+/* 23. PPG WAVE 2.2 V (DEPECHE MODE 1982) — Prussian Cobalt Blue Enameled Steel, White Grid & Red LEDs */
+.vst-chassis[data-vst="ppgwave"] {
+  --vst-panel:
+    linear-gradient(90deg, rgba(244,247,251,0.06) 1px, transparent 1px) 0 0 / 32px 32px,
+    linear-gradient(180deg, #1b4b84 0%, #12335e 54%, #0a1f3d 100%);
+  --vst-border: #93c5fd;
+  --vst-lcd-bg: linear-gradient(180deg, #1c0303, #330505);
+  --vst-lcd-fg: #ff2e2e;
+  --vst-section: linear-gradient(180deg, rgba(7, 22, 46, 0.8), rgba(4, 13, 28, 0.86));
+}
+.vst-chassis[data-vst="ppgwave"] .vst-stripe {
+  height: 4px;
+  background: linear-gradient(90deg, #f8fafc 0 70%, #ef4444 70% 100%);
+}
+
+/* 24. DM-101 BASILDON ANALOG V (1981–1997) — Matte Obsidian Steel & Crimson Violator Rose Pinstripe */
+.vst-chassis[data-vst="basildon"] {
+  --vst-panel: linear-gradient(180deg, #1d1c20 0%, #111013 56%, #09080b 100%);
+  --vst-border: #c8102e;
+  --vst-lcd-bg: linear-gradient(180deg, #1f0307, #38060d);
+  --vst-lcd-fg: #ff3b4e;
+}
+.vst-chassis[data-vst="basildon"] .vst-stripe {
+  height: 5px;
+  background: linear-gradient(90deg, #c8102e 0 42%, #f8fafc 42% 48%, #18181b 48% 58%, #c8102e 58% 100%);
+  box-shadow: 0 0 10px rgba(200, 16, 46, 0.45);
+}
+
+/* 25. HANSA INDUSTRIAL CLANG V (BERLIN 1983) — Brutalist Gunmetal Steel & Hazard Caution Stripe */
+.vst-chassis[data-vst="hansa"] {
+  --vst-panel: repeating-linear-gradient(90deg, rgba(255,255,255,0.03) 0 1px, transparent 1px 4px), linear-gradient(180deg, #393d43 0%, #25282d 52%, #181a1e 100%);
+  --vst-border: #ca8a04;
+  --vst-lcd-bg: linear-gradient(180deg, #1f1404, #362207);
+  --vst-lcd-fg: #fbbf24;
+}
+.vst-chassis[data-vst="hansa"] .vst-stripe {
+  height: 6px;
+  background: repeating-linear-gradient(-45deg, #f5c518 0 10px, #111317 10px 20px);
+  box-shadow: 0 1px 5px rgba(0,0,0,0.65);
+}
+
+/* 26. VIOLATOR DARK CHOIR & STRINGS V (1990) — Velvet Jet-Black, Crimson Rose Trim & Ice-Blue D-50 LCD */
+.vst-chassis[data-vst="violator"] {
+  --vst-panel: radial-gradient(circle at 15% 0%, rgba(216, 27, 58, 0.14), transparent 50%), linear-gradient(180deg, #16151a 0%, #0d0c10 56%, #070609 100%);
+  --vst-border: #9f1239;
+  --vst-lcd-bg: linear-gradient(180deg, #061836, #0d2b5c);
+  --vst-lcd-fg: #60a5fa;
+}
+.vst-chassis[data-vst="violator"] .vst-stripe {
+  height: 4px;
+  background: linear-gradient(90deg, #d81b3a 0 38%, #60a5fa 38% 72%, #f8fafc 72% 100%);
+}
+
+/* Signature Depeche Mode Interactive Controls */
+.vst-ppg-banks {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  padding: 6px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #091a33, #051021);
+  border: 1px solid rgba(244, 247, 251, 0.25);
+  box-shadow: inset 0 2px 8px rgba(0,0,0,0.85);
+}
+.vst-ppg-bank {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 12px 4px 5px;
+  border-radius: 4px;
+  border: 1px solid rgba(244, 247, 251, 0.25);
+  background: linear-gradient(180deg, #163d6e, #0c2444);
+  color: #e2e8f0;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 2px 0 #040b17;
+}
+.vst-ppg-bank::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #2b0a0a;
+  border: 1px solid #000;
+}
+.vst-ppg-bank[aria-pressed="true"] {
+  border-color: #ff4d4d;
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.3), 0 0 10px rgba(255, 46, 46, 0.35);
+}
+.vst-ppg-bank[aria-pressed="true"]::before {
+  background: radial-gradient(circle at 35% 30%, #ff9999, #ff2e2e 60%);
+  box-shadow: 0 0 7px #ff2e2e;
+}
+
+.vst-dm-eras {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  padding: 6px;
+  border-radius: 5px;
+  background: #09080b;
+  border: 1px solid rgba(200, 16, 46, 0.38);
+}
+.vst-dm-era {
+  padding: 6px 5px;
+  border-radius: 4px;
+  border: 1px solid rgba(255,255,255,0.14);
+  background: linear-gradient(180deg, #252229, #141217);
+  color: #e2e8f0;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 2px 0 #000;
+}
+.vst-dm-era[aria-pressed="true"] {
+  background: linear-gradient(180deg, #dc2626, #991b1b);
+  border-color: #fca5a5;
+  color: #fff;
+  box-shadow: 0 0 10px rgba(220, 38, 38, 0.55);
+}
+
+.vst-hansa-pads {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 6px;
+  border-radius: 5px;
+  background: #14161a;
+  border: 1px solid #4b5059;
+  box-shadow: inset 0 2px 8px #000;
+}
+.vst-hansa-pad {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 7px 4px;
+  border-radius: 4px;
+  border: 1.5px solid #525864;
+  border-top: 3px solid #f5c518;
+  background: linear-gradient(180deg, #2f333a, #1d2025);
+  color: #f8fafc;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.18), 0 3px 0 #090a0d;
+}
+.vst-hansa-pad[aria-pressed="true"],
+.vst-hansa-pad:active {
+  border-color: #fbbf24;
+  background: linear-gradient(180deg, #b45309, #78350f);
+  transform: translateY(1.5px);
+  box-shadow: 0 0 10px rgba(251, 191, 36, 0.45);
+}
+
+.vst-vio-layers {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  padding: 6px;
+  border-radius: 5px;
+  background: #0a090d;
+  border: 1px solid rgba(216, 27, 58, 0.35);
+}
+.vst-vio-layer {
+  padding: 6px 4px;
+  border-radius: 4px;
+  border: 1px solid rgba(255,255,255,0.14);
+  background: linear-gradient(180deg, #1e1c24, #111016);
+  color: #cbd5e1;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.vst-vio-layer[aria-pressed="true"] {
+  border-color: #60a5fa;
+  background: linear-gradient(180deg, #1d4ed8, #1e3a8a);
+  color: #fff;
+  box-shadow: 0 0 10px rgba(96, 165, 250, 0.45);
+}
+
+/* Signature Interactive Controls for the 6 New Arturia Legends */
+.vst-jup8-btns {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 5px;
+  padding: 6px;
+  border-radius: 5px;
+  background: #0d0f13;
+  border: 1px solid #334155;
+  box-shadow: inset 0 2px 8px #000;
+}
+.vst-jup8-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 5px 3px;
+  border-radius: 3px;
+  border: 1px solid rgba(0,0,0,0.75);
+  background: linear-gradient(180deg, var(--jb-hi), var(--jb-lo));
+  color: #111;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), 0 3px 0 #050608;
+  transition: transform 60ms ease;
+}
+.vst-jup8-btn[aria-pressed="true"],
+.vst-jup8-btn:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 2px 4px rgba(0,0,0,0.45), 0 0 10px var(--jb-hi);
+}
+
+.vst-emu-floppy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #101824, #090e16);
+  border: 1px solid #334155;
+  box-shadow: inset 0 2px 8px rgba(0,0,0,0.85);
+}
+.vst-floppy-slot {
+  position: relative;
+  width: 112px;
+  height: 24px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #1e293b, #0f172a);
+  border: 1.5px solid #475569;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.vst-floppy-slot::before {
+  content: "";
+  width: 82px;
+  height: 4px;
+  border-radius: 1px;
+  background: #020408;
+  box-shadow: inset 0 1px 2px #000;
+}
+.vst-floppy-slot::after {
+  content: "";
+  position: absolute;
+  right: 8px;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #ef4444, #991b1b);
+  box-shadow: 0 0 5px rgba(239, 68, 68, 0.7);
+}
+
+.vst-mello-tape {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #1b1714, #110e0c);
+  border: 1px solid #574d42;
+  box-shadow: inset 0 2px 8px rgba(0,0,0,0.85);
+}
+.vst-tape-window {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 10px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #0b0907, #1c1510);
+  border: 1.5px solid #6b5b49;
+  box-shadow: inset 0 2px 6px #000;
+}
+.vst-tape-reel {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid #d6c8b0;
+  background: radial-gradient(circle, #181411 26%, transparent 28%), repeating-conic-gradient(#d6c8b0 0 22deg, #2b241d 22deg 120deg);
+}
+.vst-tape-reel[data-spin="true"] {
+  animation: vst-reel-spin 2.2s linear infinite;
+}
+@keyframes vst-reel-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.vst-pig-macros {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.vst-pig-macro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 4px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, rgba(255,255,255,0.05), rgba(0,0,0,0.5));
+  border: 1px solid color-mix(in oklab, var(--mc) 45%, rgba(255,255,255,0.12));
+  box-shadow: inset 0 2px 0 var(--mc);
+}
+
+.vst-vector-pad {
+  position: relative;
+  width: 204px;
+  height: 126px;
+  cursor: crosshair;
+  touch-action: none;
+  border: 2px solid #090b0e;
+  border-radius: 5px;
+  background:
+    linear-gradient(45deg, transparent 49.4%, rgba(45, 212, 191, 0.28) 49.4% 50.6%, transparent 50.6%),
+    linear-gradient(-45deg, transparent 49.4%, rgba(45, 212, 191, 0.28) 49.4% 50.6%, transparent 50.6%),
+    linear-gradient(90deg, transparent 49.5%, rgba(231, 201, 120, 0.22) 49.5% 50.5%, transparent 50.5%),
+    linear-gradient(0deg, transparent 49.5%, rgba(231, 201, 120, 0.22) 49.5% 50.5%, transparent 50.5%),
+    radial-gradient(circle at 50% 50%, rgba(45, 212, 191, 0.14), #041312 78%);
+  overflow: hidden;
+  box-shadow: inset 0 3px 12px rgba(0,0,0,0.92), 0 1px 0 rgba(255,255,255,0.14);
+}
+
+/* Photorealistic Hardware Rotary Knob Wrapper */
+.vst-knob-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  user-select: none;
+  min-width: 54px;
+}
+.vst-knob-svg {
+  display: block;
+  cursor: ns-resize;
+  touch-action: none;
+  border-radius: 50%;
+  transition: filter 100ms ease;
+}
+.vst-knob-svg:hover { filter: brightness(1.09); }
+.vst-knob-svg:focus-visible { outline: 2px solid var(--vst-c); outline-offset: 2px; }
+.vst-knob-lbl {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(241, 245, 249, 0.88);
+  text-align: center;
+  line-height: 1.1;
+}
+.vst-knob-val {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--vst-lcd-fg);
+  background: rgba(0, 0, 0, 0.48);
+  padding: 0 5px;
+  border-radius: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  line-height: 1.35;
+}
+
+/* Real-time Stereo LED VU Meter bar inside every VST */
+.vst-vu {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px 7px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #040507, #0b0d12);
+  border: 1.5px solid #2b303a;
+  box-shadow: inset 0 2px 8px rgba(0,0,0,0.92), 0 1px 0 rgba(255,255,255,0.12);
+}
+.vst-vu-row { display: flex; align-items: center; gap: 2px; }
+.vst-vu-lbl { font-family: var(--font-mono); font-size: 8px; font-weight: 900; color: #64748b; width: 10px; }
+.vst-vu-seg { width: 6px; height: 9px; border-radius: 1px; background: #191c22; box-shadow: inset 0 1px 1px rgba(0,0,0,0.7); transition: background 45ms; }
+.vst-vu-seg[data-on="g"] { background: #22c55e; box-shadow: 0 0 6px #22c55e; }
+.vst-vu-seg[data-on="y"] { background: #eab308; box-shadow: 0 0 6px #eab308; }
+.vst-vu-seg[data-on="r"] { background: #ef4444; box-shadow: 0 0 7px #ef4444; }
+
+.vst-stripe { border-radius: 2px; }
+.vst-wrap { display: flex; flex-direction: column; gap: 10px; }
+.vst-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.vst-era-tag {
+  padding: 2px 7px;
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  background: linear-gradient(180deg, rgba(0,0,0,0.58), rgba(0,0,0,0.35));
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: var(--vst-lcd-fg);
+  box-shadow: inset 0 1px 3px rgba(0,0,0,0.7);
+}
+
+/* Recessed Glass LCD / 7-Segment LED Bezel with Diagonal Specular Glare */
+.vst-lcd-bezel {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--vst-lcd-bg);
+  border: 2px solid #090b0e;
+  box-shadow:
+    inset 0 3px 10px rgba(0, 0, 0, 0.92),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 1px 0 rgba(255, 255, 255, 0.18);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 900;
+  color: var(--vst-lcd-fg);
+  text-shadow: 0 0 9px color-mix(in oklab, var(--vst-lcd-fg) 75%, transparent);
+}
+.vst-lcd-bezel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.03) 38%, transparent 44%);
+  pointer-events: none;
+}
+.vst-lcd-bpm-wrap {
+  position: relative;
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+}
+.vst-lcd-ghost {
+  position: absolute;
+  inset: 0;
+  opacity: 0.14;
+  pointer-events: none;
+  user-select: none;
+  text-shadow: none;
+}
+
+.vst-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-bottom: 9px; border-bottom: 1px solid rgba(255,255,255,0.12); }
+.vst-badge {
+  padding: 3px 9px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  color: #090b0f;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--vst-c) 88%, #fff), var(--vst-c));
+  border-radius: 3px;
+  border: 1px solid rgba(0,0,0,0.4);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), 0 2px 5px rgba(0,0,0,0.5);
+}
+
+/* Recessed Glass Scope & ADSR Screens with Curved Glare & CRT Scanlines */
+.vst-scope-box,
+.vst-adsr-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: 5px;
+  overflow: hidden;
+  border: 2px solid #090b0e;
+  box-shadow:
+    inset 0 3px 12px rgba(0, 0, 0, 0.94),
+    0 1px 0 rgba(255, 255, 255, 0.16);
+}
+.vst-scope-box::after,
+.vst-adsr-box::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(255,255,255,0.11) 0%, rgba(255,255,255,0.025) 36%, transparent 43%);
+  pointer-events: none;
+}
+.vst-chassis[data-vst="pluck"] .vst-scope-box::before,
+.vst-chassis[data-vst="fm8"] .vst-scope-box::before,
+.vst-chassis[data-vst="serum"] .vst-scope-box::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(180deg, rgba(0,0,0,0.28) 0 1px, transparent 1px 3px);
+  pointer-events: none;
+  z-index: 2;
+}
+.vst-scope { width: 220px; height: 62px; display: block; background: var(--vst-lcd-bg); cursor: pointer; }
+.vst-scope-tag { position: absolute; right: 6px; top: 4px; z-index: 3; font-family: var(--font-mono); font-size: 8px; font-weight: 900; letter-spacing: 0.08em; padding: 1px 5px; border-radius: 2px; background: rgba(0,0,0,0.72); border: 1px solid rgba(255,255,255,0.12); color: var(--vst-lcd-fg); pointer-events: none; }
+.vst-adsr { width: 148px; height: 62px; display: block; background: var(--vst-lcd-bg); }
+
+.vst-presets { display: flex; flex-wrap: wrap; gap: 5px; }
+.vst-presets button { min-height: 28px; padding: 0 9px; font-size: 11px; }
+
+/* Recessed Hardware Module Sections */
+.vst-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--vst-section);
+  border: 1px solid rgba(255,255,255,0.11);
+  border-radius: 6px;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.08),
+    inset 0 -2px 6px rgba(0,0,0,0.45),
+    0 2px 6px rgba(0,0,0,0.28);
+}
+.vst-section-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid rgba(255,255,255,0.07);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--vst-muted);
+}
+.vst-knobs { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 12px; }
+.vst-stembar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 11px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, rgba(0,0,0,0.48), rgba(0,0,0,0.32));
+  border: 1px solid rgba(255,255,255,0.12);
+  box-shadow: inset 0 1px 5px rgba(0,0,0,0.6);
+}
+
+/* Spectral 2D XY Pad with Reticle Grid & Glass Glow */
+.vst-xy {
+  position: relative;
+  width: 204px;
+  height: 126px;
+  cursor: crosshair;
+  touch-action: none;
+  border: 2px solid #090b0e;
+  border-radius: 5px;
+  background:
+    linear-gradient(90deg, rgba(255,255,255,0.06) 1px, transparent 1px) 0 0 / 25% 25%,
+    linear-gradient(0deg, rgba(255,255,255,0.06) 1px, transparent 1px) 0 0 / 25% 25%,
+    radial-gradient(circle at 20% 20%, color-mix(in oklab, var(--vst-c) 32%, transparent), transparent 60%),
+    radial-gradient(circle at 80% 80%, oklch(0.65 0.14 205 / 0.24), transparent 60%),
+    #060c18;
+  overflow: hidden;
+  box-shadow: inset 0 3px 12px rgba(0,0,0,0.9), 0 1px 0 rgba(255,255,255,0.14);
+}
+.vst-xy-label { position: absolute; font-family: var(--font-mono); font-size: 9px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: rgba(255,255,255,0.75); pointer-events: none; }
+.vst-xy-dot { position: absolute; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, var(--vst-c) 65%); border: 2px solid #fff; box-shadow: 0 0 14px var(--vst-c); transform: translate(-50%, -50%); pointer-events: none; }
+
+/* Authentic Color-Coded Hammond B3 9 Drawbars (Brown / White / Black) */
+.vst-drawbars { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 5px; width: 100%; }
+.vst-drawbar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 3px 5px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #1b0f08, #0f0704);
+  border: 1px solid #6b3f22;
+  box-shadow: inset 0 2px 6px rgba(0,0,0,0.85);
+}
+.vst-drawbar-cap {
+  width: 100%;
+  height: 11px;
+  border-radius: 2px;
+  border: 1px solid rgba(0,0,0,0.65);
+  box-shadow: inset 0 1px 1px rgba(255,255,255,0.35), 0 2px 3px rgba(0,0,0,0.6);
+}
+.vst-drawbar[data-color="brown"] .vst-drawbar-cap { background: linear-gradient(180deg, #9a5b32, #5c3116); }
+.vst-drawbar[data-color="white"] .vst-drawbar-cap { background: linear-gradient(180deg, #fffdf7, #d6ccb8); }
+.vst-drawbar[data-color="black"] .vst-drawbar-cap { background: linear-gradient(180deg, #3f3f46, #141417); }
+.vst-drawbar input[type="range"] { writing-mode: vertical-lr; direction: rtl; width: 18px; height: 72px; cursor: pointer; }
+.vst-drawbar[data-color="brown"] input[type="range"] { accent-color: #b46936; }
+.vst-drawbar[data-color="white"] input[type="range"] { accent-color: #f5ebd6; }
+.vst-drawbar[data-color="black"] input[type="range"] { accent-color: #52525b; }
+.vst-drawbar b { font-family: var(--font-mono); font-size: 9px; color: #fde68a; }
+.vst-drawbar small { font-family: var(--font-mono); font-size: 8px; color: #d6b89c; }
+
+/* Iconic CS-80 V Physical Multicolor Preset Lever Switches */
+.vst-cs80-levers {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #161311, #0d0b0a);
+  border: 1px solid #443429;
+  box-shadow: inset 0 2px 8px rgba(0,0,0,0.85);
+}
+.vst-cs80-lever {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 4px;
+  border-radius: 4px;
+  border: 1px solid rgba(0,0,0,0.65);
+  background: linear-gradient(180deg, var(--lv-hi), var(--lv-lo));
+  color: #111;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), 0 4px 0 rgba(0,0,0,0.65), 0 5px 8px rgba(0,0,0,0.5);
+  transition: transform 70ms ease, box-shadow 70ms ease;
+}
+.vst-cs80-lever[aria-pressed="true"],
+.vst-cs80-lever:active {
+  transform: translateY(3px);
+  box-shadow: inset 0 2px 4px rgba(0,0,0,0.4), 0 1px 0 rgba(0,0,0,0.65), 0 0 10px var(--lv-hi);
+}
+
+/* Interactive Modular Patch-Bay Strip (ARP 2600 / MS-20 Chrome Hex Nuts & Buchla Banana Jacks) */
+.vst-patchbay {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, rgba(10,11,14,0.82), rgba(5,6,8,0.88));
+  border: 1px solid rgba(255,255,255,0.14);
+  box-shadow: inset 0 2px 8px rgba(0,0,0,0.85);
+}
+.vst-patch-jacks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.vst-jack-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  background: transparent;
+  border: 0;
+  padding: 2px 4px;
+  cursor: pointer;
+  color: #cbd5e1;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+.vst-jack-socket {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, #f8fafc 0%, #cbd5e1 38%, #64748b 78%, #1e293b 100%);
+  border: 1.5px solid #090b0f;
+  box-shadow: inset 0 1px 1px rgba(255,255,255,0.6), 0 2px 4px rgba(0,0,0,0.75);
+  display: grid;
+  place-items: center;
+  transition: transform 80ms, box-shadow 100ms;
+}
+.vst-jack-socket::after {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%, #020305 62%, #334155 100%);
+  box-shadow: inset 0 2px 4px #000;
+}
+.vst-jack-btn[data-banana="true"] .vst-jack-socket {
+  background: radial-gradient(circle at 35% 30%, color-mix(in oklab, var(--jk-c) 72%, #fff), var(--jk-c) 65%, color-mix(in oklab, var(--jk-c) 55%, #000));
+}
+.vst-jack-btn[aria-pressed="true"] .vst-jack-socket {
+  box-shadow: 0 0 0 2px var(--vst-c), 0 0 12px var(--vst-c);
+}
+.vst-jack-btn[aria-pressed="true"] .vst-jack-socket::after {
+  background: radial-gradient(circle at 40% 35%, #fff, var(--vst-c) 55%, #090a0d 100%);
+}
+.vst-jack-btn:hover .vst-jack-socket { transform: scale(1.08); }
+
+/* Tactile Illuminated Chord Pads */
+.vst-chords { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.vst-chord {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 48px;
+  padding: 4px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, rgba(255,255,255,0.09) 0%, rgba(20,22,28,0.85) 18%, rgba(8,9,13,0.92) 100%);
+  border: 1px solid rgba(255,255,255,0.16);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 3px 6px rgba(0,0,0,0.48);
+  cursor: pointer;
+  user-select: none;
+  transition: background 80ms, border-color 80ms, transform 60ms, box-shadow 80ms;
+}
+.vst-chord:hover { border-color: var(--vst-c); }
+.vst-chord:active, .vst-chord[data-on="true"] {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--vst-c) 45%, #181b22), color-mix(in oklab, var(--vst-c) 24%, #0d1015));
+  border-color: var(--vst-c);
+  transform: translateY(1.5px);
+  box-shadow: inset 0 2px 6px rgba(0,0,0,0.5), 0 0 12px color-mix(in oklab, var(--vst-c) 55%, transparent);
+}
+.vst-chord b { font-size: 13px; color: #fff; }
+.vst-chord small { font-family: var(--font-mono); font-size: 10px; color: var(--vst-lcd-fg); }
+
+/* 3D Hardware Sequencer 16-Step Switches */
+.vst-seq { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 4px; }
+.vst-step { display: flex; flex-direction: column; gap: 3px; align-items: stretch; padding: 4px 3px; border-radius: 4px; background: linear-gradient(180deg, rgba(0,0,0,0.52), rgba(0,0,0,0.34)); border: 1px solid rgba(255,255,255,0.06); }
+.vst-step[data-beat="true"] { background: linear-gradient(180deg, rgba(255,255,255,0.09), rgba(255,255,255,0.03)); }
+.vst-step[data-now="true"] { border-color: var(--vst-c); box-shadow: 0 0 10px color-mix(in oklab, var(--vst-c) 65%, transparent); }
+.vst-step-gate {
+  position: relative;
+  height: 28px;
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 900;
+  border: 1px solid rgba(255,255,255,0.16);
+  background: linear-gradient(180deg, #2d313a 0%, #191c22 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.18), 0 2px 3px rgba(0,0,0,0.65);
+  color: #94a3b8;
+  cursor: pointer;
+}
+.vst-step-gate::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 10px;
+  height: 2.5px;
+  border-radius: 1px;
+  background: rgba(0,0,0,0.55);
+}
+.vst-step-gate[aria-pressed="true"] {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--vst-c) 82%, #fff), var(--vst-c));
+  color: #080a0e;
+  border-color: var(--vst-c);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.55), 0 0 10px color-mix(in oklab, var(--vst-c) 68%, transparent);
+}
+.vst-step-gate[aria-pressed="true"]::before { background: #fff; box-shadow: 0 0 5px #fff; }
+.vst-step-row { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+.vst-step-mini { height: 17px; font-family: var(--font-mono); font-size: 9px; font-weight: 700; border-radius: 2px; border: 1px solid rgba(255,255,255,0.12); background: rgba(0,0,0,0.3); color: #cbd5e1; cursor: pointer; padding: 0; }
+.vst-step-mini[aria-pressed="true"] { background: color-mix(in oklab, var(--vst-c) 40%, transparent); color: #fff; border-color: var(--vst-c); }
+
+/* 3D Cylindrical Grooved Pitch Bend & Modulation Wheels */
+.vst-kbd-stage { display: flex; align-items: stretch; gap: 10px; width: 100%; }
+.vst-wheels {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #16181e, #0a0b0e);
+  border: 1.5px solid rgba(255,255,255,0.14);
+  box-shadow: inset 0 3px 10px rgba(0,0,0,0.92), 0 1px 0 rgba(255,255,255,0.12);
+  flex-shrink: 0;
+}
+.vst-wheel-col { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.vst-wheel {
+  position: relative;
+  width: 26px;
+  height: 78px;
+  border-radius: 5px;
+  cursor: ns-resize;
+  touch-action: none;
+  background:
+    linear-gradient(180deg, rgba(0,0,0,0.85) 0%, rgba(255,255,255,0.12) 48%, rgba(0,0,0,0.88) 100%),
+    repeating-linear-gradient(180deg, rgba(255,255,255,0.09) 0 2px, rgba(0,0,0,0.6) 2px 5px),
+    linear-gradient(90deg, #0b0c10 0%, #3a3f4c 48%, #22252d 72%, #090a0d 100%);
+  border: 1.5px solid #000;
+  box-shadow:
+    inset 0 6px 12px rgba(0,0,0,0.92),
+    inset 0 -6px 12px rgba(0,0,0,0.92),
+    0 0 0 2px #050608;
+}
+.vst-wheel-notch {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  height: 6px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #fff, var(--vst-c) 65%);
+  box-shadow: 0 0 10px var(--vst-c), 0 1px 2px #000;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.vst-wheel-lbl { font-family: var(--font-mono); font-size: 8.5px; font-weight: 900; letter-spacing: 0.1em; color: var(--vst-muted); }
+
+/* 3D Sculpted Piano Keybed with Authentic Deep Crimson Felt Strip */
+.vst-kbd,
+.vst-kbd-mini {
+  position: relative;
+  display: flex;
+  user-select: none;
+  touch-action: none;
+  padding-top: 5px;
+  border: 2px solid #06070a;
+  border-radius: 5px;
+  overflow: hidden;
+  background: #0b0c0f;
+  box-shadow: inset 0 4px 10px rgba(0,0,0,0.9), 0 2px 0 rgba(255,255,255,0.12);
+}
+.vst-kbd::before,
+.vst-kbd-mini::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 5px;
+  z-index: 5;
+  background: linear-gradient(180deg, #4b0d15 0%, #8f1d2c 48%, #5e111b 100%);
+  box-shadow: 0 2px 4px rgba(0,0,0,0.75);
+  pointer-events: none;
+}
+.vst-kbd { height: 84px; }
+.vst-kbd[data-size="large"] { height: 148px; }
+.vst-kbd[data-size="large"] .vst-key-w { font-size: 11px; padding-bottom: 9px; }
+.vst-kbd[data-size="large"] .vst-key-b { height: 88px; font-size: 9px; padding-bottom: 5px; }
+.vst-kbd-groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; }
+.vst-kbd-group { display: flex; flex-direction: column; gap: 5px; padding: 7px; border-radius: 5px; background: rgba(0,0,0,0.38); border: 1px solid rgba(255,255,255,0.14); }
+.vst-kbd-group-head { display: flex; align-items: center; justify-content: space-between; font-family: var(--font-mono); font-size: 9px; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; color: var(--vst-lcd-fg); }
+.vst-kbd-mini { height: 96px; }
+.vst-kbd-mini .vst-key-b { width: 9%; height: 55px; }
+
+.vst-kbd-scale { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; height: 96px; }
+.vst-kbd-scale-key {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  padding-bottom: 8px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, rgba(255,255,255,0.14), rgba(0,0,0,0.45));
+  border: 1px solid color-mix(in oklab, var(--vst-c) 55%, rgba(255,255,255,0.18));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 3px 5px rgba(0,0,0,0.5);
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+  user-select: none;
+}
+.vst-kbd-scale-key small { font-size: 9px; color: var(--vst-lcd-fg); }
+.vst-kbd-scale-key[data-on="true"], .vst-kbd-scale-key:active { background: var(--vst-c); color: #06080c; border-color: var(--vst-c); transform: translateY(1px); }
+.vst-kbd-scale-key[data-on="true"] small { color: #06080c; }
+
+/* Sculpted 3D Ivory White Keys */
+.vst-key-w {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  padding-bottom: 5px;
+  background: linear-gradient(180deg, #e9e4d7 0%, #fffdf7 14%, #f4efe3 78%, #dad3c1 95%, #bfb7a4 100%);
+  border-right: 1px solid #6e6a61;
+  border-bottom: 3px solid #aba391;
+  border-radius: 0 0 3px 3px;
+  box-shadow: inset 1px 0 0 rgba(255,255,255,0.85), inset 0 5px 7px rgba(0,0,0,0.18);
+  color: #262420;
+  font-size: 9px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 45ms ease, filter 45ms ease;
+}
+.vst-key-w:last-child { border-right: 0; }
+.vst-key-w[data-on="true"], .vst-key-w:active {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--vst-c) 72%, #fff), var(--vst-c));
+  border-bottom-width: 1px;
+  box-shadow: inset 0 4px 10px rgba(0,0,0,0.45);
+  color: #050608;
+  transform: translateY(1px);
+}
+
+/* Sculpted 3D Faceted Ebony Black Keys */
+.vst-key-b {
+  position: absolute;
+  top: 5px;
+  z-index: 3;
+  width: 4.6%;
+  height: 50px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  padding-bottom: 4px;
+  background: linear-gradient(180deg, #3c404a 0%, #1c1e24 16%, #111317 78%, #040507 100%);
+  border-left: 2px solid #2b2e36;
+  border-right: 2px solid #040507;
+  border-bottom: 4px solid #000;
+  border-radius: 0 0 3px 3px;
+  color: #c7ccd6;
+  font-size: 8px;
+  cursor: pointer;
+  transform: translateX(-50%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.22),
+    2px 4px 6px rgba(0,0,0,0.75);
+  transition: transform 45ms ease;
+}
+.vst-key-b[data-on="true"], .vst-key-b:active {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--vst-c) 82%, #fff), var(--vst-c));
+  border-bottom-width: 1px;
+  color: #050608;
+  transform: translateX(-50%) translateY(1.5px);
+}
+.vst-key-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--vst-c); box-shadow: 0 0 4px var(--vst-c); margin-bottom: 2px; }
+
+@media (max-width: 900px) {
+  .vst-kbd-groups { grid-template-columns: 1fr; }
+  .vst-cs80-levers { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 780px) {
+  .vst-chords { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .vst-seq { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .vst-drawbars { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}

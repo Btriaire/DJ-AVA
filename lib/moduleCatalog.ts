@@ -62,6 +62,33 @@ export const MODULES: ModuleDef[] = [
   R("jouer", "synth", "Synthé", "Un synthé classique au clavier", "clavier oscillateur"),
   R("jouer", "dx7", "DX7", "Synthé FM : stabs, accords tenus, basse doublée", "yamaha clavier annees 80", true),
   R("jouer", "solar42", "Solar 42F", "Nappe qui suit les accords et s'efface sous la voix", "drone pad ambient", true),
+  R("jouer", "vstserum", "Serum X (VST)", "Synthé Wavetable & Supersaw live synchronisé aux platines", "vst synthe wavetable serum fl studio fruity loops harmor supersaw wobble arpege remix", true),
+  R("jouer", "vstjuno", "Juno-106 Pro (VST)", "Synthé polyphonique analogique & Chorus BBD I/II en tonalité", "vst synthe juno roland logic pro retro chorus analogique accords arpege remix", true),
+  R("jouer", "vstmoog", "Sub-37 Moog (VST)", "Basse & lead mono Ladder avec Glide, Drive et séquenceur 16 pas", "vst synthe moog sub37 basse mono fl studio 3xosc glide sidechain remix", true),
+  R("jouer", "vstalchemy", "Alchemy Pad (VST)", "Nappes spectrales 2D X/Y & Shimmer synchronisées aux decks", "vst synthe alchemy logic pro pad nappe granulaire shimmer morphing xy ambient remix", true),
+  R("jouer", "vsttb303", "TB-303 Acid Pro (VST)", "Ligne acide Diode-Ladder avec Accent, Slide et Fuzz synchronisée aux decks", "vst synthe tb303 acid roland fl studio transistor bass rave techno squelch slide accent remix", true),
+  R("jouer", "vstfm8", "Sytrus FM-8 (VST)", "Synthèse FM 2-opérateurs (Ratio, Index, Decay) : donk, growl, cloches et basses UK", "vst synthe fm8 sytrus fl studio logic efm1 fm donk garage growl epiano cloche remix", true),
+  R("jouer", "vstorgan", "Hammond B3 Pro (VST)", "Orgue à 9 tirettes harmoniques, Rotary Leslie Lent/Rapide et percussion 3e", "vst synthe hammond b3 orgue logic pro vintage leslie tirettes drawbars house gospel clav remix", true),
+  R("jouer", "vstpluck", "CMI / Sakura Pluck (VST)", "Modélisation physique cordes Karplus-Strong · Chassis Fairlight CRT 1981", "vst synthe pluck harpe koto sakura arturia cmi fairlight sculpture kalimba guitare marimba cordes remix", true),
+  R("jouer", "vstprophet", "Prophet-5 V (VST)", "Polyphonique analogique Sequential Noyer 1978 · Poly-Mod, cuivres & nappes", "vst synthe prophet arturia sequential circuits 1978 80s analogique poly cuivres blade runner remix", true),
+  R("jouer", "vstobxa", "OB-Xa V (VST)", "Oberheim 1981 rayures bleues · Cuivres Jump, Depeche Mode & nappes stéréo", "vst synthe obxa oberheim arturia 1981 80s jump brass synthpop depeche mode poly remix", true),
+  R("jouer", "vstcs80", "CS-80 V (VST)", "Yamaha Vangelis Bronze 1977 · Cuivres expressifs, Ring-Mod & Blade Runner", "vst synthe cs80 yamaha arturia vangelis blade runner 1977 80s brass ring mod ribbon pad remix", true),
+  R("jouer", "vstsolina", "Solina & Mellotron V (VST)", "Ensemble cordes BBD Triple-Chorus & chœurs bande · Teck 1974", "vst synthe solina mellotron arturia string ensemble cordes choeur flute tape bbd chorus 70s 80s remix", true),
+  R("jouer", "vstarp", "ARP 2600 V (VST)", "Semi-modulaire patch noir & orange 1971 · S&H, leads & séquences", "vst synthe arp2600 arp arturia 1971 modulaire patch orange tangerine r2d2 sequence remix", true),
+  R("jouer", "vstpiano", "Stage-73 & Piano V (VST)", "Fender Rhodes, Wurlitzer 200A, Clavinet D6 & Piano Club · Chrome 1975", "vst synthe stage73 rhodes wurlitzer piano clavinet arturia 1975 ep tremolo vibrato house remix", true),
+  R("jouer", "vstms20", "MS-20 V (VST)", "Double filtre résonant Korg HP+LP 1978 · Da Funk, Acid & Industrial", "vst synthe ms20 korg arturia 1978 daft punk da funk filtre acid industrial basse remix", true),
+  R("jouer", "vstbuchla", "Buchla Easel V (VST)", "Wavefolder West-Coast & Low-Pass Gate · Bleu Cobalt & Jaune 1973", "vst synthe buchla easel arturia 1973 west coast wavefolder lpg bongo krell plucks remix", true),
+  R("jouer", "vstjup8", "JUP-8 V / Jupiter-8 (VST)", "Roland Jupiter-8 1981 · Flancs Alu, Touches Multicolores & Poly Brass", "vst synthe jupiter8 jup8 roland arturia 1981 80s poly brass duran thriller crossmod remix", true),
+  R("jouer", "vstsync", "Synclavier V (VST)", "NED Synclavier II 1980 · Partiels Additifs + FM, Alu Champagne & Bois", "vst synthe synclavier ned arturia 1980 80s additif fm beat it gong genesis bell remix", true),
+  R("jouer", "vstemu", "Emulator II V (VST)", "E-mu 12-Bit 1984 · Bleu Ardoise, Disquettes 5.25\" & Crunch Analogique", "vst synthe emulator emu arturia 1984 80s 12bit floppy depeche mode shakuhachi choeur remix", true),
+  R("jouer", "vstmello", "Mellotron M400 V (VST)", "Lecteur de Bandes 1970 · Cabinet Ivoire, Bobines Animées & Flûte/Cordes", "vst synthe mellotron m400 arturia 1970 tape bande flute strawberry violons choeur remix", true),
+  R("jouer", "vstpigments", "Pigments Polychrome V (VST)", "Arturia Flagship Hybride · Châssis Obsidienne & 4 Macros Polychromes", "vst synthe pigments arturia moderne polychrome wavetable granulaire macros afterlife festival remix", true),
+  R("jouer", "vstwave", "Wavestation / Prophet VS (VST)", "Synthèse Vectorielle 4 Coins A/B/C/D · Rack Noir & Or 1990", "vst synthe wavestation korg prophet vs arturia 1990 vector joystick jarre pad bell remix", true),
+  R("jouer", "vstppg", "PPG Wave 2.2 V · Depeche Mode (VST)", "Wavetables 8-Bit Bleu Prusse 1982 · Everything Counts, Stripped & Black Celebration", "vst synthe ppg wave depeche mode arturia 1982 80s new wave synthpop everything counts stripped", true),
+  R("jouer", "vstbasildon", "DM-101 Basildon Analog · Depeche Mode (VST)", "System-100M / Pro-One · Just Can't Get Enough, Enjoy the Silence, Personal Jesus", "vst synthe depeche mode basildon violator speak spell pro one system 100m sh101 enjoy silence personal jesus", true),
+  R("jouer", "vsthansa", "Hansa Industrial Clang · Depeche Mode (VST)", "Percussions métalliques, enclumes & rails Berlin 1983 · People Are People & Pipeline", "vst synthe depeche mode hansa berlin industrial clang fairlight emax people are people pipeline metal", true),
+  R("jouer", "vstviolator", "Violator Dark Choir & Strings · Depeche Mode (VST)", "Chœurs gothiques, nappes D-50/M1 & cordes 1990 · Halo, Strangelove & Waiting for the Night", "vst synthe depeche mode violator choir strings d50 m1 halo strangelove enjoy silence gothique", true),
+  R("jouer", "vstdrum", "TR-8090 DrumBrute Pro (VST)", "Vrai Drum VST 80s/90s : 8 canaux, 6 kits 808/909/Linn/DMX, Flam, Probabilité & WAV", "vst drum batterie tr808 tr909 drumbrute spark arturia linndrum dmx sequenceur 32 pas flam roll remix", true),
   R("jouer", "sampler", "Sculpteur de son", "Façonne un son à partir d'un échantillon", "sampler echantillon", true),
   R("jouer", "soundfx", "FX Sonores", "Sirènes, impacts et bruitages à lancer", "effet bruitage"),
   R("jouer", "rhythm", "Liaisons rythmiques", "Batterie, basse et voix pilotent les autres modules", "modulation patch", true),
@@ -96,6 +123,21 @@ export const MODULES: ModuleDef[] = [
   D("son", "transient", "Transient Shaper", "Plus ou moins d'attaque sur les coups", "punch attaque"),
   D("son", "exciter", "Exciter", "Ajoute de la brillance", "harmonique aigu"),
 ];
+export const STEM_REQUIRED_KEYS = new Set<string>([
+  "stemswap", "mashup", "samplepad", "solos",
+  "drumlab", "voicechop", "bassslice", "otherslice", "guitarslice", "pianoslice",
+  "jamvox", "voicelab", "vocoder", "jambeat", "jambass", "jamsynth", "rhythm",
+]);
+export const STEM_ENHANCED_KEYS = new Set<string>([
+  "stemprep", "gel", "croise", "maker", "kicklab", "breaks", "kontra", "scratch",
+  "vstserum", "vstjuno", "vstmoog", "vstalchemy", "vsttb303", "vstfm8", "vstorgan", "vstpluck",
+  "vstprophet", "vstobxa", "vstcs80", "vstsolina", "vstarp", "vstpiano", "vstms20", "vstbuchla",
+  "vstjup8", "vstsync", "vstemu", "vstmello", "vstpigments", "vstwave",
+  "vstppg", "vstbasildon", "vsthansa", "vstviolator", "vstdrum",
+]);
+export const stemsRequirement = (key: string): "required" | "enhanced" | null =>
+  STEM_REQUIRED_KEYS.has(key) ? "required" : STEM_ENHANCED_KEYS.has(key) ? "enhanced" : null;
+
 export const RACK = MODULES.filter((m) => m.place === "rack").map((m) => m.key);
 export const OPEN_AT_FIRST = ["stemprep", "fxpad", "jambass", "jamvox", "vocoder", "jamsynth", "jambeat", "rhythm"];
 const byKey = new Map(MODULES.map((m) => [m.key, m]));
@@ -106,6 +148,12 @@ export const accentOf = (key: string): string => GROUPS.find((g) => g.id === byK
 export const SETUPS = [
   { id: "mix", name: "Mix DJ", what: "Enchaîner des morceaux", open: ["copilot", "stemswap", "scratch", "harmony", "fxpad"] },
   { id: "remix", name: "Remix en direct", what: "Rejouer les parties du morceau", open: ["samplepad", "launcher", "drumlab", "voicechop", "solos", "dance", "fxpad"] },
+  { id: "vst", name: "VST Remix Live", what: "DrumBrute Pro + Serum X, Juno-106, Sub-37 Moog & Alchemy calés sur les platines", open: ["vstdrum", "vstserum", "vstjuno", "vstmoog", "vstalchemy"] },
+  { id: "vstvintage", name: "VST Arturia 80s", what: "JUP-8 V, Prophet-5 V, OB-Xa V, CS-80 V & TR-8090 DrumBrute", open: ["vstdrum", "vstjup8", "vstprophet", "vstobxa", "vstcs80"] },
+  { id: "vstlegends", name: "VST Arturia Légendes", what: "Synclavier V, Emulator II V, Mellotron M400 V, Wavestation & Pigments", open: ["vstsync", "vstemu", "vstmello", "vstwave", "vstpigments"] },
+  { id: "vstdm", name: "Depeche Mode 80s/90s", what: "PPG Wave 2.2, DM-101 Basildon, Hansa Industrial, Violator Choir, Emulator II & DrumBrute", open: ["vstdrum", "vstppg", "vstbasildon", "vsthansa", "vstviolator", "vstemu"] },
+  { id: "vstmod", name: "VST Modulaire & Keys", what: "ARP 2600 V, MS-20 V, Buchla Easel V, Stage-73 EP & DrumBrute", open: ["vstdrum", "vstarp", "vstms20", "vstbuchla", "vstpiano"] },
+  { id: "vstpro", name: "VST Studio Pro", what: "TB-303 Acid, DX7 FM-8, Hammond B3 & CMI Pluck synchronisés aux decks", open: ["vsttb303", "vstfm8", "vstorgan", "vstpluck", "vstdrum"] },
   { id: "voix", name: "Voix", what: "Travailler le chant", open: ["jamvox", "voicechop", "vocoder", "voicelab"] },
   { id: "production", name: "Production", what: "Ajouter rythmes et synthés", open: ["jambeat", "jambass", "jamsynth", "djsynth", "rhythm", "studio"] },
   { id: "clavier", name: "Au clavier", what: "Jouer de vrais instruments sur le morceau", open: ["kontra", "jamsynth", "harmony", "fxpad"] },

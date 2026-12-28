@@ -16,7 +16,15 @@ import { keyLabel } from "./jamKeys";
 import "./mutable.css";
 import "./kontra.css";
 
-const COLORS = ["oklch(0.8 0.11 238)", "oklch(0.79 0.12 22)", "oklch(0.85 0.13 165)", "oklch(0.81 0.12 305)"], LAMP = "oklch(0.88 0.06 238)";
+const COLORS = [
+  "oklch(0.8 0.11 238)",
+  "oklch(0.79 0.12 22)",
+  "oklch(0.85 0.13 165)",
+  "oklch(0.81 0.12 305)",
+  "oklch(0.84 0.14 75)",
+  "oklch(0.78 0.14 345)",
+], LAMP = "oklch(0.88 0.06 238)";
+const hz = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}Hz`);
 const BLACK = [1, 3, 6, 8, 10];
 const pct = (v: number) => `${Math.round(v * 100)} %`, sec = (v: number) => (v < 1 ? `${Math.round(v * 1000)} ms` : `${v.toFixed(1)} s`), pan = (v: number) => (Math.abs(v) < 0.02 ? "centre" : `${Math.round(Math.abs(v) * 100)} ${v < 0 ? "G" : "D"}`);
 const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(), hueOf = (s: string) => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 9973; return h % 360; };
@@ -110,9 +118,9 @@ export function KontraPanel({ engine }: { engine: DJEngine }) {
           </section>
 
           <section className="kt-rack" aria-label="Instruments empilés">
-            {m.parts.map((p, i) => <PartRow key={i} p={p} i={i} on={i === m.picked} pick={() => { m.pick(i); bump(); }} put={(o) => { m.put(i, o); bump(); }} step={(d) => step(i, d)} remove={() => { m.remove(i); bump(); }} load={() => { void m.load(p); was.current = true; bump(); }} hit={(k, on) => { if (on) m.down(k, 0.9); else m.up(k); bump(); }} />)}
-            {!m.parts.length && <p className="kt-empty">Choisis un instrument dans la bibliothèque, ou un ensemble « Prêts à jouer ». Tu pourras en empiler quatre.</p>}
-            {m.parts.length > 0 && m.parts.length < MAX_PARTS && <button type="button" className="hw-btn kt-add" onClick={() => { m.add({ id: now.id }); bump(); }}>Empiler un autre instrument</button>}
+            {m.parts.map((p, i) => <PartRow key={i} p={p} i={i} canDup={m.parts.length < MAX_PARTS} on={i === m.picked} pick={() => { m.pick(i); bump(); }} put={(o) => { m.put(i, o); bump(); }} step={(d) => step(i, d)} dup={() => { m.duplicate(i); bump(); }} remove={() => { m.remove(i); bump(); }} load={() => { void m.load(p); was.current = true; bump(); }} hit={(k, on) => { if (on) m.down(k, 0.9); else m.up(k); bump(); }} />)}
+            {!m.parts.length && <p className="kt-empty">Choisis un instrument dans la bibliothèque, ou un ensemble « Prêts à jouer ». Tu peux en empiler jusqu&apos;à {MAX_PARTS}.</p>}
+            {m.parts.length > 0 && m.parts.length < MAX_PARTS && <button type="button" className="hw-btn kt-add" onClick={() => { m.add({ id: now.id }); bump(); }}>Empiler un autre instrument ({m.parts.length}/{MAX_PARTS})</button>}
           </section>
         </div>
         <Keys m={m} base={base} shift={shift} letters={typing} touched={() => setTyping(true)} bump={bump} />
@@ -121,7 +129,7 @@ export function KontraPanel({ engine }: { engine: DJEngine }) {
   );
 }
 
-function PartRow({ p, i, on, pick, put, step, remove, load, hit }: { p: Part; i: number; on: boolean; pick: () => void; put: (o: Partial<Part>) => void; step: (d: number) => void; remove: () => void; load: () => void; hit: (key: number, on: boolean) => void }) {
+function PartRow({ p, i, canDup, on, pick, put, step, dup, remove, load, hit }: { p: Part; i: number; canDup: boolean; on: boolean; pick: () => void; put: (o: Partial<Part>) => void; step: (d: number) => void; dup: () => void; remove: () => void; load: () => void; hit: (key: number, on: boolean) => void }) {
   const name = instrument(p.id)?.label ?? "Instrument inconnu", ready = p.voice.ready(), pads = on ? p.voice.pads() : [];
   const state = p.voice.failed ? p.voice.message || "indisponible, le réseau est peut-être coupé" : ready ? p.voice.message : p.ready ? `chargement ${p.voice.total ? Math.round((100 * p.voice.done) / p.voice.total) : 0} %` : "se charge à la première note";
   const draw = (c: CanvasRenderingContext2D, w: number, h: number) => { // the map of the sounds: keys across, velocity up; the ones just struck light up
@@ -145,6 +153,7 @@ function PartRow({ p, i, on, pick, put, step, remove, load, hit }: { p: Part; i:
         <HwDial label="Niveau" size={38} max={1.5} value={p.level} def={0.8} fmt={pct} color={COLORS[i]} onChange={(level) => put({ level })} />
         <button type="button" className="hw-btn kt-key" aria-pressed={p.solo} aria-label="Solo" onClick={() => put({ solo: !p.solo })}>S</button>
         <button type="button" className="hw-btn kt-key" aria-pressed={p.mute} aria-label="Muet" onClick={() => put({ mute: !p.mute })}>M</button>
+        {canDup && <button type="button" className="hw-btn kt-key" title="Dupliquer cet instrument en couche stéréo détunée" aria-label={`Dupliquer ${name}`} onClick={dup}>+2</button>}
         <button type="button" className="hw-btn kt-key" aria-label={`Retirer ${name}`} onClick={remove}><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" strokeWidth="1.8" /></svg></button>
       </header>
       {on && <div className="kt-body">
@@ -154,9 +163,23 @@ function PartRow({ p, i, on, pick, put, step, remove, load, hit }: { p: Part; i:
           <HwDial label="De" size={44} max={127} value={p.lo} def={0} fmt={(v) => midiName(Math.round(v))} color={COLORS[i]} onChange={(lo) => put({ lo: Math.round(lo) })} />
           <HwDial label="À" size={44} max={127} value={p.hi} def={127} fmt={(v) => midiName(Math.round(v))} color={COLORS[i]} onChange={(hi) => put({ hi: Math.round(hi) })} />
           <HwDial label="Hauteur" size={44} min={-24} max={24} detents={49} value={p.semis} def={0} fmt={(v) => `${v > 0 ? "+" : ""}${Math.round(v)}`} color={COLORS[i]} onChange={(semis) => put({ semis: Math.round(semis) })} />
+          <HwDial label="Detune" size={44} min={-50} max={50} value={p.detune} def={0} fmt={(v) => `${v > 0 ? "+" : ""}${Math.round(v)}c`} color={COLORS[i]} onChange={(detune) => put({ detune: Math.round(detune) })} />
           <HwDial label="Attaque" size={44} max={2} value={p.attack} def={0} fmt={sec} color={COLORS[i]} onChange={(attack) => put({ attack })} />
           <HwDial label="Relâche" size={44} max={4} value={p.release} def={0} fmt={(v) => `+${sec(v)}`} color={COLORS[i]} onChange={(release) => put({ release })} />
           <HwDial label="Côté" size={44} min={-1} max={1} value={p.pan} def={0} fmt={pan} color={COLORS[i]} onChange={(v) => put({ pan: v })} />
+          <HwDial label="Filtre" size={44} min={200} max={16000} value={p.cutoff} def={16000} fmt={hz} color={COLORS[i]} onChange={(cutoff) => put({ cutoff: Math.round(cutoff) })} />
+          <HwDial label="Réso" size={44} min={0.5} max={12} value={p.res} def={0.8} fmt={(v) => v.toFixed(1)} color={COLORS[i]} onChange={(res) => put({ res })} />
+          <HwDial label="Drive" size={44} min={0} max={1} value={p.drive} def={0} fmt={pct} color={COLORS[i]} onChange={(drive) => put({ drive })} />
+          <HwDial label="Reverb" size={44} min={0} max={1} value={p.reverb} def={0.15} fmt={pct} color={COLORS[i]} onChange={(reverb) => put({ reverb })} />
+          <HwDial label="Delay" size={44} min={0} max={1} value={p.delay} def={0} fmt={pct} color={COLORS[i]} onChange={(delay) => put({ delay })} />
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <HwSeg
+            label="Vélocité"
+            value={p.velCurve}
+            options={[["soft", "Doux"], ["normal", "Normal"], ["punch", "Punch"]]}
+            onChange={(velCurve) => put({ velCurve: velCurve as Part["velCurve"] })}
+          />
         </div>
       </div>}
     </article>

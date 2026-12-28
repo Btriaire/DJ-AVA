@@ -4,8 +4,9 @@ import { useSyncExternalStore } from "react";
 import { getPrepModel, setPrepModel, subscribePrep, type PrepModel } from "@/lib/stemPrep";
 
 const CHOICES: { id: PrepModel; label: string; title: string }[] = [
-  { id: "htdemucs", label: "4 pistes", title: "Batterie, basse, voix, autres : plus rapide" },
-  { id: "htdemucs_6s", label: "6 pistes", title: "Batterie, basse, voix, guitare, piano, autres : plus long à préparer" },
+  { id: "htdemucs", label: "4p Rapide", title: "Batterie, basse, voix, autres : le plus rapide en MLX FP16" },
+  { id: "htdemucs_ft", label: "4p Studio HD", title: "Ensemble fine-tuned 4 modèles (meilleure séparation voix/instruments, plus lent)" },
+  { id: "htdemucs_6s", label: "6 pistes", title: "Batterie, basse, voix, guitare, piano, autres" },
 ];
 
 // 4 or 6 tracks for the next stems preparations (remembered; songs already prepared keep their stems)

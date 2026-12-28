@@ -16,10 +16,11 @@
 .pl-express { display: flex; flex-direction: column; gap: 8px; padding: 8px 10px; }
 .pl-chips { display: flex; flex-wrap: wrap; gap: 6px; } .pl-chips small { margin-left: 4px; font-size: 11px; color: var(--sk-soft); }
 .pl-tab-count { padding: 0 6px; font-family: var(--font-mono); font-size: 11px; line-height: 16px; background: var(--sk-well); border-radius: 2px; }
-.pl-cover-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(188px, 1fr)); gap: 14px; }
+.pl-cover-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 14px; }
+.pl-lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
 .pl-cover-card { transition: transform 180ms ease-out, box-shadow 180ms ease-out; }
-.pl-cover-card:hover { transform: scale(1.015); box-shadow: 0 8px 24px oklch(0 0 0 / 0.35); }
-@media (max-width: 640px) { .pl-cover-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } }
+.pl-cover-card:hover { transform: scale(1.018); box-shadow: 0 10px 26px oklch(0 0 0 / 0.42); }
+@media (max-width: 640px) { .pl-cover-grid, .pl-lib-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } }
 /* the actions of a line stay visible but quiet, and light up with it */
 @media (hover: hover) { .pl-row:not(:hover, :focus-within) .pl-row-actions { opacity: 0.85; } }
 /* where a dragged song will land */

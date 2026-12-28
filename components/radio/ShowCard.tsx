@@ -107,7 +107,7 @@ export function ShowCard({
   return (
     <article className="hw-panel flex flex-col gap-3 p-3" style={{ boxShadow: `inset 3px 0 0 ${accent}` }}>
       <div className="flex items-start gap-3.5">
-        <Mosaic tracks={tracks.slice(0, 4)} size={136} accent={accent} />
+        <Mosaic tracks={tracks.slice(0, 4)} size={164} accent={accent} />
         <div className="min-w-0 flex-1">
           {editing ? (
             <input
@@ -174,12 +174,12 @@ export function ShowCard({
               onClick={() => setOpen((v) => !v)}
             >
               <div className="relative">
-                <Cover art={t.art} name={t.name} camelot={t.camelot} size={118} rounded={10} />
-                <span className="absolute left-1.5 top-1.5 rounded bg-black/80 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
+                <Cover art={t.art} name={t.name} camelot={t.camelot} size={172} rounded={12} />
+                <span className="absolute left-2 top-2 rounded bg-black/80 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
                   #{idx + 1}
                 </span>
               </div>
-              <span className="w-full truncate text-[11px] font-semibold text-neutral-200">{t.name}</span>
+              <span className="line-clamp-2 w-full text-[12px] font-bold leading-snug text-neutral-100">{t.name}</span>
             </button>
           ))}
         </div>
@@ -342,7 +342,7 @@ export function ShowCard({
           onStepSec={onStepSec}
           stemOf={stemOf}
           stemTech={stemTech}
-          coverSize={72}
+          coverSize={92}
           onPrepareStem={(id) => onPrepareStems([id])}
         />
       )}

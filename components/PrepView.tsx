@@ -42,7 +42,14 @@ import { BpmChip, Cover, Icon, KeyChip, Mosaic, StemPill, StepPill, fmtDur, stem
 import { AmbientHero, PlayDisc, QuickSets } from "./prep/AmbientHero";
 import { DurationBar, KeyWheel, MiniKeyWheel, QualityBars, StemQuad, camelotColour, StemsDonut, TempoHistogram, TempoRuler } from "./prep/TrayOverview";
 import { Section, SegFilter, StepBadge, useStored, useStoredOpen } from "./prep/Blocks";
+import { TrackPreviewBar } from "./prep/TrackPreviewBar";
 import "./prep/prep-view.css";
+
+const PREP_QUICK_TAGS = ["Warm-up", "Peak-time", "Closing", "Banger", "Deep", "Vocal", "Hypnotic", "Classic"];
+const PREP_CAMELOT_KEYS = [
+  "1A", "2A", "3A", "4A", "5A", "6A", "7A", "8A", "9A", "10A", "11A", "12A",
+  "1B", "2B", "3B", "4B", "5B", "6B", "7B", "8B", "9B", "10B", "11B", "12B",
+];
 
 type SortOption = "recent" | "title" | "bpm" | "camelot" | "theme" | "group" | "calm" | "style";
 type DurationFilterKey = "all" | "1" | "3" | "5" | "8" | "15" | "15+";
@@ -166,8 +173,12 @@ export default function PrepView({ onLaunchSet }: { onLaunchSet?: (dest: SendDes
   const [analyzingIds, setAnalyzingIds] = useState<Set<string>>(new Set());
   const [failedIds, setFailedIds] = useState<Set<string>>(new Set());
   const [checkingQualityIds, setCheckingQualityIds] = useState<Set<string>>(new Set());
-  const [viewMode, setViewMode] = useStored<"list" | "grid">("view", "list", ["list", "grid"]);
-  const [gridSize, setGridSize] = useStored<"S" | "M" | "L">("grid", "L", ["S", "M", "L"]);
+  const [viewMode, setViewMode] = useStored<"list" | "grid">("view", "grid", ["list", "grid"]);
+  const [gridSize, setGridSize] = useStored<"S" | "M" | "L">("grid", "M", ["S", "M", "L"]);
+  const [inspectedId, setInspectedId] = useState<string | null>(null);
+  const [newTagText, setNewTagText] = useState("");
+  const [quickCrateFilter, setQuickCrateFilter] = useState<"all" | "rated" | "cues" | "stems" | "nostems">("all");
+  const [quickTagFilter, setQuickTagFilter] = useState<string>("");
   const [setsOpen, setSetsOpen] = useStoredOpen("sets");
   const [wizardOpen, setWizardOpen] = useStoredOpen("wizard");
   const [durationFilter, setDurationFilter] = useState<DurationFilterKey>("all");
@@ -951,6 +962,19 @@ export default function PrepView({ onLaunchSet }: { onLaunchSet?: (dest: SendDes
       });
     }
 
+    if (quickCrateFilter === "rated") {
+      result = result.filter((t) => (t.stars ?? 0) >= 4);
+    } else if (quickCrateFilter === "cues") {
+      result = result.filter((t) => (t.cues?.length ?? 0) > 0);
+    } else if (quickCrateFilter === "stems") {
+      result = result.filter((t) => getStemStatus(t.id) === "done");
+    } else if (quickCrateFilter === "nostems") {
+      result = result.filter((t) => getStemStatus(t.id) !== "done");
+    }
+    if (quickTagFilter) {
+      result = result.filter((t) => (t.tags ?? []).includes(quickTagFilter));
+    }
+
     switch (sortBy) {
       case "title":
         return result.sort((a, b) => a.name.localeCompare(b.name));
@@ -1002,7 +1026,7 @@ export default function PrepView({ onLaunchSet }: { onLaunchSet?: (dest: SendDes
     }
   // remixReadySet changes when a reading lands in memory (prepOf itself is not reactive), so the calm filter must see it
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [laterTracks, trayQuery, sortBy, filterTheme, filterGroup, calmFilter, styleFilter, remixReadySet, durationFilter, qualityFilter, videoFilter]);
+  }, [laterTracks, trayQuery, sortBy, filterTheme, filterGroup, calmFilter, styleFilter, remixReadySet, durationFilter, qualityFilter, videoFilter, quickCrateFilter, quickTagFilter]);
 
   const filteredSearchResults = useMemo(() => {
     if (durationFilter === "all" && resultQualityMin === "all" && videoFilter === "all") return searchResults;
@@ -1090,19 +1114,27 @@ export default function PrepView({ onLaunchSet }: { onLaunchSet?: (dest: SendDes
     const analyzing = analyzingIds.has(track.id);
     const needsAnalysis = !track.bpm || !track.camelot;
     const sub = [track.theme, track.group, track.quality ? QUALITY_LABEL[track.quality] : null].filter(Boolean).join(" · ");
+    const listCoverPx = gridSize === "L" ? 104 : gridSize === "M" ? 68 : 42;
     return (
       <div
         key={track.id}
         data-checked={checked}
         {...rowDrag(track)}
-        className={`prep-row prep-keyed-row grid cursor-grab items-center gap-3 px-2 py-1.5 active:cursor-grabbing ${ROW_COLS}`}
-        style={{ ["--key" as string]: camelotColour(track.camelot) ?? "rgba(255,255,255,.12)" }}
-        title={[track.name, sub || SRC_BADGE[track.source]?.label || track.source].filter(Boolean).join("\n")}
+        onClick={(e) => {
+          if ((e.target as HTMLElement).closest("button, input, label, a, select")) return;
+          setInspectedId((cur) => (cur === track.id ? null : track.id));
+        }}
+        className={`prep-row prep-keyed-row grid cursor-pointer items-center gap-3 px-2 py-1.5 ${ROW_COLS}`}
+        style={{
+          ["--key" as string]: camelotColour(track.camelot) ?? "rgba(255,255,255,.12)",
+          outline: inspectedId === track.id ? "2px solid var(--sk-led)" : undefined,
+        }}
+        title="Cliquer pour ouvrir la fiche détaillée complète · Glisser sur un set pour l'ajouter"
       >
         <label className="prep-check">
           <input type="checkbox" checked={checked} onChange={() => toggleLaterSelected(track.id)} className="accent-[var(--sk-led)]" aria-label={`Sélectionner ${track.name}`} />
         </label>
-        <Cover art={track.art} name={track.name} camelot={track.camelot} size={40} />
+        <Cover art={track.art} name={track.name} camelot={track.camelot} size={listCoverPx} rounded={listCoverPx >= 64 ? 10 : 6} />
         <div className="min-w-0">
           <p className="truncate text-[14px] font-extrabold tracking-normal text-neutral-50">{nice.title}</p>
           <p className="truncate text-[12px] text-neutral-400">
@@ -1178,8 +1210,16 @@ export default function PrepView({ onLaunchSet }: { onLaunchSet?: (dest: SendDes
         key={track.id}
         data-checked={checked}
         {...rowDrag(track)}
-        className="prep-row prep-keyed flex cursor-grab flex-col gap-2 p-2 active:cursor-grabbing"
-        style={{ ["--key" as string]: camelotColour(track.camelot) ?? "rgba(255,255,255,.18)" }}
+        onClick={(e) => {
+          if ((e.target as HTMLElement).closest("button, input, label, a, select")) return;
+          setInspectedId((cur) => (cur === track.id ? null : track.id));
+        }}
+        className="prep-row prep-keyed flex cursor-pointer flex-col gap-2 p-2"
+        style={{
+          ["--key" as string]: camelotColour(track.camelot) ?? "rgba(255,255,255,.18)",
+          outline: inspectedId === track.id ? "2px solid var(--sk-led)" : undefined,
+        }}
+        title="Cliquer pour voir tous les détails du titre · Glisser sur un set"
       >
         <div className="relative">
           <div className="prep-sleeve"><Cover art={track.art} name={track.name} camelot={track.camelot} fill rounded={8} /></div>
@@ -1703,10 +1743,22 @@ const playOne = (track: LibTrack) => {
               <option value="calm">Tri : calme décroissant</option>
               <option value="style">Tri : style choisi</option>
             </select>
-            <div className="prep-seg" role="group" aria-label="Affichage">
+            <div className="prep-seg" role="group" aria-label="Affichage et taille des jaquettes">
               <button aria-pressed={viewMode === "list"} onClick={() => setViewMode("list")} title="Liste" aria-label="Affichage en liste"><Icon name="list" size={13} /></button>
               <button aria-pressed={viewMode === "grid"} onClick={() => setViewMode("grid")} title="Pochettes" aria-label="Affichage en pochettes"><Icon name="grid" size={13} /></button>
-              {viewMode === "grid" && (["S", "M", "L"] as const).map((s) => <button key={s} aria-pressed={gridSize === s} onClick={() => setGridSize(s)} title={`Pochettes ${s === "S" ? "petites" : s === "M" ? "moyennes" : "grandes"}`} aria-label={`Pochettes ${s === "S" ? "petites" : s === "M" ? "moyennes" : "grandes"}`}>{s}</button>)}
+              {([["S", "Petites"], ["M", "Moyennes"], ["L", "Grandes"]] as const).map(([s, lbl]) => (
+                <button
+                  key={s}
+                  type="button"
+                  aria-pressed={gridSize === s}
+                  onClick={() => setGridSize(s)}
+                  title={`Jaquettes ${lbl.toLowerCase()}`}
+                  aria-label={`Jaquettes ${lbl.toLowerCase()}`}
+                  className="px-2 text-[11px] font-bold"
+                >
+                  {lbl}
+                </button>
+              ))}
             </div>
             <button onClick={() => setShowTrayFilters((v) => !v)} aria-pressed={showTrayFilters} className="hw-btn prep-tap flex items-center gap-1.5 px-2.5" title="Filtrer par durée, qualité, thème, groupe">
               <Icon name="filter" size={12} />
@@ -1851,6 +1903,392 @@ const playOne = (track: LibTrack) => {
                 <TempoHistogram bpms={laterBpms} query={trayQuery} onFilter={setTrayQuery} />
                 <KeyWheel keys={laterTracks.flatMap((t) => (t.camelot ? [t.camelot] : []))} query={trayQuery} onFilter={setTrayQuery} />
               </div>
+
+              {/* 1-Click Quick Crate Filters (Rating, Cues, Stems, Tags) */}
+              <div className="flex flex-wrap items-center gap-1.5 border-b border-line bg-black/20 px-3 py-2">
+                <span className="hw-cap mr-1">Filtres rapides</span>
+                {([
+                  ["all", "Tout"],
+                  ["rated", "4+ étoiles"],
+                  ["cues", "Avec Hot Cues"],
+                  ["stems", "Stems prêts"],
+                  ["nostems", "Sans stems"],
+                ] as const).map(([k, lbl]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    aria-pressed={quickCrateFilter === k}
+                    onClick={() => setQuickCrateFilter(k)}
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold transition-colors ${quickCrateFilter === k ? "bg-cyan-400 text-black" : "bg-white/10 text-neutral-300 hover:bg-white/20"}`}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+                {(() => {
+                  const allTags = [...new Set(laterTracks.flatMap((t) => t.tags ?? []))].slice(0, 8);
+                  return allTags.map((tg) => (
+                    <button
+                      key={tg}
+                      type="button"
+                      aria-pressed={quickTagFilter === tg}
+                      onClick={() => setQuickTagFilter((cur) => (cur === tg ? "" : tg))}
+                      className={`rounded-full px-2 py-0.5 text-[11px] font-bold transition-colors ${quickTagFilter === tg ? "bg-emerald-400 text-black" : "bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25"}`}
+                    >
+                      #{tg}
+                    </button>
+                  ));
+                })()}
+                {(quickCrateFilter !== "all" || quickTagFilter) && (
+                  <button
+                    type="button"
+                    className="hw-flat ml-auto text-[11px]"
+                    onClick={() => { setQuickCrateFilter("all"); setQuickTagFilter(""); }}
+                  >
+                    Effacer filtres rapides ×
+                  </button>
+                )}
+              </div>
+              {/* Rich Track Detail Inspector Panel when clicking any track */}
+              {(() => {
+                const det = inspectedId ? laterTracks.find((x) => x.id === inspectedId) : null;
+                if (!det) return null;
+                const nice = splitTitle(det.name);
+                const stInfo = stemOf(det.id);
+                const prepInfo = det.stemHash ? prepOf(det.stemHash) : null;
+                const calmVal = prepInfo ? calmFromPrep(prepInfo) : null;
+                const fitInfo = prepInfo ? styleFit(prepInfo, det.bpm) : null;
+                const bestSt = fitInfo ? bestStyles(fitInfo) : [];
+                const camMatch = /^(\d{1,2})([AB])$/i.exec(det.camelot ?? "");
+                const camN = camMatch ? Number(camMatch[1]) : 0;
+                const camL = camMatch ? camMatch[2].toUpperCase() : "";
+                const harmonicKeys = camN
+                  ? [
+                      `${camN}${camL}`,
+                      `${camN}${camL === "A" ? "B" : "A"}`,
+                      `${camN === 1 ? 12 : camN - 1}${camL}`,
+                      `${camN === 12 ? 1 : camN + 1}${camL}`,
+                      `${((camN + 6) % 12) + 1}${camL}`,
+                    ]
+                  : [];
+                const compatPeers = laterTracks
+                  .filter((o) => o.id !== det.id && det.bpm && o.bpm && Math.abs(o.bpm - det.bpm) / det.bpm <= 0.06 && (!harmonicKeys.length || !o.camelot || harmonicKeys.includes(o.camelot.toUpperCase())))
+                  .slice(0, 6);
+                const updateDet = (patch: Partial<LibTrack>) => {
+                  persist((data) => ({
+                    ...data,
+                    tracks: data.tracks.map((tr) => (tr.id === det.id ? { ...tr, ...patch } : tr)),
+                  }));
+                };
+                const toggleDetTag = (tag: string) => {
+                  const cur = det.tags ?? [];
+                  const exists = cur.includes(tag);
+                  updateDet({ tags: exists ? cur.filter((x) => x !== tag) : [...cur, tag] });
+                };
+                const addTrackToSet = (playlistId: string, trackId: string) => {
+                  if (!playlistId) return;
+                  persist((data) => ({
+                    ...data,
+                    playlists: data.playlists.map((pl) =>
+                      pl.id === playlistId && !pl.trackIds.includes(trackId)
+                        ? { ...pl, trackIds: [...pl.trackIds, trackId] }
+                        : pl,
+                    ),
+                  }));
+                  const pl = lib.playlists.find((p) => p.id === playlistId);
+                  if (pl) flash(`Ajouté au set « ${pl.name} ».`);
+                };
+                const detCues = det.cues ?? [];
+                return (
+                  <div className="border-b border-line bg-black/35 p-4" role="region" aria-label={`Fiche détaillée de ${det.name}`}>
+                    <div className="flex flex-wrap items-start gap-4">
+                      <div className="flex flex-col items-center gap-2">
+                        <Cover art={det.art} name={det.name} camelot={det.camelot} size={156} rounded={12} />
+                        {/* Interactive 1-5 Star Rating (pure SVG, zero emoji) */}
+                        <div className="flex items-center gap-1" role="group" aria-label="Note DJ du titre">
+                          {[1, 2, 3, 4, 5].map((st) => {
+                            const lit = (det.stars ?? 0) >= st;
+                            return (
+                              <button
+                                key={st}
+                                type="button"
+                                aria-label={`Noter ${st} sur 5`}
+                                onClick={() => updateDet({ stars: det.stars === st ? 0 : st })}
+                                className="p-0.5 transition-transform hover:scale-110"
+                              >
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill={lit ? "#facc15" : "none"} stroke={lit ? "#facc15" : "#64748b"} strokeWidth="2" aria-hidden="true">
+                                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                                </svg>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                      <div className="min-w-0 flex-1 basis-[280px]">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <span className="hw-cap">Fiche détaillée interactive</span>
+                            <h3 className="text-lg font-black text-white">{nice.title}</h3>
+                            <p className="text-sm font-semibold text-neutral-300">
+                              {nice.artist || "Artiste inconnu"}
+                              {nice.extra && <span className="ml-1.5 text-xs font-normal text-neutral-400">· {nice.extra}</span>}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            {(() => {
+                              const posIdx = filteredTracks.findIndex((x) => x.id === det.id);
+                              if (posIdx < 0 || filteredTracks.length < 2) return null;
+                              const prevT = filteredTracks[(posIdx - 1 + filteredTracks.length) % filteredTracks.length];
+                              const nextT = filteredTracks[(posIdx + 1) % filteredTracks.length];
+                              return (
+                                <>
+                                  <button type="button" className="hw-btn px-2 text-xs" title="Titre précédent du bac" onClick={() => setInspectedId(prevT.id)}>
+                                    ← Préc.
+                                  </button>
+                                  <span className="font-mono text-[10px] text-neutral-400">
+                                    {posIdx + 1}/{filteredTracks.length}
+                                  </span>
+                                  <button type="button" className="hw-btn px-2 text-xs" title="Titre suivant du bac" onClick={() => setInspectedId(nextT.id)}>
+                                    Suiv. →
+                                  </button>
+                                </>
+                              );
+                            })()}
+                            <button type="button" className="hw-btn px-2.5 text-xs" onClick={() => setInspectedId(null)}>
+                              Fermer ×
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Interactive Audition Player + Waveform Scrubber + Hot Cues */}
+                        <TrackPreviewBar
+                          key={det.id}
+                          trackId={det.id}
+                          source={det.source}
+                          url={det.url}
+                          durationSec={det.durationSec}
+                          cues={detCues}
+                          onAddCue={(timeSec, label, color) => {
+                            const next = [...detCues, { id: uid(), timeSec, label, color }].sort((a, b) => a.timeSec - b.timeSec);
+                            updateDet({ cues: next });
+                          }}
+                          onDeleteCue={(cid) => updateDet({ cues: detCues.filter((c) => c.id !== cid) })}
+                        />
+
+                        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                          <div className="rounded-lg border border-line bg-black/30 p-2">
+                            <div className="flex items-center justify-between">
+                              <span className="hw-cap">Tempo</span>
+                              {det.bpm && (
+                                <span className="flex gap-1">
+                                  <button type="button" className="rounded bg-white/10 px-1 font-mono text-[9px] text-neutral-200 hover:bg-white/20" title="Diviser le BPM par 2" onClick={() => updateDet({ bpm: Number((det.bpm! / 2).toFixed(1)), bpmEstimated: false })}>÷2</button>
+                                  <button type="button" className="rounded bg-white/10 px-1 font-mono text-[9px] text-neutral-200 hover:bg-white/20" title="Multiplier le BPM par 2" onClick={() => updateDet({ bpm: Number((det.bpm! * 2).toFixed(1)), bpmEstimated: false })}>×2</button>
+                                </span>
+                              )}
+                            </div>
+                            <div className="font-mono text-base font-black text-led">{det.bpm ? `${det.bpm.toFixed(1)} BPM` : "Non mesuré"}</div>
+                            {det.bpm && (
+                              <div className="font-mono text-[10px] text-neutral-400">
+                                ½: {(det.bpm / 2).toFixed(0)} · ×2: {Math.round(det.bpm * 2)}
+                              </div>
+                            )}
+                          </div>
+                          <div className="rounded-lg border border-line bg-black/30 p-2">
+                            <div className="flex items-center justify-between">
+                              <span className="hw-cap">Tonalité</span>
+                              <select
+                                className="rounded bg-white/10 px-1 py-0.5 font-mono text-[10px] text-neutral-100"
+                                aria-label="Modifier la tonalité Camelot"
+                                value={det.camelot ?? ""}
+                                onChange={(e) => updateDet({ camelot: e.target.value || undefined })}
+                              >
+                                <option value="">?</option>
+                                {PREP_CAMELOT_KEYS.map((ck) => <option key={ck} value={ck}>{ck}</option>)}
+                              </select>
+                            </div>
+                            <div className="mt-0.5 flex items-center gap-1.5">
+                              <MiniKeyWheel camelot={det.camelot} size={26} label={false} />
+                              <KeyBadge camelot={det.camelot} />
+                            </div>
+                            {harmonicKeys.length > 0 && (
+                              <div className="mt-0.5 font-mono text-[10px] text-neutral-400">
+                                Compat : {harmonicKeys.slice(1).join(" · ")}
+                              </div>
+                            )}
+                          </div>
+                          <div className="rounded-lg border border-line bg-black/30 p-2">
+                            <div className="hw-cap">Durée &amp; Source</div>
+                            <div className="font-mono text-sm font-bold text-white">{fmtDur(det.durationSec)}</div>
+                            <div className="text-[10px] text-neutral-400">
+                              {SRC_BADGE[det.source]?.label ?? det.source}
+                              {det.quality ? ` · ${QUALITY_LABEL[det.quality]}` : ""}
+                              {det.height ? ` · ${det.height}p` : ""}
+                            </div>
+                          </div>
+                          <div className="rounded-lg border border-line bg-black/30 p-2">
+                            <div className="hw-cap">Stems &amp; Calme</div>
+                            <div className="mt-0.5 flex items-center gap-1.5">
+                              <StemQuad state={stInfo.state} pct={stInfo.pct} />
+                              <span className="text-xs font-bold text-neutral-200">{stInfo.state === "done" ? "Prêts" : stInfo.state}</span>
+                            </div>
+                            <div className="text-[10px] text-neutral-400">
+                              {calmVal !== null ? `Indice calme : ${Math.round(calmVal * 100)} %` : "Analyse Remix non faite"}
+                              {det.plays ? ` · Joué ${det.plays}×` : ""}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Interactive Tags, Theme/Group & DJ Notes */}
+                        <div className="mt-2.5 flex flex-col gap-2 rounded-lg border border-white/10 bg-black/25 p-2.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="hw-cap mr-1">Tags 1-clic</span>
+                            {PREP_QUICK_TAGS.map((tg) => {
+                              const on = (det.tags ?? []).includes(tg);
+                              return (
+                                <button
+                                  key={tg}
+                                  type="button"
+                                  aria-pressed={on}
+                                  onClick={() => toggleDetTag(tg)}
+                                  className={`rounded-full px-2 py-0.5 text-[11px] font-bold transition-colors ${on ? "bg-cyan-400 text-black" : "bg-white/10 text-neutral-300 hover:bg-white/20"}`}
+                                >
+                                  #{tg}
+                                </button>
+                              );
+                            })}
+                            {(det.tags ?? []).filter((t) => !PREP_QUICK_TAGS.includes(t)).map((tg) => (
+                              <button
+                                key={tg}
+                                type="button"
+                                onClick={() => toggleDetTag(tg)}
+                                className="rounded-full bg-emerald-400/25 px-2 py-0.5 text-[11px] font-bold text-emerald-200"
+                                title="Cliquer pour retirer ce tag"
+                              >
+                                #{tg} ×
+                              </button>
+                            ))}
+                            <form
+                              className="inline-flex items-center gap-1"
+                              onSubmit={(e) => {
+                                e.preventDefault();
+                                const clean = newTagText.trim().slice(0, 24);
+                                if (clean) {
+                                  if (!(det.tags ?? []).includes(clean)) updateDet({ tags: [...(det.tags ?? []), clean] });
+                                  setNewTagText("");
+                                }
+                              }}
+                            >
+                              <input
+                                type="text"
+                                className="prep-input h-6 w-24 px-1.5 text-[11px]"
+                                placeholder="+ Tag…"
+                                value={newTagText}
+                                onChange={(e) => setNewTagText(e.target.value)}
+                              />
+                            </form>
+                          </div>
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                            <input
+                              key={`theme-${det.id}`}
+                              type="text"
+                              className="prep-input h-7 px-2 text-xs"
+                              placeholder="Thème (ex: Sunset, Peak…)"
+                              defaultValue={det.theme ?? ""}
+                              onBlur={(e) => updateDet({ theme: e.target.value.trim() || undefined })}
+                            />
+                            <input
+                              key={`group-${det.id}`}
+                              type="text"
+                              className="prep-input h-7 px-2 text-xs"
+                              placeholder="Groupe / Label (ex: Berlin, 80s…)"
+                              defaultValue={det.group ?? ""}
+                              onBlur={(e) => updateDet({ group: e.target.value.trim() || undefined })}
+                            />
+                            <input
+                              key={`notes-${det.id}`}
+                              type="text"
+                              className="prep-input h-7 px-2 text-xs"
+                              placeholder="Note DJ (ex: Intro 32 temps, cut sur break…)"
+                              defaultValue={det.notes ?? ""}
+                              onBlur={(e) => updateDet({ notes: e.target.value.trim() || undefined })}
+                            />
+                          </div>
+                          {bestSt.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                              {bestSt.slice(0, 4).map((st) => (
+                                <span key={st.id} className="rounded bg-emerald-500/15 px-2 py-0.5 text-emerald-200">
+                                  Style : {STYLES.find((x) => x.id === st.id)?.label ?? st.id} ({st.score}%)
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                          <button type="button" onClick={() => playOne(det)} disabled={!onLaunchSet} className="hw-go px-3 text-xs font-bold">
+                            Jouer maintenant
+                          </button>
+                          <button type="button" onClick={() => queueStems([det])} className="hw-btn px-3 text-xs">
+                            Préparer les stems
+                          </button>
+                          <button type="button" onClick={() => analyzeTrack(det)} disabled={analyzingIds.has(det.id)} className="hw-btn px-3 text-xs">
+                            {analyzingIds.has(det.id) ? "Analyse…" : "Analyser BPM / Clé"}
+                          </button>
+                          {qualityCheckable(det) && (
+                            <button type="button" onClick={() => checkQuality(det)} disabled={checkingQualityIds.has(det.id)} className="hw-btn px-3 text-xs">
+                              Vérifier qualité
+                            </button>
+                          )}
+                          {det.bpm && (
+                            <button
+                              type="button"
+                              className="hw-btn px-3 text-xs"
+                              onClick={() => setTrayQuery(compatibleQuery(det))}
+                            >
+                              Filtrer les compatibles
+                            </button>
+                          )}
+                          {lib.playlists.length > 0 && (
+                            <select
+                              value=""
+                              aria-label="Ajouter ce titre à un set"
+                              className="prep-input h-8 px-2 text-xs"
+                              onChange={(e) => addTrackToSet(e.target.value, det.id)}
+                            >
+                              <option value="">+ Ajouter à un set…</option>
+                              {lib.playlists.map((pl) => <option key={pl.id} value={pl.id}>{pl.name}</option>)}
+                            </select>
+                          )}
+                        </div>
+
+                        {compatPeers.length > 0 && (
+                          <div className="mt-3 border-t border-line pt-2">
+                            <span className="hw-cap">Titres harmoniquement compatibles dans ton bac ({compatPeers.length})</span>
+                            <div className="mt-1.5 flex flex-wrap gap-1.5">
+                              {compatPeers.map((peer) => (
+                                <button
+                                  key={peer.id}
+                                  type="button"
+                                  className="hw-btn inline-flex items-center gap-1.5 px-2 py-1 text-[11px]"
+                                  onClick={() => setInspectedId(peer.id)}
+                                >
+                                  <Cover art={peer.art} name={peer.name} camelot={peer.camelot} size={24} rounded={4} />
+                                  <span className="max-w-[160px] truncate">{peer.name}</span>
+                                  <span className="font-mono text-[10px] text-led">{peer.bpm ? Math.round(peer.bpm) : ""} {peer.camelot ?? ""}</span>
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {det.meta && Object.keys(det.meta).length > 0 && (
+                          <div className="mt-2.5 border-t border-line pt-2">{renderMetaDetails(det.meta)}</div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
               {viewMode === "list" ? (
                 <div className="@container flex flex-col p-2">
                   <div className={`grid items-center gap-3 hw-cap px-2 pb-1 max-sm:hidden ${ROW_COLS}`}>

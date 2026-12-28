@@ -7,6 +7,8 @@ import { loadLibrary } from "@/lib/library";
 import { create, extract, stopCreation } from "@/lib/musicGenClient";
 import { CHIPS, ENGINES, promptOf, REMAKE_MAX, waitText, type GenEngine } from "@/lib/musicGenPlan";
 import { barStart, keyOf, presetsOf, type GenPreset } from "@/lib/musicGenPresets";
+import { STEM_FR } from "@/lib/atelier/types";
+import type { Deck } from "@/lib/audio/Deck";
 import { HwFrame, HwTop } from "../hw/HwFrame";
 import { HwButton } from "../hw/HwButton";
 import { HwSeg } from "../hw/HwSeg";
@@ -15,32 +17,94 @@ import "./maker.css";
 
 const CARRY = "carry";
 const NEAR = { free: 0.12, known: 0.24, close: 0.38 } as const; // calibrated for ACE-Step 1.5 turbo (3..6 steps)
+const STEM_PROMPT_HINT: Record<string, string> = {
+  mix: "inspired by the full track groove and energy",
+  inst: "re-imagined over the instrumental arrangement",
+  drums: "built around the drum groove and rhythm",
+  bass: "built around the bassline and low-end groove",
+  vocals: "inspired by the vocal phrasing and melody",
+  other: "built around the harmonic synths and chords",
+  guitar: "inspired by the guitar riff and texture",
+  piano: "built around the piano harmony",
+};
+
+function resolveDeckSource(ctx: AudioContext, deck: Deck, stemChoice: string): AudioBuffer | null {
+  if (stemChoice === "mix" || !deck.stemReady) return deck.audioBuffer;
+  if (stemChoice === "inst") {
+    const bufs: AudioBuffer[] = [];
+    for (let i = 0; i < deck.stemNames.length; i++) {
+      if (deck.stemNames[i] === "vocals") continue;
+      const b = deck.getStemBuffer(i);
+      if (b) bufs.push(b);
+    }
+    if (!bufs.length) return deck.audioBuffer;
+    const len = Math.max(...bufs.map((b) => b.length));
+    const sr = bufs[0].sampleRate;
+    const ch = Math.max(...bufs.map((b) => b.numberOfChannels));
+    const out = ctx.createBuffer(ch, len, sr);
+    for (let c = 0; c < ch; c++) {
+      const dst = out.getChannelData(c);
+      for (const b of bufs) {
+        const src = b.getChannelData(Math.min(c, b.numberOfChannels - 1));
+        for (let i = 0; i < src.length; i++) dst[i] += src[i];
+      }
+      let peak = 0;
+      for (let i = 0; i < len; i++) { const a = Math.abs(dst[i]); if (a > peak) peak = a; }
+      if (peak > 0.98) { const g = 0.95 / peak; for (let i = 0; i < len; i++) dst[i] *= g; }
+    }
+    return out;
+  }
+  const idx = deck.stemIndex(stemChoice);
+  return idx >= 0 ? (deck.getStemBuffer(idx) ?? deck.audioBuffer) : deck.audioBuffer;
+}
 
 export function MakerPanel({ engine, onLibraryChange }: { engine: DJEngine; onLibraryChange: () => void }) {
   const [want, setWant] = useState<"new" | "remix">("new");
   const [lib, setLib] = useState(loadLibrary), presets = useMemo(() => presetsOf(lib.playlists, lib.tracks), [lib]);
   const [from, setFrom] = useState(""), [words, setWords] = useState<string[]>(["house"]), [bpm, setBpm] = useState(124), [camelot, setCamelot] = useState(""), [text, setText] = useState("");
   const [seconds, setSeconds] = useState(60), [best, setBest] = useState(false), [sung, setSung] = useState(false), [lyrics, setLyrics] = useState(""), [language, setLanguage] = useState("fr"), [fine, setFine] = useState(false);
+  const [inspireDeck, setInspireDeck] = useState<"none" | "A" | "B">("none");
+  const [stemSource, setStemSource] = useState<string>("mix");
   const [side, setSide] = useState<"A" | "B">("A"), [style, setStyle] = useState("techno"), [near, setNear] = useState<keyof typeof NEAR>("known"), [long, setLong] = useState(30);
   const [, tick] = useState(0);
   // the playlists are read again each time the pointer comes in: a set changed in another tab is there
   const box = useMade("maker", engine, onLibraryChange), { gen, say, setSay } = box;
-  const deckA = engine.deckA, deckB = engine.deckB, deck = side === "A" ? deckA : deckB;
+  const deckA = engine.deckA, deckB = engine.deckB, deck = (want === "remix" ? side : inspireDeck === "B" ? "B" : "A") === "A" ? deckA : deckB;
+  const activeDeck = want === "remix" ? (side === "A" ? deckA : deckB) : inspireDeck === "none" ? null : (inspireDeck === "A" ? deckA : deckB);
   useEffect(() => { const id = setInterval(() => { if (!document.hidden) tick((x) => x + 1); }, 1000); return () => clearInterval(id); }, []); // the decks: what is loaded, what plays
 
   const choose = (p: GenPreset) => { setFrom(p.id); setWords(p.words); if (p.bpm) setBpm(p.bpm); setCamelot(p.camelot); setSay(""); };
+  const syncFromDeck = (d: Deck) => {
+    if (d.effectiveBPM || d.bpm) setBpm(Math.round(d.effectiveBPM || d.bpm));
+    if (d.effectiveKey?.camelot) setCamelot(d.effectiveKey.camelot);
+  };
 
   const carry = style === CARRY, tool: GenEngine = want === "remix" ? (carry ? "musicgen" : "ace") : best ? "flash" : "ace", ready = gen.installed?.[tool] ?? false, buf = deck.audioBuffer, spirit = presets.find((p) => p.id === from);
   const fullDur = buf ? Math.min(REMAKE_MAX, Math.max(10, Math.floor(buf.duration))) : 120;
   const length = want === "new" ? seconds : carry ? Math.min(20, long || 15) : long === 0 ? fullDur : long, prompt = promptOf(words, text);
+  const stemLabel = (k: string) => k === "mix" ? "Mix complet" : k === "inst" ? "Instrumental (sans voix)" : (STEM_FR[k] ?? k);
   const go = () => {
     box.hush();
-    if (want === "new") return void create("maker", `${spirit ? `Esprit ${spirit.name}` : words.map((w) => FR.get(w) ?? w).join(", ")} ${nextNumber()}`.trim(), { engine: tool, prompt, lyrics: sung ? lyrics : "", language, bpm, key: keyOf(camelot), seconds, strength: 0 }, null);
+    if (want === "new") {
+      const refDeck = inspireDeck === "A" ? deckA : inspireDeck === "B" ? deckB : null;
+      const refBuf = refDeck ? resolveDeckSource(engine.ctx, refDeck, stemSource) : null;
+      const at = refDeck ? refDeck.position() : 0;
+      const refClip = refBuf ? extract(refBuf, Math.max(0, Math.min(at, Math.max(0, refBuf.duration - 20))), Math.min(refBuf.duration, Math.max(0, Math.min(at, Math.max(0, refBuf.duration - 20))) + 24)) : null;
+      const stemHint = refDeck ? STEM_PROMPT_HINT[stemSource] ?? "" : "";
+      const fullPrompt = [prompt, stemHint].filter(Boolean).join(", ");
+      const title = refDeck
+        ? `Inspiré ${refDeck.name}${stemSource !== "mix" ? ` (${stemLabel(stemSource)})` : ""} ${nextNumber()}`
+        : `${spirit ? `Esprit ${spirit.name}` : words.map((w) => FR.get(w) ?? w).join(", ")} ${nextNumber()}`.trim();
+      return void create("maker", title, { engine: tool, prompt: fullPrompt, lyrics: sung ? lyrics : "", language, bpm, key: keyOf(camelot), seconds, strength: refClip ? NEAR[near] : 0 }, refClip);
+    }
     if (!buf) return;
-    const at = deck.position(), tempo = Math.round(deck.bpm || 0);
+    const srcBuf = resolveDeckSource(engine.ctx, deck, stemSource) ?? buf;
+    const at = deck.position(), tempo = Math.round(deck.effectiveBPM || deck.bpm || 0);
     // carry on: the ten seconds before the needle. Restyle: from the bar under the needle; near the end, the last stretch of the song
-    const a = carry ? Math.max(0, at - 10) : Math.min(barStart(at, deck.bpm, deck.beatGridOffset), Math.max(0, buf.duration - length)), b = carry ? Math.max(at, Math.min(5, buf.duration)) : Math.min(buf.duration, a + length);
-    void create("maker", `${deck.name} · ${carry ? "suite" : FR.get(style) ?? style}`, { engine: tool, prompt: carry ? "same groove, same instruments, evolving" : style, lyrics: "", language: "unknown", bpm: tempo, key: "", seconds: length, strength: NEAR[near] }, extract(buf, a, b));
+    const a = carry ? Math.max(0, at - 10) : Math.min(barStart(at, deck.bpm, deck.beatGridOffset), Math.max(0, srcBuf.duration - length)), b = carry ? Math.max(at, Math.min(5, srcBuf.duration)) : Math.min(srcBuf.duration, a + length);
+    const stemTag = stemSource !== "mix" ? ` [${stemLabel(stemSource)}]` : "";
+    const remixPrompt = carry ? `same groove, same instruments, evolving, ${STEM_PROMPT_HINT[stemSource] ?? ""}` : [style, STEM_PROMPT_HINT[stemSource]].filter(Boolean).join(", ");
+    void create("maker", `${deck.name}${stemTag} · ${carry ? "suite" : FR.get(style) ?? style}`, { engine: tool, prompt: remixPrompt, lyrics: "", language: "unknown", bpm: tempo, key: keyOf(deck.effectiveKey?.camelot ?? ""), seconds: length, strength: NEAR[near] }, extract(srcBuf, a, b));
   };
   const can = ready && !gen.busy && (want === "new" ? !!prompt : !!buf);
   const status = gen.mine ? (gen.pct ? `${gen.name} : ${gen.pct} %` : "Le moteur se prépare…") : gen.busy ? "Une création est déjà en cours." : gen.installed && !ready ? `${ENGINES[tool].name} n'est pas installé sur ce Mac.` : want === "remix" && !buf ? `Charge un morceau sur le deck ${side}.` : gen.msg || say || "Tu peux continuer à mixer pendant le calcul.";
@@ -57,6 +121,48 @@ export function MakerPanel({ engine, onLibraryChange }: { engine: DJEngine; onLi
 
         {want === "new" ? (
           <>
+            <div className="mk-head"><h4>S&apos;inspirer du morceau / stem en cours (optionnel)</h4></div>
+            <div className="mk-row">
+              <HwSeg
+                label="Deck"
+                value={inspireDeck}
+                onChange={(v) => {
+                  const next = v as "none" | "A" | "B";
+                  setInspireDeck(next);
+                  setStemSource("mix");
+                  if (next === "A" && deckA.audioBuffer) syncFromDeck(deckA);
+                  if (next === "B" && deckB.audioBuffer) syncFromDeck(deckB);
+                }}
+                options={[
+                  ["none", "Libre"],
+                  ["A", deckA.audioBuffer ? `Deck A (${deckA.name.slice(0, 18)})` : "Deck A (vide)"],
+                  ["B", deckB.audioBuffer ? `Deck B (${deckB.name.slice(0, 18)})` : "Deck B (vide)"],
+                ]}
+              />
+              {activeDeck?.audioBuffer && (
+                <>
+                  <HwSeg
+                    label="Source"
+                    value={stemSource}
+                    onChange={setStemSource}
+                    options={[
+                      ["mix", "Mix complet"],
+                      ...(activeDeck.stemReady
+                        ? [
+                            ["inst", "Instrumental"] as const,
+                            ...activeDeck.stemNames.map((n) => [n, STEM_FR[n] ?? n] as const),
+                          ]
+                        : []),
+                    ]}
+                  />
+                  <HwSeg label="Fidélité" value={near} onChange={setNear} options={[["free", "Libre"], ["known", "Reconnaissable"], ["close", "Proche"]]} />
+                </>
+              )}
+              {activeDeck?.audioBuffer && !activeDeck.stemReady && (
+                <p className="mk-note">Prépare les stems de ce morceau pour pouvoir t&apos;inspirer uniquement de sa batterie, basse ou voix.</p>
+              )}
+            </div>
+
             <div className="mk-head"><h4>Dans l&apos;esprit de quelle playlist ?</h4></div>
             {presets.length ? (
               <div className="mk-lists">
@@ -99,8 +205,27 @@ export function MakerPanel({ engine, onLibraryChange }: { engine: DJEngine; onLi
         ) : (
           <>
             <div className="mk-decks" role="group" aria-label="Deck à remixer">
-              {([["A", deckA], ["B", deckB]] as const).map(([l, d]) => <button key={l} type="button" className="hw-pad" aria-pressed={side === l} onClick={() => setSide(l)}><b>{l}</b><span>{d.audioBuffer ? d.name : "Vide"}<small>{d.audioBuffer ? `à partir de ${Math.floor(d.position() / 60)}:${String(Math.floor(d.position() % 60)).padStart(2, "0")}${d.bpm ? ` · ${d.bpm.toFixed(0)} BPM` : ""}` : "Charge un morceau"}</small></span></button>)}
+              {([["A", deckA], ["B", deckB]] as const).map(([l, d]) => <button key={l} type="button" className="hw-pad" aria-pressed={side === l} onClick={() => { setSide(l); setStemSource("mix"); }}><b>{l}</b><span>{d.audioBuffer ? d.name : "Vide"}<small>{d.audioBuffer ? `à partir de ${Math.floor(d.position() / 60)}:${String(Math.floor(d.position() % 60)).padStart(2, "0")}${d.bpm ? ` · ${d.bpm.toFixed(0)} BPM` : ""}${d.stemReady ? ` · ${d.stemNames.length} stems` : ""}` : "Charge un morceau"}</small></span></button>)}
             </div>
+            {deck.audioBuffer && (
+              <div className="mk-row">
+                <HwSeg
+                  label="Piste à remixer"
+                  value={stemSource}
+                  onChange={setStemSource}
+                  options={[
+                    ["mix", "Mix complet"],
+                    ...(deck.stemReady
+                      ? [
+                          ["inst", "Instrumental"] as const,
+                          ...deck.stemNames.map((n) => [n, STEM_FR[n] ?? n] as const),
+                        ]
+                      : []),
+                  ]}
+                />
+                {!deck.stemReady && <p className="mk-note">Sépare les stems de ce deck pour remixer seulement la voix, la basse ou la batterie.</p>}
+              </div>
+            )}
             <div className="mk-head"><h4>Qu&apos;est-ce qu&apos;il devient ?</h4></div>
             <div className="mk-styles">
               {REMIX.map(([en, fr, h]) => <button key={en} type="button" className="hw-pad" aria-pressed={style === en} style={{ ["--h" as string]: h }} onClick={() => setStyle(en)}>{fr}</button>)}

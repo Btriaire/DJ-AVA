@@ -9,25 +9,101 @@ import { heardShift, jamScale, onJamTick, snapToScale, songToCtx, spb } from "./
 import { cleanNotes, monoBass } from "./jamReplay";
 import type { Deck } from "./Deck";
 import type { StemNotes } from "../stemNotes";
+import { buildReverbImpulse } from "../studioStrip";
 
-export const MAX_PARTS = 4;
-export interface PartSet { id: string; level: number; pan: number; semis: number; lo: number; hi: number; attack: number; release: number; mute: boolean; solo: boolean }
-const LIMITS = { level: [0, 1.5, 0.8], pan: [-1, 1, 0], semis: [-24, 24, 0], lo: [0, 127, 0], hi: [0, 127, 127], attack: [0, 2, 0], release: [0, 4, 0] } as const;
+export const MAX_PARTS = 6;
+export type VelCurve = "soft" | "normal" | "punch";
+export interface PartSet {
+  id: string;
+  level: number;
+  pan: number;
+  semis: number;
+  detune: number;
+  lo: number;
+  hi: number;
+  attack: number;
+  release: number;
+  cutoff: number;
+  res: number;
+  drive: number;
+  reverb: number;
+  delay: number;
+  velCurve: VelCurve;
+  mute: boolean;
+  solo: boolean;
+}
+const LIMITS = {
+  level: [0, 1.5, 0.8],
+  pan: [-1, 1, 0],
+  semis: [-24, 24, 0],
+  detune: [-50, 50, 0],
+  lo: [0, 127, 0],
+  hi: [0, 127, 127],
+  attack: [0, 2, 0],
+  release: [0, 4, 0],
+  cutoff: [200, 16000, 16000],
+  res: [0.5, 12, 0.8],
+  drive: [0, 1, 0],
+  reverb: [0, 1, 0.15],
+  delay: [0, 1, 0],
+} as const;
 type Dial = keyof typeof LIMITS;
 export function cleanPart(x: unknown): PartSet | null {
   const o = (x ?? {}) as Record<string, unknown>;
   if (typeof o.id !== "string" || !o.id || o.id.length > 700) return null;
   const n = (k: Dial) => { const [lo, hi, def] = LIMITS[k], v = o[k]; return typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : def; };
-  return { id: o.id, level: n("level"), pan: n("pan"), semis: Math.round(n("semis")), lo: Math.round(n("lo")), hi: Math.round(n("hi")), attack: n("attack"), release: n("release"), mute: o.mute === true, solo: o.solo === true };
+  const vc: VelCurve = o.velCurve === "soft" || o.velCurve === "punch" ? o.velCurve : "normal";
+  return {
+    id: o.id,
+    level: n("level"),
+    pan: n("pan"),
+    semis: Math.round(n("semis")),
+    detune: Math.round(n("detune")),
+    lo: Math.round(n("lo")),
+    hi: Math.round(n("hi")),
+    attack: n("attack"),
+    release: n("release"),
+    cutoff: Math.round(n("cutoff")),
+    res: n("res"),
+    drive: n("drive"),
+    reverb: n("reverb"),
+    delay: n("delay"),
+    velCurve: vc,
+    mute: o.mute === true,
+    solo: o.solo === true,
+  };
+}
+function shapeVel(vel: number, curve: VelCurve): number {
+  const v = Math.max(0.05, Math.min(1, vel));
+  if (curve === "soft") return Math.pow(v, 1.5);
+  if (curve === "punch") return Math.min(1, Math.pow(v, 0.65) * 1.08);
+  return v;
+}
+function driveCurve(amount: number): Float32Array<ArrayBuffer> {
+  const n = 256;
+  const c = new Float32Array(new ArrayBuffer(n * 4));
+  const k = 1 + amount * 22;
+  const norm = Math.tanh(k);
+  for (let i = 0; i < n; i++) {
+    const x = (i * 2) / (n - 1) - 1;
+    c[i] = amount < 0.01 ? x : Math.tanh(x * k) / norm;
+  }
+  return c;
 }
 // which parts answer a key: its zone holds it, it is not muted, and when a part is soloed only the soloed ones play
 export const answering = <T extends PartSet>(parts: T[], midi: number): T[] => { const solo = parts.some((p) => p.solo); return parts.filter((p) => midi >= p.lo && midi <= p.hi && !p.mute && (!solo || p.solo)); };
 
 export const STACKS: { name: string; what: string; parts: (Partial<PartSet> & { id: string })[] }[] = [
-  { name: "Piano et cordes", what: "Le piano devant, les cordes derrière", parts: [{ id: "sfz_steinway" }, { id: "mk_string_ensemble_1", level: 0.45, attack: 0.35, release: 0.8 }] },
-  { name: "Basse et Rhodes", what: "Contrebasse à gauche, Rhodes à droite", parts: [{ id: "sfz_upright_bass", hi: 52 }, { id: "sfz_rhodes", lo: 53, level: 0.7 }] },
-  { name: "Grand orchestre", what: "Basses, cordes, cuivres et chœur en couches", parts: [{ id: "mk_string_ensemble_1", level: 0.7 }, { id: "mk_brass_section", level: 0.45, lo: 48 }, { id: "mk_choir_aahs", level: 0.4, attack: 0.3, release: 0.8, lo: 55 }] },
-  { name: "Cloches de nuit", what: "Mbira et nappe de voix", parts: [{ id: "sfz_mbira" }, { id: "mk_choir_aahs", level: 0.35, attack: 0.6, release: 1.6 }] },
+  { name: "Piano et cordes", what: "Le piano devant, les cordes derrière", parts: [{ id: "sfz_steinway", reverb: 0.25 }, { id: "mk_string_ensemble_1", level: 0.45, attack: 0.35, release: 0.8, reverb: 0.45 }] },
+  { name: "Basse et Rhodes", what: "Contrebasse à gauche, Rhodes à droite", parts: [{ id: "sfz_upright_bass", hi: 52, drive: 0.15 }, { id: "sfz_rhodes", lo: 53, level: 0.72, reverb: 0.28, delay: 0.18 }] },
+  { name: "Grand orchestre", what: "Basses, cordes, cuivres et chœur en couches", parts: [{ id: "mk_string_ensemble_1", level: 0.7, reverb: 0.4 }, { id: "mk_brass_section", level: 0.45, lo: 48, reverb: 0.3 }, { id: "mk_choir_aahs", level: 0.4, attack: 0.3, release: 0.8, lo: 55, reverb: 0.55 }] },
+  { name: "Cloches de nuit", what: "Mbira, cristal et nappe de voix", parts: [{ id: "sfz_mbira", delay: 0.35, reverb: 0.45 }, { id: "fx_3_crystal", level: 0.35, detune: 8, reverb: 0.6 }, { id: "mk_choir_aahs", level: 0.35, attack: 0.6, release: 1.6, reverb: 0.65 }] },
+  { name: "Synthwave 80s", what: "Basse synthé, Lead Saw détuné et Nappe Polysynth", parts: [{ id: "fb_synth_bass_1", hi: 52, drive: 0.32, cutoff: 2600 }, { id: "mk_lead_2_sawtooth", lo: 53, detune: 12, delay: 0.35, reverb: 0.35 }, { id: "pad_3_polysynth", lo: 48, level: 0.42, detune: -10, attack: 0.3, reverb: 0.5 }] },
+  { name: "Afro Kalimbass", what: "Basse fretless + Kalimba + Balafon en écho", parts: [{ id: "fretless_bass", hi: 50, level: 0.85 }, { id: "sfz_kalimba", lo: 51, delay: 0.32, reverb: 0.3 }, { id: "sfz_balafon", lo: 55, level: 0.5, pan: 0.35, delay: 0.4 }] },
+  { name: "Club House Organ", what: "Orgue Hammond saturé + Basse synthé punchy", parts: [{ id: "mk_synth_bass_2", hi: 52, drive: 0.28, velCurve: "punch" }, { id: "drawbar_organ", lo: 53, drive: 0.25, reverb: 0.28, delay: 0.22 }] },
+  { name: "Tokyo Koto & Pad", what: "Koto traditionnel sur nappe Halo spatiale", parts: [{ id: "mk_koto", delay: 0.38, reverb: 0.42 }, { id: "pad_7_halo", level: 0.42, attack: 0.7, release: 1.8, reverb: 0.68 }] },
+  { name: "Jazz Club Trio", what: "Contrebasse, Piano électrique et Vibraphone", parts: [{ id: "sfz_upright_bass", hi: 50 }, { id: "sfz_wurli", lo: 51, level: 0.72, pan: -0.25, reverb: 0.24 }, { id: "sfz_vibes", lo: 57, level: 0.52, pan: 0.3, reverb: 0.38 }] },
+  { name: "Cinéma Épique", what: "Timbales, Cors, Cordes trémolo et Chœur", parts: [{ id: "sfz_timpani", hi: 52, reverb: 0.5 }, { id: "mk_french_horn", lo: 45, level: 0.65, reverb: 0.55 }, { id: "tremolo_strings", lo: 52, level: 0.55, reverb: 0.6 }, { id: "pad_4_choir", lo: 55, level: 0.45, attack: 0.5, reverb: 0.72 }] },
 ];
 
 // who plays: the DJ alone, or also the notes of the song's own bass, of its melody (synths, guitar, piano), or of both
@@ -41,7 +117,16 @@ export function songLine(n: StemNotes | null, by: Player): Line {
   return [...bass, ...other].sort((a, b) => a[0] - b[0]) as Line;
 }
 
-export interface Part extends PartSet { voice: SampledInstrument; pad: StereoPannerNode; ring: Map<number, number>; ready: Promise<boolean> | null }
+export interface Part extends PartSet {
+  voice: SampledInstrument;
+  filter: BiquadFilterNode;
+  shaper: WaveShaperNode;
+  pad: StereoPannerNode;
+  revSend: GainNode;
+  delSend: GainNode;
+  ring: Map<number, number>;
+  ready: Promise<boolean> | null;
+}
 export class Kontra {
   parts: Part[] = [];
   picked = 0; // the part the library replaces
@@ -52,6 +137,9 @@ export class Kontra {
   private waiting = new Set<number>(); // keys let go while the pedal is down
   by: Player = "me"; // not kept between sessions: an app that opens never takes a stem away by itself
   readonly out: GainNode; // everything Kontra plays: what Nuages, Billes, Croisement and the dub echo can listen to
+  private revBus: GainNode;
+  private delBus: GainNode;
+  private delNode: DelayNode;
   private sung: { key: number; at: number; end: number; stop: (at?: number) => void }[] = []; // the notes played by the song or by the Synth
   private line: { of: StemNotes; by: Player; notes: Line } | null = null;
   private quiet: { deck: Deck; hash: string; was: Map<number, number> } | null = null; // the stems Kontra replaces, and their levels before
@@ -59,16 +147,62 @@ export class Kontra {
   private rolling = false;
   constructor(private e: DJEngine) {
     this.out = new GainNode(e.ctx); this.out.connect(e.mixInput);
+    // Shared Hall Reverb + Tempo-synced Delay FX bus for all Kontra parts
+    this.revBus = new GainNode(e.ctx, { gain: 0.85 });
+    const conv = e.ctx.createConvolver();
+    conv.buffer = buildReverbImpulse(e.ctx, 2.4, 2.4);
+    this.revBus.connect(conv).connect(this.out);
+
+    this.delBus = new GainNode(e.ctx, { gain: 0.7 });
+    this.delNode = e.ctx.createDelay(2.0);
+    this.delNode.delayTime.value = 0.375;
+    const delTone = e.ctx.createBiquadFilter();
+    delTone.type = "lowpass";
+    delTone.frequency.value = 3600;
+    const delFb = new GainNode(e.ctx, { gain: 0.42 });
+    this.delBus.connect(this.delNode).connect(delTone);
+    delTone.connect(delFb).connect(this.delNode);
+    delTone.connect(this.out);
+
     onJamTick(e, (deck, from, to) => this.tick(deck, from, to));
-    tickEvery(e, 100, () => { const on = e.deckA.playing || e.deckB.playing; if (this.rolling && !on) this.hushSung(); this.rolling = on; }); // the song stops: its long notes too
+    tickEvery(e, 100, () => {
+      const on = e.deckA.playing || e.deckB.playing;
+      if (this.rolling && !on) this.hushSung();
+      this.rolling = on;
+      const d = this.lead;
+      const bpm = d.effectiveBPM || d.bpm || 120;
+      const targetDel = Math.min(1.8, Math.max(0.1, (60 / bpm) * 0.75));
+      if (Math.abs(this.delNode.delayTime.value - targetDel) > 0.01) {
+        this.delNode.delayTime.setTargetAtTime(targetDel, e.ctx.currentTime, 0.06);
+      }
+    });
     onModuleGate("kontra", (open) => { if (!open) { this.follow("me"); this.panic(); this.listenMidi(false); for (const p of this.parts) { p.voice.unload(); p.ready = null; } } }, e.lifeSignal);
   }
 
   add(x: Partial<PartSet> & { id: string }): void { if (this.parts.length >= MAX_PARTS) return; this.parts.push(this.make(cleanPart(x)!)); this.picked = this.parts.length - 1; void this.load(this.parts[this.picked]); }
+  duplicate(i: number): void {
+    const src = this.parts[i];
+    if (!src || this.parts.length >= MAX_PARTS) return;
+    const copy = cleanPart(src);
+    if (copy) this.add({ ...copy, detune: Math.min(50, copy.detune + 7), pan: copy.pan === 0 ? 0.25 : -copy.pan });
+  }
   private make(set: PartSet): Part {
-    const voice = new SampledInstrument(this.e.ctx, 48), pad = new StereoPannerNode(this.e.ctx, { pan: set.pan });
-    voice.out.gain.value = set.level; voice.out.connect(pad).connect(this.out);
-    return { ...set, voice, pad, ring: new Map(), ready: null };
+    const voice = new SampledInstrument(this.e.ctx, 48);
+    const filter = this.e.ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = set.cutoff;
+    filter.Q.value = set.res;
+    const shaper = this.e.ctx.createWaveShaper();
+    shaper.curve = driveCurve(set.drive);
+    const pad = new StereoPannerNode(this.e.ctx, { pan: set.pan });
+    const revSend = new GainNode(this.e.ctx, { gain: set.reverb * 0.65 });
+    const delSend = new GainNode(this.e.ctx, { gain: set.delay * 0.65 });
+    voice.out.gain.value = set.level;
+    voice.out.connect(filter).connect(shaper).connect(pad);
+    pad.connect(this.out);
+    pad.connect(revSend).connect(this.revBus);
+    pad.connect(delSend).connect(this.delBus);
+    return { ...set, voice, filter, shaper, pad, revSend, delSend, ring: new Map(), ready: null };
   }
   load(p: Part): Promise<boolean> { return (p.ready ??= p.voice.load(p.id)); }
   // another instrument in the picked part: its zone and its settings stay
@@ -77,7 +211,24 @@ export class Kontra {
     if (!p) { this.add({ id }); return; }
     p.voice.unload(); p.id = id; p.ready = null; void this.load(p);
   }
-  remove(i: number): void { const [p] = this.parts.splice(i, 1); if (p) { p.voice.unload(); setTimeout(() => p.pad.disconnect(), 120); } this.picked = Math.max(0, Math.min(this.picked, this.parts.length - 1)); }
+  remove(i: number): void {
+    const [p] = this.parts.splice(i, 1);
+    if (p) {
+      p.voice.unload();
+      setTimeout(() => {
+        try {
+          p.filter.disconnect();
+          p.shaper.disconnect();
+          p.pad.disconnect();
+          p.revSend.disconnect();
+          p.delSend.disconnect();
+        } catch {
+          /* ignore */
+        }
+      }, 120);
+    }
+    this.picked = Math.max(0, Math.min(this.picked, this.parts.length - 1));
+  }
   stack(i: number): void { this.panic(); while (this.parts.length) this.remove(0); for (const x of STACKS[i].parts) this.add(x); this.picked = 0; }
   pick(i: number): void { this.picked = i; }
   toggleKey(): void { this.inKey = !this.inKey; }
@@ -85,7 +236,13 @@ export class Kontra {
     const p = this.parts[i], t = this.e.ctx.currentTime; if (!p) return;
     Object.assign(p, cleanPart({ ...p, ...o }));
     if (p.lo > p.hi) { if (o.lo !== undefined) p.hi = p.lo; else p.lo = p.hi; }
-    p.voice.out.gain.setTargetAtTime(p.level, t, 0.015); p.pad.pan.setTargetAtTime(p.pan, t, 0.015);
+    p.voice.out.gain.setTargetAtTime(p.level, t, 0.015);
+    p.pad.pan.setTargetAtTime(p.pan, t, 0.015);
+    p.filter.frequency.setTargetAtTime(p.cutoff, t, 0.02);
+    p.filter.Q.setTargetAtTime(p.res, t, 0.02);
+    if (o.drive !== undefined) p.shaper.curve = driveCurve(p.drive);
+    p.revSend.gain.setTargetAtTime(p.reverb * 0.65, t, 0.02);
+    p.delSend.gain.setTargetAtTime(p.delay * 0.65, t, 0.02);
   }
 
   down(key: number, vel = 0.8): void {
@@ -94,7 +251,11 @@ export class Kontra {
     const note = this.inKey ? snapToScale(key, jamScale(deckOf(this.e, leadSide(this.e))).pcs) : key, stops: ((at?: number) => void)[] = [];
     this.playing.set(key, stops);
     for (const p of answering(this.parts, key)) {
-      const hit = () => { const n = note + p.semis; p.ring.set(n, performance.now()); stops.push(p.voice.strike(n, this.e.ctx.currentTime, vel, { attack: p.attack, release: p.release })); };
+      const hit = () => {
+        const n = note + p.semis;
+        p.ring.set(n, performance.now());
+        stops.push(p.voice.strike(n, this.e.ctx.currentTime, shapeVel(vel, p.velCurve), { attack: p.attack, release: p.release, detune: p.detune }));
+      };
       if (p.voice.ready()) hit();
       else void this.load(p).then(() => { if (this.playing.get(key) === stops && p.voice.ready()) hit(); }); // still held when the sounds arrive: it plays
     }
@@ -168,7 +329,7 @@ export class Kontra {
     this.sung = this.sung.filter((s) => s.end > now);
     for (const p of answering(this.parts, key)) if (p.voice.ready()) {
       const n = key + p.semis;
-      this.sung.push({ key, at, end: at + sec, stop: p.voice.strike(n, at, vel, { attack: p.attack, release: p.release, until: at + sec }) });
+      this.sung.push({ key, at, end: at + sec, stop: p.voice.strike(n, at, shapeVel(vel, p.velCurve), { attack: p.attack, release: p.release, detune: p.detune, until: at + sec }) });
       setTimeout(() => p.ring.set(n, performance.now()), (at - now) * 1000);
     }
   }

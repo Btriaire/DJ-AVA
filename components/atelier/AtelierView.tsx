@@ -8,7 +8,6 @@ import { SessionStrip } from "./SessionStrip";
 import { WaveEditor } from "./WaveEditor";
 import { EditTools } from "./EditTools";
 import { AtelierStems } from "./AtelierStems";
-import { AmbientHero } from "../prep/AmbientHero";
 import { AvaStudio } from "../studio/AceStudio";
 import { CellWorkshop } from "./CellWorkshop";
 import { SavedCellsPanel } from "./SavedCellsPanel";
@@ -89,7 +88,7 @@ export function AtelierView({
   const [sep, setSep] = useState<{ id: string; pct: number | null; phase: string } | null>(null);
   const [model, setModel] = useState<StemModel>("htdemucs");
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
-  const [mode, setModeState] = useState<AtelierMode>(() => modeSignal?.mode ?? readAtelierMode("cells"));
+  const [mode, setModeState] = useState<AtelierMode>(() => modeSignal?.mode ?? readAtelierMode("ace"));
   const setMode = useCallback((next: AtelierMode) => {
     setModeState(next);
     onModeChange?.(next);
@@ -706,25 +705,46 @@ export function AtelierView({
   }, [note]);
 
   return (
-    <div className={mode === "ace" ? "flex flex-col gap-3 pb-4" : "flex flex-col gap-3 pb-[260px]"}>
-      <AmbientHero level={1} label="Atelier" title="Atelier" overline="Travailler les sons hors du mix"
-        subtitle={mode === "cells" ? "Les cellules sauvées depuis le Stem Sample Pad (bouton Sauver sous un pad) : ouvre-en une, retouche-la avec les outils et les recettes, puis ressauve-la ou envoie-la sur un pad. Une cellule de voix ouvre les outils voix en premier."
-          : mode === "ace" ? "Crée des chansons, ou pars d'un vrai morceau : prolonge-le, refais un passage, change le style de ses stems, ajoute des boucles."
-          : "1 · choisis une source · 2 · travaille le son (sélection, découpe, retouches) · 3 · sépare-le en stems et règle chaque piste · le clavier en bas joue n'importe quel son."}
-        actions={
-          <div role="radiogroup" aria-label="Ce que l'atelier travaille" className="prep flex flex-wrap gap-1.5">
-            {([["cells", "Cellules sauvées"], ["tracks", "Morceaux & stems"], ["ace", "AVA Music Studio"]] as const).map(([k, label]) => (
-              <button key={k} type="button" role="radio" aria-checked={mode === k} onClick={() => setMode(k)} className="hw-btn px-3">{label}</button>
+    <div className={mode === "ace" ? "flex flex-col gap-2.5 pb-4" : "flex flex-col gap-3 pb-[260px]"}>
+      {/* Unified AVA Music Studio workspace bar containing Studio Multipiste, Morceaux & Stems, and Cellules sauvées */}
+      <div className="hw-panel flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-baseline gap-2">
+            <h2 className="text-sm font-black tracking-tight text-white">AVA Music Studio</h2>
+            <span className="hidden text-[11px] text-neutral-400 sm:inline">
+              {mode === "ace"
+                ? "Studio Multipiste (style Logic Pro)"
+                : mode === "tracks"
+                  ? "Éditeur de Forme d'onde, Découpe & Stems"
+                  : "Cellules sauvées du Stem Sample Pad"}
+            </span>
+          </div>
+          <div role="tablist" aria-label="Outils AVA Music Studio" className="prep-seg inline-flex">
+            {([
+              ["ace", "Studio Multipiste"],
+              ["tracks", "Morceaux & Stems"],
+              ["cells", "Cellules sauvées"],
+            ] as const).map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                role="tab"
+                aria-selected={mode === k}
+                onClick={() => setMode(k)}
+                className="px-3 text-xs font-bold"
+              >
+                {label}
+              </button>
             ))}
           </div>
-        }>
+        </div>
         {(engine.deckA.playing || engine.deckB.playing) && (
-          <div className="flex flex-wrap items-center gap-2 text-[12px] text-warn">
-            Une platine joue : l&apos;atelier est fait pour préparer hors mix (la séparation de stems charge beaucoup le processeur).
-            <button type="button" className="hw-btn px-2" onClick={pauseDecks}>Pause des platines</button>
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-warn">
+            <span>Platine active en arrière-plan</span>
+            <button type="button" className="hw-btn px-2 text-xs" onClick={pauseDecks}>Pause platines</button>
           </div>
         )}
-      </AmbientHero>
+      </div>
 
       {mode === "ace" && <AvaStudio engine={engine} active={active && mode === "ace"} onLibraryChange={onLibrary} onOpen={(name, buf, bpm) => { setMode("tracks"); void openBuffer(name, buf, bpm); }} />}
       {mode === "tracks" ? (<>

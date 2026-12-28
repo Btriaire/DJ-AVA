@@ -34,6 +34,8 @@ export interface LibTrack {
   addedAt: number;
   stars?: number; // 1..5, the DJ's own mark
   tags?: string[]; // free words, several per song (lib/smartCollections.ts)
+  notes?: string; // DJ personal cue/mix notes edited in Préparation
+  cues?: { id: string; timeSec: number; label: string; color: string }[]; // Interactive Hot Cues saved in Préparation
   plays?: number; // times really played on a deck (lib/playCount.ts)
   lastPlayed?: number;
 }

@@ -45,6 +45,11 @@ import { clampHead, isEditableTarget } from "@/lib/uiHelpers";
 import { StudioInspector, type StudioAct } from "./StudioInspector";
 import { StudioDesk, type Pattern } from "./StudioDesk";
 import { StudioTimeline, type Cycle, type Track } from "./StudioTimeline";
+import { StudioTrackWizard, type DeckStemName } from "./StudioTrackWizard";
+import { PATTERNS as RACK_PATTERNS, renderRack } from "@/lib/studioRack";
+import { rootOf } from "@/lib/studioMelody";
+import { renderVstTrackStereo } from "@/lib/studioVstRender";
+import { presetsFor, VST_META, type PatternPresetId, type VstKind } from "@/lib/vstPresets";
 import "./studio.css";
 
 const HUES: Record<string, number> = { vocals: 300, drums: 75, bass: 145, other: 245, guitar: 35, piano: 195 }, SONG = 245;
@@ -58,6 +63,10 @@ const made: { place: Place | null; next: Ask | null; dnaParent: string | null } 
 const setNext = (n: Ask | null) => { const was = made.next; made.next = n; return was; };
 const setPlace = (p: Place | null) => { const was = made.place; made.place = p; return was; };
 const setDnaParent = (id: string | null) => { const was = made.dnaParent; made.dnaParent = id; return was; };
+const setBusMono = (node: AudioNode, mono: boolean) => {
+  node.channelCount = mono ? 1 : 2;
+  node.channelCountMode = mono ? "explicit" : "max";
+};
 const DNA_PARENTS_KEY = "djsynth.avastudio.dnalinks.v1";
 const loadDnaLinks = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem(DNA_PARENTS_KEY) ?? "{}"); } catch { return {}; } };
 const saveDnaLink = (songId: string, parentId: string) => { try { const all = loadDnaLinks(); all[songId] = parentId; localStorage.setItem(DNA_PARENTS_KEY, JSON.stringify(all)); } catch { /* ignore */ } };
@@ -76,8 +85,16 @@ export function AvaStudio({ engine, active = true, onLibraryChange, onOpen }: { 
   const [busy, setBusy] = useState(""), [busyFor, setBusyFor] = useState(0), [past, setPast] = useState<{ song: string; tracks: Track[] }[]>([]), [future, setFuture] = useState<{ song: string; tracks: Track[] }[]>([]), [say, setSay] = useState(""), [find, setFind] = useState(""), [liked, setLiked] = useState(false), [real, setReal] = useState(false), [sure, setSure] = useState(""), [hush, setHush] = useState("");
   const [selectedTrackId, setSelectedTrackId] = useState<string | null>(null);
   const [metroOn, setMetroOn] = useState(false);
+  const [countIn, setCountIn] = useState(true);
+  const [snapGrid, setSnapGrid] = useState<"off" | "beat" | "bar">("beat");
+  const [monoCheck, setMonoCheck] = useState(false);
+  useEffect(() => {
+    setBusMono(engine.masterIn, monoCheck);
+    return () => setBusMono(engine.masterIn, false);
+  }, [engine, monoCheck]);
   const [recording, setRecording] = useState(false);
   const [showAuto, setShowAuto] = useState(false);
+  const [trackWizardOpen, setTrackWizardOpen] = useState(false);
   const [inspireSignal, setInspireSignal] = useState<{ songId: string; seq: number } | null>(null);
   const [personaSignal, setPersonaSignal] = useState<{ personaId: string; seq: number } | null>(null);
   const [personaRev, setPersonaRev] = useState(0);
@@ -662,7 +679,7 @@ export function AvaStudio({ engine, active = true, onLibraryChange, onOpen }: { 
         keepPast();
         const id = `made-${crypto.randomUUID()}`;
         const label = nameFor("Prise micro");
-        put([...tracks, track(id, label, 18, res.buf, res.start, { free: true })]);
+        put([...tracks, track(id, label, 18, res.buf, res.start, { free: true, kind: "mic" })]);
         setSelectedTrackId(id);
         setSay(`« ${label} » enregistrée (${clock(res.buf.duration)}) à ${clock(res.start)}.`);
       } catch (e) {
@@ -673,6 +690,22 @@ export function AvaStudio({ engine, active = true, onLibraryChange, onOpen }: { 
     }
     try {
       const at = place();
+      if (countIn) {
+        const beatSec = grid().beat || 0.5;
+        setSay("Décompte 1… 2… 3… 4…");
+        const now = engine.ctx.currentTime;
+        for (let b = 0; b < 4; b++) {
+          const osc = engine.ctx.createOscillator();
+          const g = engine.ctx.createGain();
+          osc.frequency.value = b === 0 ? 1280 : 880;
+          g.gain.setValueAtTime(0.18, now + b * beatSec);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + b * beatSec + 0.06);
+          osc.connect(g).connect(engine.masterIn);
+          osc.start(now + b * beatSec);
+          osc.stop(now + b * beatSec + 0.07);
+        }
+        await new Promise((r) => setTimeout(r, Math.round(beatSec * 4 * 1000)));
+      }
       await mic.start(at);
       setRecording(true);
       if (tracks.length && !playing) start(at);
@@ -701,10 +734,157 @@ export function AvaStudio({ engine, active = true, onLibraryChange, onOpen }: { 
     if (range.b - range.a > 0.2) setCycle(range);
   };
 
+  const createDrummerTrack = (patternName: string, bars: number) => {
+    const found = RACK_PATTERNS.find(([n]) => n === patternName) ?? RACK_PATTERNS[1];
+    const rack = found[1];
+    const g = grid();
+    const hz = rootOf(song?.key ?? "").hz;
+    const st = renderRack(rack, g.beat || 0.5, bars, rate, hz);
+    const at = cycle ? first() : first();
+    const id = `made-${crypto.randomUUID()}`;
+    const label = nameFor(`Drummer · ${patternName}`);
+    keepPast();
+    put([...tracks, track(id, label, 35, bufferOf(st), at, { gain: 0.92, free: true, kind: "drums", rack })]);
+    setSelectedTrackId(id);
+    setSay(`Piste Drummer « ${label} » (${bars} mesures) posée à ${clock(at)} — double-clique pour éditer ses pas.`);
+  };
+
+  const createVstTrack = async (vst: VstKind, patternId: PatternPresetId, bars: number) => {
+    setBusy(`Rendu VST ${VST_META[vst].title}…`);
+    try {
+      const firstPreset = presetsFor(vst)[0];
+      const st = await renderVstTrackStereo({
+        vst,
+        presetId: firstPreset?.id ?? "",
+        bpm: bpm || 124,
+        bars,
+        camelot: song?.key ?? "8A",
+        patternId,
+        arpMode: "chord",
+        arpRate: "1/8",
+      });
+      const at = cycle ? first() : first();
+      const id = `made-${crypto.randomUUID()}`;
+      const label = nameFor(`${VST_META[vst].title} · ${firstPreset?.name ?? "VST"}`);
+      keepPast();
+      put([...tracks, track(id, label, 205, bufferOf(st), at, { gain: 0.9, free: true, kind: "vst" })]);
+      setSelectedTrackId(id);
+      setSay(`Piste VST « ${label} » (${bars} mesures) ajoutée à ${clock(at)}.`);
+    } catch (e) {
+      setSay(why(e, "Rendu VST impossible."));
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const addAudioFileAsTrack = async (file: File) => {
+    setBusy(`Import piste « ${file.name} »…`);
+    try {
+      const raw = await file.arrayBuffer();
+      const buf = await engine.ctx.decodeAudioData(raw);
+      if (!song) {
+        await bring(file.name, async () => buf, "import");
+        return;
+      }
+      const at = cycle ? first() : place();
+      const id = `made-${crypto.randomUUID()}`;
+      const label = nameFor(titleOf(file.name));
+      keepPast();
+      put([...tracks, track(id, label, 160, buf, at, { gain: 0.92, free: true, kind: "audio" })]);
+      setSelectedTrackId(id);
+      setSay(`Piste Audio « ${label} » posée à ${clock(at)}.`);
+    } catch (e) {
+      setSay(why(e, "Impossible de décoder ce fichier audio."));
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const addDeckAsTrack = (side: "A" | "B", stem?: DeckStemName) => {
+    const d = side === "A" ? engine.deckA : engine.deckB;
+    const stemBuf = stem && d.stemReady ? d.getStemBuffer(d.stemIndex(stem)) : null;
+    const buf = stemBuf ?? d.audioBuffer;
+    if (!buf) return setSay(`Le Deck ${side} ne contient pas de son.`);
+    if (!song) {
+      void bring(stem ? `${d.name || `Deck ${side}`} (${STEM_FR[stem] ?? stem})` : (d.name || `Deck ${side}`), async () => buf, "import");
+      return;
+    }
+    const at = cycle ? first() : place();
+    const id = `made-${crypto.randomUUID()}`;
+    const baseName = d.name ? titleOf(d.name).slice(0, 26) : `Deck ${side}`;
+    const label = nameFor(stem && stemBuf ? `${STEM_FR[stem] ?? stem} · ${baseName}` : `${baseName} (Deck ${side})`);
+    const hue = stem ? (HUES[stem] ?? 270) : 165;
+    keepPast();
+    put([...tracks, track(id, label, hue, buf, at, { gain: 0.92, free: true, stem: !!(stem && stemBuf), kind: stem && stemBuf ? "stem" : "audio" })]);
+    setSelectedTrackId(id);
+    setSay(`Piste « ${label} » importée depuis Deck ${side} à ${clock(at)}.`);
+  };
+
+  const fadeActiveTrack = () => {
+    const cur = tracks.find((t) => t.id === activeTrackId);
+    if (!cur || cur.locked) return;
+    keepPast();
+    const fadeSec = Math.min(2.5, cur.buf.duration * 0.15);
+    const faded = applyFade(stereo(cur.buf), rate, fadeSec, fadeSec);
+    put(tracks.map((t) => (t.id === cur.id ? { ...t, buf: bufferOf(faded) } : t)));
+    setSay(`Fondu entrée/sortie (${fadeSec.toFixed(1)}s) appliqué sur « ${cur.name} ».`);
+  };
+
+  // Seamlessly tile a free loop/VST/Drummer track across the entire song length with 4ms click-free crossfade (Dr Falken DSP)
+  const tileTrackToSong = (t: Track) => {
+    if (t.locked) return;
+    const targetSec = Math.max(total - t.start, t.buf.duration * 2);
+    const clampedSec = Math.min(600, targetSec);
+    const totalSamples = Math.ceil(clampedSec * rate);
+    const srcLen = t.buf.length;
+    if (srcLen < 64 || totalSamples <= srcLen) return;
+    const xf = Math.min(Math.round(0.004 * rate), Math.floor(srcLen / 4));
+    const srcL = t.buf.getChannelData(0);
+    const srcR = t.buf.numberOfChannels > 1 ? t.buf.getChannelData(1) : srcL;
+    const outL = new Float32Array(totalSamples);
+    const outR = new Float32Array(totalSamples);
+    for (let i = 0; i < totalSamples; i++) {
+      const idx = i % srcLen;
+      const distEnd = srcLen - 1 - idx;
+      if (xf > 0 && distEnd < xf && i + distEnd + 1 < totalSamples) {
+        const w = (xf - distEnd) / (xf + 1);
+        const nextIdx = xf - 1 - distEnd;
+        outL[i] = srcL[idx] * (1 - w) + srcL[nextIdx] * w;
+        outR[i] = srcR[idx] * (1 - w) + srcR[nextIdx] * w;
+      } else {
+        outL[i] = srcL[idx];
+        outR[i] = srcR[idx];
+      }
+    }
+    keepPast();
+    put(tracks.map((x) => (x.id === t.id ? { ...x, buf: bufferOf([outL, outR]) } : x)));
+    setSay(`« ${t.name} » bouclée sans clic sur ${clock(clampedSec)} (⌘Z pour annuler).`);
+  };
+
+  const sendActiveTrackToDeck = async (side: "A" | "B") => {
+    const cur = tracks.find((t) => t.id === activeTrackId);
+    if (!cur) return;
+    const deck = side === "A" ? engine.deckA : engine.deckB;
+    if (deck.playing) return setSay(`Le deck ${side} joue : mets-le en pause d'abord.`);
+    setBusy(`Export piste « ${cur.name} » → Deck ${side}…`);
+    try {
+      const rendered = isStripActive(cur.strip)
+        ? await renderMixOffline([{ id: cur.id, buf: cur.buf, start: 0, level: cur.gain, strip: cur.strip }], 0, cur.buf.duration, rate, bpm || 120)
+        : stereo(cur.buf);
+      const wav = wavOf(rendered, rate);
+      await deck.load(await wav.arrayBuffer(), `${cur.name} (AVA Studio)`);
+      setSay(`Piste « ${cur.name} » chargée sur le Deck ${side}.`);
+    } catch (e) {
+      setSay(why(e, "Envoi de la piste impossible."));
+    } finally {
+      setBusy("");
+    }
+  };
+
   // Pro studio keyboard shortcuts (inactive while typing in inputs/textareas or hidden)
-  const shortcutRef = useRef({ toggle, cycle, looping, place, total, act, redo, tracks, playing, start, player, activeTrackId, splitTrack, skipBar, toggleMic });
+  const shortcutRef = useRef({ toggle, cycle, looping, place, total, act, redo, tracks, playing, start, player, activeTrackId, splitTrack, duplicateTrack, skipBar, toggleMic });
   useEffect(() => {
-    shortcutRef.current = { toggle, cycle, looping, place, total, act, redo, tracks, playing, start, player, activeTrackId, splitTrack, skipBar, toggleMic };
+    shortcutRef.current = { toggle, cycle, looping, place, total, act, redo, tracks, playing, start, player, activeTrackId, splitTrack, duplicateTrack, skipBar, toggleMic };
   });
   useEffect(() => {
     if (!active) return;
@@ -764,6 +944,12 @@ export function AvaStudio({ engine, active = true, onLibraryChange, onOpen }: { 
       } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "y") {
         e.preventDefault();
         s.redo();
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "d") {
+        const cur = s.tracks.find((t) => t.id === s.activeTrackId);
+        if (cur) {
+          e.preventDefault();
+          s.duplicateTrack(cur);
+        }
       } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
         e.preventDefault();
         void s.act({ do: "undo" });
@@ -802,14 +988,51 @@ export function AvaStudio({ engine, active = true, onLibraryChange, onOpen }: { 
           <button type="button" className="hw-btn lg-loop" aria-pressed={looping} aria-label="Lire le passage en boucle" title="Cycle / Boucle (touche L)" disabled={!cycle} onClick={() => { setLooping(!looping); if (playing) start(player.position(), tracks, looping ? null : cycle); }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h9V4l5 4.5L16 13v-3H7v4H4v-4a3 3 0 0 1 3-3zm10 10H8v3l-5-4.5L8 11v3h9v-4h3v4a3 3 0 0 1-3 3z" /></svg></button>
           <button type="button" className={`hw-btn lg-rec ${recording ? "hw-btn-on" : ""}`} aria-pressed={recording} aria-label={recording ? "Arrêter la prise micro" : "Enregistrer au micro"} title="Prise micro directe sur nouvelle piste (touche R)" onClick={() => void toggleMic()}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6" /></svg></button>
         </div>
-        <div className="flex items-center gap-1" role="group" aria-label="Outils studio rapides">
+        <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Outils Logic Pro rapides">
           <button type="button" className={`hw-btn px-2 text-xs font-bold ${metroOn ? "hw-btn-on" : ""}`} aria-pressed={metroOn} title="Métronome / Clic calé sur le tempo (touche K)" onClick={() => setMetroOn((m) => !m)}>Clic</button>
+          <button type="button" className={`hw-btn px-2 text-xs font-bold ${countIn ? "hw-btn-on" : ""}`} aria-pressed={countIn} title="Décompte 1 mesure avant enregistrement micro (Logic Count-in)" onClick={() => setCountIn((c) => !c)}>1-2-3-4</button>
+          <button type="button" className={`hw-btn px-2 text-xs font-bold ${snapGrid !== "off" ? "hw-btn-on" : ""}`} title="Aimant sur la grille (Off / Temps / Mesure)" onClick={() => setSnapGrid((g) => (g === "off" ? "beat" : g === "beat" ? "bar" : "off"))}>
+            Aimant: {snapGrid === "off" ? "Off" : snapGrid === "beat" ? "Temps" : "Mes."}
+          </button>
           <button type="button" className={`hw-btn px-2 text-xs font-bold ${showAuto ? "hw-btn-on" : ""}`} aria-pressed={showAuto} title="Afficher / dessiner les courbes d'automation volume sur la timeline (touche A)" onClick={() => setShowAuto((v) => !v)}>Auto</button>
+          <button type="button" className={`hw-btn px-2 text-xs font-bold ${monoCheck ? "hw-btn-on" : ""}`} aria-pressed={monoCheck} title="Écoute Mono pour vérifier la compatibilité club (Logic Gain Mono)" onClick={() => setMonoCheck((v) => !v)}>Mono</button>
+          {tracks.some((t) => t.solo) && (
+            <button type="button" className="hw-btn hw-btn-on px-2 text-xs font-bold" title="Désactiver tous les Solos (Logic Clear Solo)" onClick={() => put(tracks.map((t) => ({ ...t, solo: false })))}>Clear S</button>
+          )}
+          {tracks.some((t) => t.mute) && (
+            <button type="button" className="hw-btn px-2 text-xs font-bold" title="Réactiver toutes les pistes muettes" onClick={() => put(tracks.map((t) => ({ ...t, mute: false })))}>Tout M</button>
+          )}
           <button type="button" className="hw-btn px-2 text-xs" disabled={!past.some((x) => x.song === song?.id)} title="Annuler (⌘Z)" onClick={() => void act({ do: "undo" })}>↶</button>
           <button type="button" className="hw-btn px-2 text-xs" disabled={!future.some((x) => x.song === song?.id)} title="Rétablir (⇧⌘Z)" onClick={redo}>↷</button>
         </div>
         <div className="lg-lcd" aria-label="Position, tempo et tonalité">
-          <span><b>{clock(head)}</b><small>temps</small></span><span><b>{bpm > 0 ? `${Math.floor(bar / 4) + 1}.${Math.floor(bar % 4) + 1}` : "—"}</b><small>mesure</small></span><span><b>{bpm || "—"}</b><small>tempo</small></span><span><b>{song?.key ? song.key.replace(" minor", "m").replace(" major", "") : "—"}</b><small>tonalité</small></span>
+          <span><b>{clock(head)}</b><small>temps</small></span>
+          <span><b>{bpm > 0 ? `${Math.floor(bar / 4) + 1}.${Math.floor(bar % 4) + 1}.${String(Math.floor((bar % 1) * 4) + 1).padStart(2, "0")}` : "—"}</b><small>mesure</small></span>
+          <span>
+            {song ? (
+              <input
+                type="number"
+                className="w-14 bg-transparent text-center font-mono text-sm font-black text-white outline-none"
+                min={50}
+                max={210}
+                defaultValue={bpm || 120}
+                key={song.id + "-" + bpm}
+                aria-label="Tempo BPM du morceau"
+                title="Modifier le BPM du projet"
+                onBlur={(e) => {
+                  const v = Math.round(Number(e.currentTarget.value));
+                  if (v >= 50 && v <= 210 && v !== song.bpm) {
+                    setSong((cur) => (cur && cur.id === song.id ? { ...cur, bpm: v } : cur));
+                    setSay(`Tempo grille réglé à ${v} BPM.`);
+                  }
+                }}
+              />
+            ) : (
+              <b>{bpm || "—"}</b>
+            )}
+            <small>tempo</small>
+          </span>
+          <span><b>{song?.key ? song.key.replace(" minor", "m").replace(" major", "") : "—"}</b><small>tonalité</small></span>
         </div>
         <div className="lg-state"><p role="status">{state}</p>{gen.mine ? !gen.waits && <WorkClock key={gen.since} since={gen.since} expected={gen.plan ? planWait(gen.plan) : 0} pct={gen.pct} /> : busy ? <WorkClock key={busy.split("…")[0]} expected={busyFor} pct={Number(/(\d+) %/.exec(busy)?.[1] ?? 0)} /> : null}</div>
         {(gen.mine || /^(Séparation|Ouverture des stems)/.test(busy)) && <button type="button" className="hw-btn lg-key" onClick={() => { if (gen.mine) stopCreation(); else abort.current?.abort(); }}>Arrêter</button>}
@@ -866,8 +1089,24 @@ export function AvaStudio({ engine, active = true, onLibraryChange, onOpen }: { 
               </div>
               <div className="lg-quickbar" role="toolbar" aria-label="Sélection rapide, édition Logic et repères">
                 <span className="lg-qgroup">
+                  <b>Pistes</b>
+                  <button
+                    type="button"
+                    className={`hw-go px-2.5 text-xs font-black ${trackWizardOpen ? "hw-btn-on" : ""}`}
+                    title="Ajouter une piste VST, Drummer, Audio, Stem ou Micro (style Logic Pro)"
+                    onClick={() => setTrackWizardOpen((v) => !v)}
+                  >
+                    + Nouvelle piste
+                  </button>
+                </span>
+                <span className="lg-qgroup">
                   <b>Édition</b>
                   <button type="button" className="hw-btn" disabled={!activeTrackId || !!busy} title="Scinder la piste sélectionnée à la tête de lecture (touche T)" onClick={() => { if (activeTrackId) splitTrack(activeTrackId); }}>Scinder (T)</button>
+                  <button type="button" className="hw-btn" disabled={!activeTrackId || !!busy} title="Dupliquer la piste sélectionnée (⌘D)" onClick={() => { const cur = tracks.find((t) => t.id === activeTrackId); if (cur) duplicateTrack(cur); }}>Dupliquer (⌘D)</button>
+                  <button type="button" className="hw-btn" disabled={!activeTrackId || !!busy} title="Appliquer un fondu entrée/sortie doux sur la piste sélectionnée" onClick={fadeActiveTrack}>Fade In/Out</button>
+                  <button type="button" className="hw-btn" disabled={!activeTrackId || !!busy} title="Boucler la piste sélectionnée sur tout le morceau (sans clic)" onClick={() => { const cur = tracks.find((t) => t.id === activeTrackId); if (cur) tileTrackToSong(cur); }}>Boucler ∞</button>
+                  <button type="button" className="hw-btn" disabled={!activeTrackId || !!busy} title="Envoyer uniquement la piste sélectionnée sur Deck A" onClick={() => void sendActiveTrackToDeck("A")}>Piste → A</button>
+                  <button type="button" className="hw-btn" disabled={!activeTrackId || !!busy} title="Envoyer uniquement la piste sélectionnée sur Deck B" onClick={() => void sendActiveTrackToDeck("B")}>Piste → B</button>
                   <button type="button" className={`hw-btn ${showAuto ? "hw-btn-on" : ""}`} aria-pressed={showAuto} title="Courbes d'automation volume sur la timeline (touche A)" onClick={() => setShowAuto((v) => !v)}>Automation (A)</button>
                   <button type="button" className="hw-btn" disabled={!!busy || tracks.length < 1} title="Fusionner toutes les pistes avec EQ, Comp, Reverb, Delay et Automation sur une piste unique" onClick={() => void bounceInPlace()}>Bounce pistes</button>
                 </span>
@@ -894,6 +1133,21 @@ export function AvaStudio({ engine, active = true, onLibraryChange, onOpen }: { 
                 </span>
                 <span className="lg-hints">Espace · ,/. Mesure · K Clic · R Rec · A Auto · T Scinder · ⌘Z/⇧⌘Z</span>
               </div>
+              <StudioTrackWizard
+                open={trackWizardOpen}
+                bpm={bpm || 124}
+                hasDeckA={!!engine.deckA.audioBuffer}
+                hasDeckB={!!engine.deckB.audioBuffer}
+                hasDeckAStems={engine.deckA.stemReady}
+                hasDeckBStems={engine.deckB.stemReady}
+                busy={!!busy}
+                onClose={() => setTrackWizardOpen(false)}
+                onCreateDrummer={createDrummerTrack}
+                onCreateVst={(v, pId, b) => void createVstTrack(v, pId, b)}
+                onImportFile={(f) => void addAudioFileAsTrack(f)}
+                onCaptureDeck={addDeckAsTrack}
+                onStartMic={() => void toggleMic()}
+              />
               <StudioTimeline
                 tracks={tracks}
                 total={total}
@@ -904,12 +1158,19 @@ export function AvaStudio({ engine, active = true, onLibraryChange, onOpen }: { 
                 selectedId={activeTrackId}
                 showAuto={showAuto}
                 position={place}
-                onSeek={seek}
+                onSeek={(sec) => {
+                  if (snapGrid === "off") return seek(sec);
+                  const g = grid();
+                  const unit = snapGrid === "bar" ? g.beat * 4 : g.beat;
+                  const snapped = Math.max(0, Math.min(total, g.phase + Math.round((sec - g.phase) / unit) * unit));
+                  seek(snapped);
+                }}
                 onCycle={setCycle}
                 onSelect={setSelectedTrackId}
                 onTrack={(id, p) => put(tracks.map((t) => (t.id === id ? { ...t, ...p } : t)))}
                 onRemove={(id) => put(tracks.filter((t) => t.id !== id))}
                 onDuplicate={duplicateTrack}
+                onTileLoop={tileTrackToSong}
                 onSplit={splitTrack}
                 onAutomation={setTrackAutomation}
                 onPattern={(t) => setPattern({ id: t.id, of: { rack: t.rack, roll: t.roll } })}
@@ -946,6 +1207,20 @@ export function AvaStudio({ engine, active = true, onLibraryChange, onOpen }: { 
                 onTracks={put}
                 onHush={setHush}
                 onLay={lay}
+                monoCheck={monoCheck}
+                onToggleMono={() => setMonoCheck((v) => !v)}
+                onClubMaster={() => void act({ do: "master", preset: "club" })}
+                onWidenMaster={() => void act({ do: "width", width: 1.25 })}
+                onBounceAll={() => void bounceInPlace()}
+                onAddVstTrack={(name, data) => {
+                  keepPast();
+                  const at = cycle ? first() : first();
+                  const id = `made-${crypto.randomUUID()}`;
+                  const t = track(id, nameFor(name), 205, bufferOf(data), at, { gain: 0.9, free: true, kind: "vst" });
+                  put([...tracks, t]);
+                  setSelectedTrackId(id);
+                  setSay(`Piste VST « ${t.name} » ajoutée à ${clock(at)}.`);
+                }}
               />
               <div className="lg-row lg-out" role="group" aria-label="Envoyer le mixage">
                 <b>Envoyer</b>
@@ -958,7 +1233,7 @@ export function AvaStudio({ engine, active = true, onLibraryChange, onOpen }: { 
           )}
         </main>
 
-        <StudioInspector key={song?.id ?? "none"} song={song} songs={songs} tracks={tracks} total={total} head={head} cycle={cycle} encoder={encoder} stems={stemsReady.map((s) => s.model === "htdemucs_6s")} busy={!!busy || gen.busy} canUndo={past.some((x) => x.song === song?.id)} loudness={loudness} live={live} installed={gen.installed} inspireSignal={inspireSignal} personaSignal={personaSignal} personaRev={personaRev} onAct={(a) => void act(a)} onLevels={(g) => put(tracks.map((t, i) => ({ ...t, gain: g[i] ?? t.gain })))} onRedo={(ids) => setTracks((l) => l.map((t) => ({ ...t, redo: ids.includes(t.id) })))} onWords={(p) => { if (song) void edit(song, p); }} onNotice={setSay} />
+        <StudioInspector song={song} songs={songs} tracks={tracks} total={total} head={head} cycle={cycle} encoder={encoder} stems={stemsReady.map((s) => s.model === "htdemucs_6s")} busy={!!busy || gen.busy} canUndo={past.some((x) => x.song === song?.id)} loudness={loudness} live={live} installed={gen.installed} inspireSignal={inspireSignal} personaSignal={personaSignal} personaRev={personaRev} onAct={(a) => void act(a)} onLevels={(g) => put(tracks.map((t, i) => ({ ...t, gain: g[i] ?? t.gain })))} onRedo={(ids) => setTracks((l) => l.map((t) => ({ ...t, redo: ids.includes(t.id) })))} onWords={(p) => { if (song) void edit(song, p); }} onNotice={setSay} />
       </div>
     </div>
   );

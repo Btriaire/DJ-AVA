@@ -30,12 +30,28 @@ interface Props {
   onWithout: () => void;
 }
 
+const STEM_TARGETS = [
+  ["drums", "Batterie"],
+  ["bass", "Basse"],
+  ["vocals", "Voix"],
+  ["other", "Mélodie / Autres"],
+  ["guitar", "Guitare"],
+  ["piano", "Piano"],
+] as const;
+
 export function StudioRemix({ tracks, total, cycle, busy, ace, canUndo, onRemake, onFx, onUndo, onTwice, onWithout }: Props) {
   const [style, setStyle] = useState("techno");
+  const [customStyle, setCustomStyle] = useState("");
+  const [stemTargets, setStemTargets] = useState<string[]>(["drums", "bass"]);
   const [scope, setScope] = useState<RemixScope>("whole");
   const [intensity, setIntensity] = useState<RemixIntensity | "auto">("auto");
   const [amount, setAmount] = useState(0.6);
   const [ids, setIds] = useState<string[]>([]);
+
+  const toggleStemTarget = (id: string) => {
+    setStemTargets((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+  const effectiveStyle = customStyle.trim() || style;
 
   const activeScope: RemixScope = cycle ? scope : "whole";
   const span = resolveRemixSpan(activeScope, total, cycle, REMAKE_MAX);
@@ -85,13 +101,61 @@ export function StudioRemix({ tracks, total, cycle, busy, ace, canUndo, onRemake
         {REMIX_RECIPES.map((r) => {
           const near = strengthOfIntensity(intensity === "auto" ? r.defaultIntensity : intensity);
           return (
-            <button key={r.id} type="button" className="hw-pad" disabled={busy || !ace || span.len < 10} onClick={() => onRemake(style, r.name, near, r.parts, activeScope)}>
+            <button key={r.id} type="button" className="hw-pad" disabled={busy || !ace || span.len < 10} onClick={() => onRemake(effectiveStyle, r.name, near, r.parts, activeScope)}>
               <b>{r.name}</b>
               <small>{r.desc}</small>
             </button>
           );
         })}
       </div>
+
+      {/* Dedicated multi-stem targeted remix */}
+      <h4>Remix dédié à 1 ou plusieurs Stems</h4>
+      <div className="lg-pick" role="group" aria-label="Stems ciblés pour le remix">
+        <b>Stems</b>
+        <div>
+          {STEM_TARGETS.map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              className="hw-btn"
+              aria-pressed={stemTargets.includes(id)}
+              onClick={() => toggleStemTarget(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        <button type="button" className="hw-btn px-2 text-[11px]" onClick={() => setStemTargets(["drums", "bass"])}>Rythmique (Batt+Basse)</button>
+        <button type="button" className="hw-btn px-2 text-[11px]" onClick={() => setStemTargets(["other", "guitar", "piano"])}>Harmonie seule</button>
+        <button type="button" className="hw-btn px-2 text-[11px]" onClick={() => setStemTargets(["vocals"])}>Voix seule</button>
+        <button type="button" className="hw-btn px-2 text-[11px]" onClick={() => setStemTargets(["drums", "bass", "other"])}>Tout sauf Voix</button>
+      </div>
+      <input
+        type="text"
+        className="prep-input lg-field"
+        value={customStyle}
+        placeholder="Style sur mesure (ex : dub echo, 80s synthwave, heavy acid bass)…"
+        onChange={(e) => setCustomStyle(e.target.value)}
+      />
+      <button
+        type="button"
+        className="hw-go lg-key font-bold"
+        disabled={busy || !ace || span.len < 10 || stemTargets.length === 0}
+        onClick={() =>
+          onRemake(
+            effectiveStyle,
+            `Stems (${stemTargets.map((s) => STEM_TARGETS.find(([k]) => k === s)?.[1] ?? s).join("+")})`,
+            strengthOfIntensity(intensity === "auto" ? "balanced" : intensity),
+            stemTargets,
+            activeScope,
+          )
+        }
+      >
+        Remixer {stemTargets.length} stem{stemTargets.length > 1 ? "s" : ""} ({mmss(span.len)})
+      </button>
       <p className="lg-note">
         {span.len < 10
           ? "Choisis un passage d'au moins 10 secondes (ou bascule sur « Tout le morceau »)."

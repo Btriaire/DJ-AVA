@@ -83,6 +83,187 @@ const DETAILED: Record<string, ModuleHelp> = {
       { h: "Mémoires", p: "Huit motifs sont gardés, même quand l'app se ferme." },
     ],
   },
+  vstserum: {
+    name: "Serum X (VST)",
+    blocks: [
+      { h: "À quoi ça sert", p: "Synthé virtuel Wavetable & Supersaw inspiré de Serum / FL Studio Harmor pour remixer en direct par-dessus les platines, calé sur le BPM et la tonalité Camelot du deck actif." },
+      { h: "Oscillateurs & Unison", p: "Choisis deux tables d'ondes (Saw, Supersaw, Wavetable, FM Bell, Acid, Sub…), dose le morphing entre Osc A et B, et épaissis jusqu'à 5 voix Unison stéréo avec Detune." },
+      { h: "Accords & Séquenceur", p: "Les 7 pads d'accords sont automatiquement accordés à la tonalité du deck. Lance le séquenceur 16 pas ou l'arpégiateur (Up/Down/Up-Down/Random) et règle le Sidechain Pump pour faire respirer le synthé sur le kick." },
+    ],
+  },
+  vstjuno: {
+    name: "Juno-106 Pro (VST)",
+    blocks: [
+      { h: "À quoi ça sert", p: "Synthé polyphonique analogique inspiré du Roland Juno-106 et de Logic Pro Retro Synth : accords chaleureux, stabs house, nappes synthwave et arpèges en tonalité." },
+      { h: "Chorus BBD I / II", p: "Active le chorus stéréo analogique (OFF, I doux, II large) qui fait la signature sonore du Juno, puis sculpte le filtre passe-bas 24 dB et l'enveloppe ADSR." },
+      { h: "Jouer sur le mix", p: "Utilise les 7 pads d'accords diatoniques ou le clavier 2 octaves (les points lumineux indiquent les notes justes dans la gamme du deck)." },
+    ],
+  },
+  vstmoog: {
+    name: "Sub-37 Moog (VST)",
+    blocks: [
+      { h: "À quoi ça sert", p: "Synthé monophonique de basse et lead façon Moog Sub-37 / FL 3xOsc : sub-oscillateur massif, filtre Ladder, saturation Multidrive et Glide (portamento)." },
+      { h: "Basses qui groovent", p: "Monte le Drive et l'Env Mod du filtre, règle le Glide pour faire glisser les notes entre elles, et pousse le Sidechain Pump pour coller au kick du deck." },
+      { h: "Séquenceur 16 pas", p: "Clique les 16 pas pour dessiner ta ligne de basse, puis utilise « Motif auto » ou « Varier » pour générer des variations en direct." },
+    ],
+  },
+  vstalchemy: {
+    name: "Alchemy Pad (VST)",
+    blocks: [
+      { h: "À quoi ça sert", p: "Synthé de nappes spectrales inspiré de Logic Pro Alchemy : transitions cinématiques, breaks ambient, drones et textures Shimmer calés sur la tonalité du morceau." },
+      { h: "Pad X/Y Morphing", p: "Glisse sur le pad 2D X/Y pour morpher en direct entre 4 couches (Brillant / Sombre sur X, Dense / Aérien sur Y) et active « Maintien (Hold) » pour laisser la nappe flotter pendant le mix." },
+      { h: "Shimmer & Sidechain", p: "Dose la Reverb Shimmer (harmoniques à l'octave supérieure) et le Sidechain Pump pour des montées euphoriques avant un drop." },
+    ],
+  },
+  vsttb303: {
+    name: "TB-303 Acid Pro (VST)",
+    blocks: [
+      { h: "À quoi ça sert", p: "Ligne de basse acide façon Roland TB-303 / FL Studio Transistor Bass, synchronisée au BPM et à la tonalité du deck actif." },
+      { h: "Accent & Slide", p: "Dans le séquenceur 16 pas, clique « ! » pour accentuer un pas (ouvre le filtre et booste la présence) et « ~ » pour glisser vers la note suivante." },
+      { h: "Boucle WAV", p: "Clique « Boucle WAV » pour enregistrer ta séquence en fichier stéréo calé au BPM et la réimporter sur une platine ou dans AVA Studio." },
+    ],
+  },
+  vstfm8: {
+    name: "Sytrus FM-8 (VST)",
+    blocks: [
+      { h: "À quoi ça sert", p: "Synthé à modulation de fréquence 2-opérateurs inspiré de FL Studio Sytrus et Logic Pro EFM1 : basses UK Donk, growls neuro, pianos électriques et cloches cristallines." },
+      { h: "Ratio & FM Index", p: "Choisis le ratio harmonique (0.5x à 7x), pousse le FM Index pour durcir le timbre métallique et règle le FM Decay pour l'attaque percussive." },
+      { h: "A/B & Clavier PC", p: "Compare deux sons avec le bouton A/B et active « Clavier PC » pour jouer directement avec les touches du clavier." },
+    ],
+  },
+  vstorgan: {
+    name: "Hammond B3 Pro (VST)",
+    blocks: [
+      { h: "À quoi ça sert", p: "Orgue électromécanique à 9 tirettes harmoniques inspiré du Logic Pro Vintage B3 : accords house M1, gospel, reggae dub et clavinet funk." },
+      { h: "9 Tirettes & Rotary Leslie", p: "Tire chaque harmonique de 0 à 8 en direct, bascule la cabine rotative Leslie entre Off / Lent / Rapide et dose la percussion 3e harmonique." },
+    ],
+  },
+  vstpluck: {
+    name: "CMI / Sakura Pluck (VST)",
+    blocks: [
+      { h: "À quoi ça sert", p: "Synthèse physique Karplus-Strong inspirée de Fairlight CMI / FL Studio Sakura : harpe céleste, koto, kalimba afro-house, guitare nylon et marimba." },
+      { h: "Amorti & Brillance", p: "Règle « Amorti » pour passer d'une harpe longue à un pizzicato sec, et « Brillance » pour sculpter l'attaque de la corde." },
+    ],
+  },
+  vstprophet: {
+    name: "Prophet-5 V (VST)",
+    blocks: [
+      { h: "À quoi ça sert", p: "Synthé polyphonique analogique 5 voix inspiré du Sequential Prophet-5 (boîtier noyer 1978) : cuivres chauds, cordes analogiques, sync leads et stabs 80s." },
+      { h: "Suivi Stems", p: "Active « Suivi Stems » (Batterie, Basse, Mélodie ou Voix) pour que le Prophet-5 joue automatiquement les notes ou le rythme du morceau en cours." },
+    ],
+  },
+  vstobxa: {
+    name: "OB-Xa V (VST)",
+    blocks: [
+      { h: "À quoi ça sert", p: "Synthé polyphonique légendaire inspiré de l'Oberheim OB-Xa 1981 (rayures bleues) : cuivres Jump, synthpop façon Depeche Mode et nappes stéréo géantes." },
+      { h: "Suivi Stems & Accords", p: "Joue les 7 pads d'accords verrouillés dans la tonalité Camelot du deck ou laisse-le suivre le stem Mélodie." },
+    ],
+  },
+  vstcs80: {
+    name: "CS-80 V (VST)",
+    blocks: [
+      { h: "À quoi ça sert", p: "Synthé flagship inspiré du Yamaha CS-80 de Vangelis (1977) : cuivres cinématiques Blade Runner, cloches Ring-Mod et nappes cosmiques." },
+      { h: "Expression & Shimmer", p: "Utilise le bouton Hold et les longs temps d'attaque/relâche pour poser des transitions épiques entre deux morceaux." },
+    ],
+  },
+  vstsolina: {
+    name: "Solina & Mellotron V (VST)",
+    blocks: [
+      { h: "À quoi ça sert", p: "Machine à cordes analogiques BBD Triple-Chorus & bandes magnétiques Mellotron (1974) : ensembles de cordes, chœurs M400 et flûtes vintage." },
+    ],
+  },
+  vstarp: {
+    name: "ARP 2600 V (VST)",
+    blocks: [
+      { h: "À quoi ça sert", p: "Synthé semi-modulaire 1971 noir & orange : séquences Tangerine Dream, basses Sample & Hold, effets modulaires et leads analogiques." },
+    ],
+  },
+  vstpiano: {
+    name: "Stage-73 & Piano V (VST)",
+    blocks: [
+      { h: "À quoi ça sert", p: "Pianos électriques Fender Rhodes, Wurlitzer 200A, Clavinet D6 et pianos club/gospel avec Auto-Pan vibrato stéréo." },
+    ],
+  },
+  vstms20: {
+    name: "MS-20 V (VST)",
+    blocks: [
+      { h: "À quoi ça sert", p: "Synthé Korg 1978 à double filtre agressif : leads acides façon Da Funk, basses industrielles et zaps auto-oscillants." },
+    ],
+  },
+  vstbuchla: {
+    name: "Buchla Easel V (VST)",
+    blocks: [
+      { h: "À quoi ça sert", p: "Synthèse West-Coast 1973 à Wavefolder harmonique et Low-Pass Gate : bongos organiques, plucks métalliques et arpèges Krell." },
+    ],
+  },
+  vstjup8: {
+    name: "JUP-8 V / Jupiter-8 (VST)",
+    blocks: [
+      { h: "À quoi ça sert", p: "Roland Jupiter-8 de 1981 : flancs alu brossé, 8 touches patch multicolores, cuivres polyphoniques, arpèges Rio et nappes géantes." },
+    ],
+  },
+  vstsync: {
+    name: "Synclavier V (VST)",
+    blocks: [
+      { h: "À quoi ça sert", p: "NED Synclavier II de 1980 : synthèse hybride additive 9 partiels + FM cristalline (gongs Beat It, cloches NED, nappes métalliques)." },
+    ],
+  },
+  vstemu: {
+    name: "Emulator II V (VST)",
+    blocks: [
+      { h: "À quoi ça sert", p: "Sampler E-mu 12-bit de 1984 avec lecteur de disquettes 5.25\" : plucks Depeche Mode, flûte Shakuhachi, cordes Marcato et Orchestra Hit." },
+    ],
+  },
+  vstmello: {
+    name: "Mellotron M400 V (VST)",
+    blocks: [
+      { h: "À quoi ça sert", p: "Lecteur de bandes magnétiques 1970 en cabinet ivoire avec bobines animées et wow/flutter analogique : flûte Strawberry, 3-Violins et chœurs." },
+    ],
+  },
+  vstpigments: {
+    name: "Pigments Polychrome V (VST)",
+    blocks: [
+      { h: "À quoi ça sert", p: "Synthé moderne Arturia à 4 macros polychromes temps réel (Bright, Motion, Space, Grit) : leads festival, basses Afterlife et shimmers." },
+    ],
+  },
+  vstwave: {
+    name: "Wavestation / Prophet VS (VST)",
+    blocks: [
+      { h: "À quoi ça sert", p: "Synthèse vectorielle 4 coins A/B/C/D à joystick 2D (Saw, Bell, Vocal, Metal) pour nappes évolutives et séquences 1990." },
+    ],
+  },
+  vstppg: {
+    name: "PPG Wave 2.2 V · Depeche Mode (VST)",
+    blocks: [
+      { h: "À quoi ça sert", p: "Le synthé allemand bleu prusse 8-bit de 1982 au cœur d'Everything Counts, Stripped, Shake the Disease et Black Celebration." },
+    ],
+  },
+  vstbasildon: {
+    name: "DM-101 Basildon Analog · Depeche Mode (VST)",
+    blocks: [
+      { h: "À quoi ça sert", p: "Synthé analogique noir & rouge Violator inspiré du System-100M et Pro-One : Just Can't Get Enough, Enjoy the Silence, World in My Eyes, Personal Jesus." },
+    ],
+  },
+  vsthansa: {
+    name: "Hansa Industrial Clang · Depeche Mode (VST)",
+    blocks: [
+      { h: "À quoi ça sert", p: "6 pads métalliques et moteur FM inharmonique façon Hansa Tonstudio Berlin 1983 (People Are People, Pipeline, enclumes et rails d'acier)." },
+    ],
+  },
+  vstviolator: {
+    name: "Violator Dark Choir & Strings · Depeche Mode (VST)",
+    blocks: [
+      { h: "À quoi ça sert", p: "Chœurs gothiques, cordes sombres et nappes aériennes 1987–1993 façon Violator / Music for the Masses avec 4 interrupteurs de couches live." },
+    ],
+  },
+  vstdrum: {
+    name: "TR-8090 DrumBrute Pro (VST)",
+    blocks: [
+      { h: "À quoi ça sert", p: "Vraie boîte à rythmes VST 80s/90s à 8 canaux synthétisés (Kick, Snare, Clap, Rim/Cowbell, Closed Hat, Open Hat, Tom, Crash) avec 6 kits (TR-808, TR-909, LinnDrum, DMX, House, Industrial)." },
+      { h: "Sculpture par canal & Matrice 32 pas", p: "Clique un pad pour régler son Tune, Decay, Tone, Drive, Pan et Reverb. Bascule entre Vélocité, Roll/Flam (1–4x) et Probabilité (%) sur la matrice 16 ou 32 pas." },
+      { h: "Remplacer la batterie du deck", p: "Active « Remplacer Batterie Deck » pour couper automatiquement le stem batterie du morceau en cours et le remplacer par ton groove DrumBrute." },
+    ],
+  },
   kicklab: {
     name: "Kick Lab",
     blocks: [

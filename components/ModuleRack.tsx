@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { accentOf, fullRows, isWide, moduleDef, shown, skinOf } from "@/lib/moduleCatalog";
+import { accentOf, fullRows, isWide, moduleDef, shown, skinOf, stemsRequirement } from "@/lib/moduleCatalog";
 import type { RackControl } from "./useRack";
 import { ModuleHelp } from "./ModuleHelp";
 import { RackSkins } from "./RackSkins";
@@ -41,13 +41,16 @@ export function ModuleRack({ nodes, control, onClose, onAdd, top }: { nodes: Rec
       {top?.(seen)}
       <div className="mr-grid">
         {all.map((id) => {
-          const d = moduleDef(id), hid = !seen.includes(id), wide = isWide(rack, id);
+          const d = moduleDef(id), hid = !seen.includes(id), wide = isWide(rack, id), stemReq = stemsRequirement(id);
           return (
             <div key={id} id={`mod-${id}`} data-rackmod={id} data-rs={skinOf(rack, id)} hidden={hid} className="mr-mod" data-full={full.has(id) ? "" : undefined} data-drag={drag?.id === id ? "" : undefined} data-over={drag?.over === id ? "" : undefined} style={{ "--g": accentOf(id) } as CSSProperties}>
               <header className="mr-bar hw-plate">
                 <button type="button" className="mr-grip" {...grip(id, open)} title="Glisse sur un autre module pour prendre sa place, ou flèches du clavier" aria-label={`Déplacer ${d?.name}`}>
                   <svg viewBox="0 0 10 16" aria-hidden><path d="M2 2h2v2H2zM6 2h2v2H6zM2 7h2v2H2zM6 7h2v2H6zM2 12h2v2H2zM6 12h2v2H6z" fill="currentColor" /></svg>
-                  <b>{d?.name}</b><span>{d?.what}</span>
+                  <b>{d?.name}</b>
+                  {stemReq === "required" && <em className="mr-stem-pill" data-req title="Ce module nécessite la séparation des stems du morceau">STEMS REQUIS</em>}
+                  {stemReq === "enhanced" && <em className="mr-stem-pill" title="Ce module exploite les stems lorsqu'ils sont préparés">STEMS +</em>}
+                  <span>{d?.what}</span>
                 </button>
                 <ModuleHelp id={id} inline />
                 <button type="button" className="mr-wide hw-btn" aria-pressed={wide} title={wide ? "Le mettre à côté d'un autre module" : "Lui donner toute la largeur"} onClick={() => put((s) => ({ wide: { ...s.wide, [id]: !wide } }))}>{wide ? "Demi-largeur" : "Pleine largeur"}</button>

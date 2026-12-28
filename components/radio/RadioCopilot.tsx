@@ -184,7 +184,7 @@ export function RadioCopilot({ libraryArtists, locked, onLaunchPlan, onCustomize
             <input
               type="text"
               className="prep-input min-h-10 w-full pl-9 pr-8 text-xs sm:text-sm"
-              placeholder="Ex : Soirée house solaire 1h, Techno 132 BPM, Comme Depeche Mode, Dîner jazz calme…"
+              placeholder="Tape un artiste (ex : Depeche Mode) ou un style (ex : House 1h, Techno 132 BPM)…"
               aria-label="Décris la radio que tu veux écouter"
               value={query}
               disabled={locked}
@@ -416,10 +416,31 @@ export function RadioCopilot({ libraryArtists, locked, onLaunchPlan, onCustomize
               </div>
             </div>
 
-            <div className="flex flex-col gap-1.5 sm:min-w-[190px]">
+            <div className="flex flex-col gap-1.5 sm:min-w-[205px]">
+              {plan.soloArtist && (
+                <button
+                  type="button"
+                  className="hw-go flex min-h-11 items-center justify-center gap-2 px-4 text-xs font-bold"
+                  disabled={locked}
+                  onClick={() =>
+                    launchClean(
+                      {
+                        ...plan,
+                        title: `100% ${plan.soloArtist}`,
+                        artists: [plan.soloArtist!],
+                        prefsPatch: { ...plan.prefsPatch, mode: "artists", soloSets: true },
+                      },
+                      false,
+                    )
+                  }
+                >
+                  <Icon name="play" size={14} />
+                  <span>100% {plan.soloArtist}</span>
+                </button>
+              )}
               <button
                 type="button"
-                className="hw-go flex min-h-11 items-center justify-center gap-2 px-4 text-xs font-bold"
+                className={plan.soloArtist ? "hw-btn flex min-h-10 items-center justify-center gap-2 px-4 text-xs font-bold" : "hw-go flex min-h-11 items-center justify-center gap-2 px-4 text-xs font-bold"}
                 disabled={locked || plan.artists.length === 0}
                 onClick={() => launchClean(plan, false)}
               >
