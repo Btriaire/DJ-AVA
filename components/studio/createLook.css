@@ -1,0 +1,166 @@
+.cl2-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.cl2-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-height: 84px;
+  padding: 8px 4px;
+  border: 1px solid var(--sk-line);
+  border-radius: 10px;
+  background: var(--sk-front);
+  color: var(--sk-ink);
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.cl2-tile:hover {
+  border-color: var(--sk-soft);
+}
+
+.cl2-tile[aria-checked="true"] {
+  border-color: var(--sk-led);
+  box-shadow: inset 0 0 0 1px var(--sk-led), 0 0 0 1px var(--sk-led);
+}
+
+.cl2-art {
+  display: block;
+  width: 48px;
+  height: 40px;
+}
+
+.cl2-tile-label {
+  font-size: 12px;
+  line-height: 1.2;
+  text-align: center;
+  color: var(--sk-ink);
+}
+
+.cl2-moods {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.cl2-pad {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 2px;
+  border: 0;
+  background: none;
+  color: var(--sk-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.cl2-pad-face {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--sk-line);
+  border-radius: 50%;
+  background: var(--sk-front);
+  color: var(--sk-ink);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
+}
+
+.cl2-pad:hover .cl2-pad-face {
+  border-color: var(--sk-soft);
+}
+
+.cl2-pad[aria-pressed="true"] .cl2-pad-face {
+  border-color: var(--sk-led);
+  color: var(--sk-led);
+  box-shadow: 0 0 0 2px var(--sk-led);
+}
+
+.cl2-pad-label {
+  font-size: 12px;
+  line-height: 1.15;
+  max-width: 86px;
+  text-align: center;
+  color: var(--sk-ink);
+}
+
+.cl2-sym {
+  display: block;
+  width: 34px;
+  height: 34px;
+}
+
+.cl2-dial {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cl2-dial-btn {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--sk-line);
+  border-radius: 50%;
+  background: var(--sk-front);
+  color: var(--sk-ink);
+  font-family: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.cl2-dial-btn:hover {
+  border-color: var(--sk-led);
+  color: var(--sk-led);
+}
+
+.cl2-vinyl {
+  display: block;
+  width: 132px;
+  height: 132px;
+  border-radius: 50%;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+
+.cl2-vinyl:active {
+  cursor: grabbing;
+}
+
+.cl2-arc {
+  transition: stroke-dasharray 0.12s linear;
+}
+
+.cl2-time {
+  fill: var(--sk-ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.cl2-tile:focus-visible,
+.cl2-pad:focus-visible,
+.cl2-dial-btn:focus-visible,
+.cl2-vinyl:focus-visible {
+  outline: 2px solid var(--sk-led);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cl2-tile,
+  .cl2-pad-face,
+  .cl2-dial-btn,
+  .cl2-arc {
+    transition: none;
+  }
+}

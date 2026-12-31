@@ -20,7 +20,7 @@ const LENGTH_NAME = { "30": "30 min", "60": "1 h", "120": "2 h" } as const;
 const SHAPE = Object.fromEntries(MOODS.map((m) => [m.id, Array.from({ length: 25 }, (_, i) => `${i ? "L" : "M"}${i * 4} ${(34 - (m.arc === "flow" ? (m.id === "calm" ? 0.2 : 0.5) + Math.sin(i / 2) * 0.05 : arcTarget(m.arc, i / 24)) * 30).toFixed(1)}`).join("")]));
 const long = (sec: number) => { const m = Math.round(sec / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`; };
 
-function Song({ t, n, onDrop }: { t: Pick<LibTrack, "name" | "art" | "camelot" | "bpm">; n?: number; onDrop?: () => void }) {
+export function SongRow({ t, n, onDrop }: { t: Pick<LibTrack, "name" | "art" | "camelot" | "bpm">; n?: number; onDrop?: () => void }) {
   const title = cleanTitle(t.name) || t.name;
   return <li><Cover art={t.art} name={t.name} camelot={t.camelot} size={44} /><b>{n !== undefined && <i>{n}</i>}<span>{title}<small>{splitTitle(t.name).artist}</small></span></b><span>{t.bpm ? `${Math.round(t.bpm)} BPM` : "tempo ?"}</span><span>{t.camelot ?? ""}</span>
     {onDrop && <button type="button" className="hw-flat" onClick={onDrop} title="Pas celui-là" aria-label={`Retirer ${title}`}><svg viewBox="0 0 24 24" aria-hidden><path d="M6 6l12 12M18 6 6 18" /></svg></button>}</li>;
@@ -61,7 +61,7 @@ export function OneClick({ onOpenSets }: { onOpenSets: () => void }) {
       <div className="oc-now"><p>En ce moment sur le deck {live.fg}</p><h2>{cleanTitle(live.now.name) || live.now.name}</h2><p>{splitTitle(live.now.name).artist}</p>
         <div className="oc-row"><button type="button" className="hw-go oc-go" disabled={live.firstLocked || coming || !live.upcoming.length} onClick={() => { setAsked(live.now!.id); relayHostSkipNow(); }}>{live.firstLocked ? "Enchaînement en cours" : coming ? "Ça arrive…" : "Titre suivant"}</button>
           <button type="button" className="hw-btn px-4" onClick={() => relayHostStop()}>Arrêter le set</button><button type="button" className="hw-btn px-4" onClick={() => { setChoose(true); setError(""); }}>Changer d&apos;ambiance</button><button type="button" className="hw-btn px-4" onClick={onOpenSets}>Voir le set entier</button></div></div>
-      <div className="oc-next"><h3>Ensuite</h3>{live.upcoming.length ? <ol>{live.upcoming.slice(0, 4).map((t, i) => <Song key={t.id + i} t={t} />)}</ol> : <p>C&apos;est le dernier titre.</p>}</div>
+      <div className="oc-next"><h3>Ensuite</h3>{live.upcoming.length ? <ol>{live.upcoming.slice(0, 4).map((t, i) => <SongRow key={t.id + i} t={t} />)}</ol> : <p>C&apos;est le dernier titre.</p>}</div>
     </section>
   );
   return (
@@ -87,7 +87,7 @@ export function OneClick({ onOpenSets }: { onOpenSets: () => void }) {
             <h3 aria-live="polite">{set.length} titres, {long(total)}{bpm.length > 0 && !(all && reading) && `, de ${Math.round(Math.min(...bpm))} à ${Math.round(Math.max(...bpm))} BPM`}</h3>
             {all && reading ? <p className="oc-read" role="status">Lecture des tempos, {cat.read} sur {cat.drawn.length}. Attends la fin pour de meilleurs enchaînements, ou lance tout de suite.<progress max={cat.drawn.length} value={cat.read} aria-label="Tempos lus" /></p>
               : <div className="oc-bars" role="img" aria-label="Énergie de chaque titre du set, dans l'ordre">{set.map((t, i) => <i key={t.id} title={`${i + 1}. ${cleanTitle(t.name)}`} style={{ height: `${30 + ((power[i] - low) / span) * 70}%`, flexGrow: t.durationSec || 240 }} />)}</div>}
-            <ol tabIndex={0} aria-label="Titres du set">{set.map((t, i) => <Song key={t.id} t={t} n={i + 1} onDrop={set.length > 2 ? () => setDropped((d) => [...d, t.id]) : undefined} />)}</ol>
+            <ol tabIndex={0} aria-label="Titres du set">{set.map((t, i) => <SongRow key={t.id} t={t} n={i + 1} onDrop={set.length > 2 ? () => setDropped((d) => [...d, t.id]) : undefined} />)}</ol>
             {all ? <p>Au lancement, ces titres rejoignent ta bibliothèque.</p> : !dropped.length && total < minutes * 60 - 300 && <p>Ta bibliothèque n&apos;a pas assez de titres analysés pour {LENGTH_NAME[len]}.</p>}</>}
         </div>
       </div>

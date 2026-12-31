@@ -1,5 +1,6 @@
 "use client";
 
+import { Glyph } from "./Icons";
 import { useRef, useState, useEffect, useSyncExternalStore } from "react";
 import { HwKnob as Knob } from "./hw/HwKnob";
 import { useFrameLoop } from "./frameLoop";
@@ -137,9 +138,9 @@ export function FxUnit({ rack, ids, color, storageKey }: { rack: FXRack; ids: Fx
           </div>
           {meta.beat !== null && (
             <div className="flex items-center gap-1.5">
-              <button type="button" className="hw-btn px-2" disabled={beatIdx <= 0} onClick={() => { rack.setBeat(selected, beatIdx - 1); persist(); rerender(); }}>◀</button>
+              <button type="button" className="hw-btn px-2" disabled={beatIdx <= 0} onClick={() => { rack.setBeat(selected, beatIdx - 1); persist(); rerender(); }}><Glyph k="left" /></button>
               <span className="hw-lcd min-w-[56px] px-2 py-1 text-center font-mono text-[12px] font-bold">{BEAT_LABELS[beatIdx]}</span>
-              <button type="button" className="hw-btn px-2" disabled={beatIdx >= BEAT_DIVS.length - 1} onClick={() => { rack.setBeat(selected, beatIdx + 1); persist(); rerender(); }}>▶</button>
+              <button type="button" className="hw-btn px-2" disabled={beatIdx >= BEAT_DIVS.length - 1} onClick={() => { rack.setBeat(selected, beatIdx + 1); persist(); rerender(); }}><Glyph k="right" /></button>
               <span className="text-[10px] text-neutral-500">temps</span>
             </div>
           )}

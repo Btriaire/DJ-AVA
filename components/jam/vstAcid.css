@@ -1,0 +1,585 @@
+@layer components {
+[data-vst="tb303"] .t3 {
+  --ink: oklch(0.2 0.006 85);
+  --ink-soft: oklch(0.32 0.006 85);
+  --kb: url("/faders/bouton-alu.webp");
+  --t: url("/faders/touche-noire.webp");
+  --len: 120px;
+  --pt: oklch(0.2 0.006 85);
+  --pt-y: 0px;
+  --pt-h: 0px;
+  --pt-w: 0px;
+  --k: 54px;
+  width: 1240px;
+  max-width: 100%;
+  margin: 0 auto;
+  font-family: Helvetica, Arial, sans-serif;
+  color: var(--ink);
+  position: relative;
+  box-sizing: border-box;
+  -webkit-font-smoothing: antialiased;
+}
+
+[data-vst="tb303"] .t3 *,
+[data-vst="tb303"] .t3 *::before,
+[data-vst="tb303"] .t3 *::after {
+  box-sizing: border-box;
+}
+
+[data-vst="tb303"] .t3-body {
+  position: relative;
+  width: 1240px;
+  max-width: 100%;
+  border-radius: 20px 20px 12px 12px;
+  border: 1px solid oklch(0.48 0.008 85);
+  background-color: oklch(0.72 0.008 87);
+  background-image:
+    url("/faders/peinture.webp"),
+    linear-gradient(180deg, oklch(0.87 0.008 90), oklch(0.74 0.008 86) 46%, oklch(0.65 0.008 84));
+  background-size: 100px 100px, 100% 100%;
+  background-blend-mode: multiply, normal;
+  box-shadow:
+    0 26px 54px oklch(0.13 0.008 85 / .55),
+    0 5px 0 oklch(0.44 0.008 85),
+    inset 0 2px 0 oklch(1 0 0 / .6),
+    inset 0 -8px 16px oklch(0.24 0.008 85 / .35);
+  overflow: hidden;
+}
+
+[data-vst="tb303"] .t3-body::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("/faders/usure.webp") center / cover no-repeat;
+  opacity: .12;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+  z-index: 20;
+  border-radius: inherit;
+}
+
+[data-vst="tb303"] .t3-face {
+  position: relative;
+  height: 560px;
+  padding: 22px 30px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background-color: oklch(0.78 0.008 88);
+  background-image:
+    url("/faders/peinture.webp"),
+    linear-gradient(180deg, oklch(0.86 0.008 90), oklch(0.76 0.008 87) 52%, oklch(0.69 0.008 85));
+  background-size: 100px 100px, 100% 100%;
+  background-blend-mode: multiply, normal;
+  box-shadow:
+    inset 0 0 0 1px oklch(0.58 0.008 85 / .7),
+    inset 0 2px 0 oklch(1 0 0 / .55),
+    inset 0 -6px 14px oklch(0.25 0.008 85 / .22);
+}
+
+[data-vst="tb303"] .t3-screw {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: url("/faders/vis.webp") center / contain no-repeat;
+  filter: drop-shadow(0 1px 1px oklch(0 0 0 / .45));
+  opacity: .9;
+  z-index: 6;
+}
+
+[data-vst="tb303"] .t3-s1 { top: 12px; left: 12px; }
+[data-vst="tb303"] .t3-s2 { top: 12px; right: 12px; }
+[data-vst="tb303"] .t3-s3 { bottom: 12px; left: 12px; }
+[data-vst="tb303"] .t3-s4 { bottom: 12px; right: 12px; }
+
+[data-vst="tb303"] .t3-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  height: 156px;
+  padding: 0 6px;
+  position: relative;
+  flex: 0 0 auto;
+}
+
+[data-vst="tb303"] .t3-wave {
+  flex: 0 0 166px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+[data-vst="tb303"] .t3-brand {
+  line-height: 1;
+  text-align: left;
+  color: var(--ink);
+  text-shadow: 0 1px 0 oklch(1 0 0 / .5);
+  margin-bottom: 2px;
+}
+
+[data-vst="tb303"] .t3-brand b {
+  display: block;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: .08em;
+}
+
+[data-vst="tb303"] .t3-brand span {
+  display: block;
+  margin-top: 4px;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: .28em;
+}
+
+[data-vst="tb303"] .t3-cap,
+[data-vst="tb303"] .t3-engraved {
+  font-family: Helvetica, Arial, sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--ink);
+  text-shadow: 0 1px 0 oklch(1 0 0 / .45);
+}
+
+[data-vst="tb303"] .t3-wave .vb,
+[data-vst="tb303"] .t3-wave [role="group"] {
+  display: flex;
+  gap: 4px;
+  padding: 5px;
+  background: linear-gradient(180deg, oklch(0.22 0.006 85), oklch(0.34 0.006 85));
+  border-radius: 8px;
+  box-shadow:
+    inset 0 2px 4px oklch(0 0 0 / .6),
+    0 1px 0 oklch(1 0 0 / .3);
+  border: 1px solid oklch(0.14 0.004 85);
+}
+
+[data-vst="tb303"] .t3-wave button {
+  flex: 1;
+  height: 34px;
+  border: 1px solid oklch(0.12 0.004 85);
+  border-radius: 4px;
+  background:
+    url("/faders/touche-grise.webp") center / cover,
+    linear-gradient(180deg, oklch(0.5 0.006 85), oklch(0.36 0.006 85));
+  color: oklch(0.93 0.005 85);
+  font-family: Helvetica, Arial, sans-serif;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / .2),
+    0 2px 0 oklch(0.08 0.004 85);
+  cursor: pointer;
+}
+
+[data-vst="tb303"] .t3-wave button[aria-pressed="true"],
+[data-vst="tb303"] .t3-wave button[data-on="true"],
+[data-vst="tb303"] .t3-wave button[aria-checked="true"] {
+  background:
+    url("/faders/selecteur-noir.webp") center / cover,
+    linear-gradient(180deg, oklch(0.28 0.006 85), oklch(0.18 0.004 85));
+  color: oklch(0.96 0.005 85);
+  box-shadow:
+    inset 0 2px 4px oklch(0 0 0 / .6),
+    0 0 0 1px oklch(0.62 0.01 85);
+  transform: translateY(1px);
+}
+
+[data-vst="tb303"] .t3-knobs {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 6px 0 0;
+  min-width: 0;
+}
+
+[data-vst="tb303"] .t3-aux {
+  flex: 0 0 168px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 6px;
+}
+
+[data-vst="tb303"] .t3-aux > * {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+[data-vst="tb303"] .t3-seq {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  padding: 0 6px;
+  margin: 0;
+}
+
+[data-vst="tb303"] .t3 .vs {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+[data-vst="tb303"] .t3 .vs-c {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+
+[data-vst="tb303"] .t3-mid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+[data-vst="tb303"] .t3-mid-head {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  min-height: 30px;
+  flex-wrap: wrap;
+}
+
+[data-vst="tb303"] .t3-pattern-title {
+  margin-right: 4px;
+}
+
+[data-vst="tb303"] .t3-sel {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+[data-vst="tb303"] .t3-sel label,
+[data-vst="tb303"] .t3-sel .vsel-t {
+  font-family: Helvetica, Arial, sans-serif;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  color: var(--ink);
+  text-transform: uppercase;
+}
+
+[data-vst="tb303"] .t3-sel select,
+[data-vst="tb303"] .t3-sel button {
+  height: 26px;
+  border-radius: 4px;
+  border: 1px solid oklch(0.1 0.004 85);
+  background:
+    url("/faders/touche-noire.webp") center / cover,
+    linear-gradient(180deg, oklch(0.3 0.006 85), oklch(0.18 0.004 85));
+  color: oklch(0.93 0.005 85);
+  font-family: Helvetica, Arial, sans-serif;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / .16),
+    0 2px 0 oklch(0.06 0.004 85);
+  padding: 0 8px;
+  cursor: pointer;
+}
+
+[data-vst="tb303"] .t3-steps-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+[data-vst="tb303"] .t3-steps {
+  flex: 1 1 auto;
+  display: flex;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 7px 8px;
+  background: linear-gradient(180deg, oklch(0.34 0.006 85), oklch(0.5 0.006 85));
+  border-radius: 8px;
+  border: 1px solid oklch(0.26 0.006 85);
+  box-shadow:
+    inset 0 2px 5px oklch(0 0 0 / .38),
+    0 1px 0 oklch(1 0 0 / .35);
+}
+
+[data-vst="tb303"] .t3-steps button {
+  flex: 0 0 36px;
+  height: 42px;
+  border-radius: 4px;
+  border: 1px solid oklch(0.16 0.004 85);
+  background:
+    url("/faders/touche-grise.webp") center / cover,
+    linear-gradient(180deg, oklch(0.76 0.008 88), oklch(0.58 0.008 85));
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / .35),
+    0 2px 0 oklch(0.12 0.004 85);
+  position: relative;
+  cursor: pointer;
+  padding: 0;
+}
+
+[data-vst="tb303"] .t3-steps button::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 6px;
+  width: 8px;
+  height: 8px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: oklch(0.36 0.03 28);
+  box-shadow:
+    inset 0 1px 2px oklch(0 0 0 / .7),
+    0 0 0 1px oklch(0.22 0.01 28);
+}
+
+[data-vst="tb303"] .t3-steps button[data-on]::before {
+  background: radial-gradient(circle at 40% 35%, oklch(0.88 0.18 35), oklch(0.62 0.24 28) 55%, oklch(0.42 0.2 28));
+  box-shadow:
+    0 0 10px oklch(0.6 0.24 28 / .95),
+    0 0 18px oklch(0.55 0.2 28 / .45),
+    inset 0 1px 1px oklch(1 0 0 / .55);
+}
+
+[data-vst="tb303"] .t3-steps button[data-at] {
+  border-color: oklch(0.55 0.15 28);
+  box-shadow:
+    0 0 0 2px oklch(0.62 0.16 28 / .55),
+    inset 0 1px 0 oklch(1 0 0 / .4),
+    0 2px 0 oklch(0.12 0.004 85);
+}
+
+[data-vst="tb303"] .t3-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 2px 0 0;
+}
+
+[data-vst="tb303"] .t3-btn-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+[data-vst="tb303"] .t3 .vr {
+  display: flex;
+}
+
+[data-vst="tb303"] .t3 .vu {
+  display: flex;
+  flex-direction: column;
+}
+
+[data-vst="tb303"] .t3 .key,
+[data-vst="tb303"] .t3 .vbt,
+[data-vst="tb303"] .t3 button.key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 4px;
+  border: 1px solid oklch(0.12 0.004 85);
+  background:
+    url("/faders/touche-noire.webp") center / cover,
+    linear-gradient(180deg, oklch(0.3 0.006 85), oklch(0.2 0.004 85));
+  color: oklch(0.93 0.005 85);
+  font-family: Helvetica, Arial, sans-serif;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  line-height: 1;
+  text-transform: uppercase;
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / .18),
+    0 2px 0 oklch(0.07 0.004 85);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+[data-vst="tb303"] .t3 .key[aria-pressed="true"],
+[data-vst="tb303"] .t3 .key[data-on="true"],
+[data-vst="tb303"] .t3 .key.on {
+  transform: translateY(1px);
+  background:
+    url("/faders/touche-noire.webp") center / cover,
+    linear-gradient(180deg, oklch(0.26 0.006 85), oklch(0.16 0.004 85));
+  box-shadow:
+    inset 0 2px 4px oklch(0 0 0 / .5),
+    0 1px 0 oklch(0.07 0.004 85);
+}
+
+[data-vst="tb303"] .t3 .key.lamp {
+  position: relative;
+  padding-left: 18px;
+}
+
+[data-vst="tb303"] .t3 .key.lamp::before {
+  content: "";
+  position: absolute;
+  left: 7px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  transform: translateY(-50%);
+  border-radius: 50%;
+  background: oklch(0.38 0.03 28);
+  box-shadow:
+    inset 0 1px 1px oklch(0 0 0 / .6),
+    0 0 0 1px oklch(0.12 0.004 85);
+}
+
+[data-vst="tb303"] .t3 .key.lamp[aria-pressed="true"]::before,
+[data-vst="tb303"] .t3 .key.lamp[data-on="true"]::before,
+[data-vst="tb303"] .t3 .key.lamp.on::before {
+  background: radial-gradient(circle at 40% 35%, oklch(0.9 0.18 35), oklch(0.62 0.24 28));
+  box-shadow:
+    0 0 8px oklch(0.6 0.24 28 / .9),
+    inset 0 1px 1px oklch(1 0 0 / .6);
+}
+
+[data-vst="tb303"] .t3 .t3-run {
+  min-width: 116px;
+  height: 46px;
+  font-size: 12px;
+  letter-spacing: .12em;
+  background:
+    url("/faders/touche-noire.webp") center / cover,
+    linear-gradient(180deg, oklch(0.34 0.006 85), oklch(0.2 0.004 85));
+  border-color: oklch(0.1 0.004 85);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / .22),
+    0 3px 0 oklch(0.06 0.004 85);
+}
+
+[data-vst="tb303"] .t3 .t3-clear { min-width: 118px; }
+[data-vst="tb303"] .t3 .t3-pitch { min-width: 88px; }
+[data-vst="tb303"] .t3 .t3-step { min-width: 56px; }
+[data-vst="tb303"] .t3 .t3-back { min-width: 56px; }
+[data-vst="tb303"] .t3 .t3-write { min-width: 100px; }
+[data-vst="tb303"] .t3 .t3-oct { min-width: 58px; }
+[data-vst="tb303"] .t3 .t3-acc { min-width: 76px; }
+[data-vst="tb303"] .t3 .t3-slide { min-width: 68px; }
+[data-vst="tb303"] .t3 .t3-note { min-width: 88px; }
+
+[data-vst="tb303"] .t3-trim {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 7px;
+  background: url("/faders/plaque.webp") center / cover no-repeat;
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / .5),
+    0 -1px 0 oklch(0.3 0.008 85 / .4);
+  opacity: .85;
+  pointer-events: none;
+}
+
+[data-vst="tb303"] .t3-keybed {
+  position: relative;
+  height: 108px;
+  padding: 0 28px 16px;
+  background-color: oklch(0.58 0.008 85);
+  background-image:
+    url("/faders/peinture.webp"),
+    linear-gradient(180deg, oklch(0.64 0.008 86), oklch(0.5 0.008 84));
+  background-size: 100px 100px, 100% 100%;
+  background-blend-mode: multiply, normal;
+  box-shadow:
+    inset 0 8px 14px oklch(0.2 0.008 85 / .35),
+    inset 0 1px 0 oklch(1 0 0 / .25);
+}
+
+[data-vst="tb303"] .t3-keybed > * {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 92px;
+  padding: 0 4px 4px;
+  background: oklch(0.18 0.006 85);
+  border-radius: 0 0 8px 8px;
+  box-shadow: inset 0 6px 12px oklch(0 0 0 / .65);
+}
+
+@media (max-width: 760px) {
+  [data-vst="tb303"] .t3,
+  [data-vst="tb303"] .t3-body {
+    width: 100%;
+  }
+
+  [data-vst="tb303"] .t3-face {
+    height: auto;
+    min-height: 560px;
+    padding: 18px 16px;
+  }
+
+  [data-vst="tb303"] .t3-top {
+    height: auto;
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+
+  [data-vst="tb303"] .t3-wave {
+    flex: 1 1 140px;
+  }
+
+  [data-vst="tb303"] .t3-knobs {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 12px;
+  }
+
+  [data-vst="tb303"] .t3-aux {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+  }
+
+  [data-vst="tb303"] .t3-steps-row {
+    flex-wrap: wrap;
+  }
+
+  [data-vst="tb303"] .t3-steps {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  [data-vst="tb303"] .t3-steps button {
+    flex: 0 0 34px;
+  }
+
+  [data-vst="tb303"] .t3-btn-row {
+    flex-wrap: wrap;
+  }
+
+  [data-vst="tb303"] .t3-keybed {
+    padding: 0 12px 12px;
+  }
+}
+}
+
+/* the silver box: light metal paint, knobs one takes between two fingers, no empty half */
+@layer components {
+[data-vst="tb303"] .t3 .t3-face { height: auto; gap: 6px; padding-block: 22px 16px; background: url("/faders/peinture.webp") 0 0 / 100px, linear-gradient(oklch(0.87 0.006 95), oklch(0.8 0.007 92) 55%, oklch(0.74 0.008 90)); background-blend-mode: soft-light; }
+[data-vst="tb303"] .t3 .t3-top { height: auto; padding-block-end: 12px; border-block-end: 2px solid oklch(0.45 0.006 85); } [data-vst="tb303"] .t3 .t3-knobs { zoom: 1.3; justify-content: space-around; } [data-vst="tb303"] .t3 .t3-aux { zoom: 1.12; flex-basis: 170px; }
+[data-vst="tb303"] .t3 .t3-seq { align-items: stretch; } [data-vst="tb303"] .t3 .vs-c { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); align-items: end; gap: 26px; }
+[data-vst="tb303"] .t3 .t3-mid-head { align-items: center; justify-content: space-around; } [data-vst="tb303"] .t3 .t3-steps button { flex: 1 1 0; }
+}

@@ -5,6 +5,7 @@
 """
 
 import json
+import os
 import re
 import sys
 import threading
@@ -49,7 +50,8 @@ def to_track(item: dict, art: str | None = None, album: dict | None = None) -> d
         "duration": seconds(item),
         "artwork": cover(item) or art,
         "explicit": bool(item.get("isExplicit")),
-        "source": "youtube"
+        "source": "youtube",
+        **({"from": "youtube"} if item.get("resultType") == "video" else {}),  # a video, not a record of the studio catalogue
     }
 
 def to_tracks(items, art=None, album=None) -> list:
@@ -159,6 +161,44 @@ def radio(q: str) -> dict:
     raw = client().get_watch_playlist(videoId=q, radio=True, limit=50)
     return {"tracks": [t for t in to_tracks(raw.get("tracks")) if t["id"] != q]}
 
+def match(w) -> dict | None:
+    """A song known by its name, its artists and its length, found again in the catalogue."""
+    name, by, dur = w
+    found = to_tracks(client().search(f"{by.split(', ')[0]} {name}", filter="songs", limit=5))[:5]
+    # the same length is the same recording: the first one within four seconds, else the first one
+    return next((t for t in found if dur and abs(t["duration"] - dur) <= 4), found[0] if found else None)
+
+spot_lock = threading.Lock()
+spot_client = None
+
+def spotify_client():
+    global spot_client
+    with spot_lock:
+        if spot_client is None:
+            from spotdl.utils.config import DEFAULT_CONFIG
+            from spotdl.utils.spotify import SpotifyClient
+            mine = os.environ.get("SPOTIFY_CLIENT_ID")
+            kwargs = dict(client_id=mine or DEFAULT_CONFIG["client_id"], client_secret=os.environ.get("SPOTIFY_CLIENT_SECRET") or DEFAULT_CONFIG["client_secret"], no_cache=True, headless=True)
+            SpotifyClient.init(**kwargs, **({"use_official_api": True} if mine else {}))
+            spot_client = SpotifyClient()
+        return spot_client
+
+def spotfind(q: str) -> dict:
+    """What Spotify's own search answers, in its order, each song found again in the catalogue that plays."""
+    items = ((spotify_client().search(q, limit=20) or {}).get("tracks") or {}).get("items") or []
+    wanted = [(i["name"], ", ".join(a.get("name", "") for a in i.get("artists") or []), round((i.get("duration_ms") or 0) / 1000)) for i in items if i.get("name")]
+    tracks, seen = [], set()
+    for w, f in [(w, fan.submit(match, w)) for w in wanted]:
+        t = safe(f, None)
+        # a wrong song would be worse than none: the length must agree
+        if t and t["id"] not in seen and (not w[2] or abs(t["duration"] - w[2]) <= 8):
+            seen.add(t["id"])
+            tracks.append({**t, "from": "spotify"})
+    return {"tracks": tracks}
+
+def videos(q: str) -> dict:
+    return {"tracks": to_tracks(client().search(q, filter="videos", limit=30))[:30]}
+
 def spotify(q: str) -> dict:
     """The songs of a Spotify link, each one found again in the catalogue. q is kind/id."""
     # the public page of the Spotify player that other sites embed: no account, no key, 100 songs at most
@@ -172,11 +212,6 @@ def spotify(q: str) -> dict:
     items = e.get("trackList") or [{"title": title, "subtitle": ", ".join(a["name"] for a in e.get("artists") or []), "duration": e.get("duration")}]
     wanted = [(i["title"], (i.get("subtitle") or "").replace("\xa0", " "), round(float(i.get("duration") or 0) / 1000)) for i in items if i.get("title")][:100]
 
-    def match(w):
-        name, by, dur = w
-        found = to_tracks(client().search(f"{by.split(', ')[0]} {name}", filter="songs", limit=5))[:5]
-        # the same length is the same recording: the first one within four seconds, else the first one
-        return next((t for t in found if dur and abs(t["duration"] - dur) <= 4), found[0] if found else None)
     got = [safe(f, None) for f in [fan.submit(match, w) for w in wanted]]
     tracks, seen = [], set()
     for t in got:
@@ -185,7 +220,7 @@ def spotify(q: str) -> dict:
             tracks.append(t)
     return {"id": q, "title": title or (tracks[0]["title"] if tracks else "Titre Spotify"), "by": e.get("subtitle") or "Spotify", "art": tracks[0]["artwork"] if tracks else None, "tracks": tracks, "missing": [f"{w[1]} - {w[0]}" for w, t in zip(wanted, got) if not t]}
 
-OPS = {"suggest": lambda q: client().get_search_suggestions(q)[:8], "find": find, "versions": versions, "artist": artist, "map": artist_map, "album": album, "playlist": playlist, "radio": radio, "spotify": spotify}
+OPS = {"suggest": lambda q: client().get_search_suggestions(q)[:8], "find": find, "versions": versions, "artist": artist, "map": artist_map, "album": album, "playlist": playlist, "radio": radio, "spotify": spotify, "spotfind": spotfind, "videos": videos}
 
 out_lock = threading.Lock()
 

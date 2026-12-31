@@ -1,0 +1,561 @@
+@layer components {
+  .df-dmx {
+    --ink: oklch(0.97 0.008 250);
+    --dim: oklch(0.8 0.012 250);
+    --blue: oklch(0.68 0.16 245);
+    --blue-deep: oklch(0.26 0.09 250);
+    --red: oklch(0.86 0.17 35);
+    --frame: oklch(0.52 0.012 250);
+    width: 100%;
+    max-width: 1120px;
+    height: 430px;
+    min-height: 330px;
+    max-height: 460px;
+    display: grid;
+    grid-template-columns: 160px minmax(0, 1fr) 320px;
+    grid-template-rows: 54px minmax(0, 1fr) 56px;
+    grid-template-areas: "display display display" "left center right" "steps steps steps";
+    gap: 8px;
+    padding: 10px;
+    position: relative;
+    overflow: hidden;
+    color: var(--ink);
+    font-family: ui-sans-serif, system-ui, Arial, sans-serif;
+    font-size: 11px;
+    line-height: 1.1;
+    letter-spacing: 0.02em;
+    background-color: oklch(0.47 0.085 52);
+    background-image: url("/faders/peinture.webp"), linear-gradient(180deg, oklch(0.17 0.016 250 / .94), oklch(0.07 0.008 250 / .97)), url("/faders/bois.webp");
+    background-size: 100px 100px, 100% 100%, 520px auto;
+    background-position: 0 0, 0 0, 0 0;
+    background-blend-mode: soft-light, normal, multiply;
+    border: 2px solid var(--frame);
+    border-radius: 14px;
+    box-shadow: inset 0 0 0 2px oklch(0.32 0.11 245 / .75), inset 0 1px 0 oklch(0.85 0.01 250 / .18), inset 0 -8px 18px oklch(0.02 0 0 / .8), 0 10px 24px oklch(0.02 0 0 / .65);
+  }
+  .df-dmx * {
+    box-sizing: border-box;
+  }
+  .df-dmx .df-left,
+  .df-dmx .df-center,
+  .df-dmx .df-right,
+  .df-dmx .df-display,
+  .df-dmx .df-strip {
+    min-width: 0;
+    min-height: 0;
+    border-radius: 10px;
+    border: 1px solid oklch(0.43 0.03 250);
+    box-shadow: inset 0 0 0 1px oklch(0.62 0.14 245 / .35), inset 0 1px 0 oklch(0.9 0.01 250 / .1), 0 2px 5px oklch(0.02 0 0 / .6);
+  }
+  .df-dmx .df-display {
+    grid-area: display;
+    display: flex;
+    padding: 5px;
+    background: linear-gradient(180deg, oklch(0.2 0.02 250), oklch(0.08 0.008 250));
+  }
+  .df-dmx .df-display-screen {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    border: 1px solid oklch(0.5 0.14 30);
+    background: radial-gradient(ellipse at 50% 40%, oklch(0.23 0.065 25), oklch(0.1 0.03 25) 72%);
+    color: var(--red);
+    text-shadow: 0 0 8px oklch(0.75 0.2 35 / .75), 0 0 2px oklch(0.9 0.15 40 / .9);
+    box-shadow: inset 0 0 14px oklch(0.02 0 0 / .9), inset 0 1px 0 oklch(0.95 0.1 35 / .15);
+    overflow: hidden;
+  }
+  .df-dmx .df-mode {
+    flex: 0 0 auto;
+    padding: 3px 6px;
+    border: 1px solid oklch(0.62 0.15 30);
+    border-radius: 4px;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    background: oklch(0.18 0.045 25);
+  }
+  .df-dmx .df-bpm {
+    flex: 0 0 auto;
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+  }
+  .df-dmx .df-unit {
+    flex: 0 0 auto;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+  }
+  .df-dmx .df-pattern {
+    flex: 0 0 auto;
+    padding: 3px 6px;
+    border-left: 1px solid oklch(0.55 0.13 30 / .65);
+    border-right: 1px solid oklch(0.55 0.13 30 / .65);
+    font-size: 10.5px;
+    font-weight: 700;
+  }
+  .df-dmx .df-kit {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 190px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 10.5px;
+    font-weight: 600;
+    opacity: 0.92;
+  }
+  .df-dmx .df-matrix {
+    flex: 0 0 auto;
+    width: 52px;
+    height: 26px;
+    color: var(--red);
+    fill: currentColor;
+  }
+  .df-dmx .df-beats {
+    flex: 0 0 auto;
+    display: flex;
+    gap: 3px;
+    min-width: 0;
+  }
+  .df-dmx .df-display .df-btn {
+    width: 29px;
+    min-width: 29px;
+    min-height: 28px;
+    padding: 0;
+    color: var(--red);
+    font-size: 10.5px;
+    font-weight: 800;
+    border-color: oklch(0.5 0.12 30);
+    background-color: oklch(0.15 0.04 25);
+    background-image: linear-gradient(180deg, oklch(0.34 0.1 28 / .6), oklch(0.09 0.025 25 / .92));
+    box-shadow: inset 0 1px 0 oklch(0.95 0.1 35 / .18), inset 0 -2px 2px oklch(0.01 0 0 / .7), 0 2px 0 oklch(0.02 0 0 / .9);
+    text-shadow: 0 0 6px oklch(0.78 0.18 35 / .8);
+  }
+  .df-dmx .df-left {
+    grid-area: left;
+    display: grid;
+    grid-template-rows: auto auto 1fr;
+    gap: 6px;
+    padding: 6px;
+    background: linear-gradient(180deg, oklch(0.16 0.014 250), oklch(0.085 0.008 250));
+    overflow: hidden;
+  }
+  .df-dmx .df-section-title {
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    color: var(--dim);
+    text-shadow: 0 1px 0 oklch(0.01 0 0 / .9);
+  }
+  .df-dmx .df-command-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .df-dmx .df-command-grid .df-clear {
+    grid-column: 1 / -1;
+  }
+  .df-dmx .df-command-grid .df-pats {
+    grid-column: 1 / -1;
+  }
+  .df-dmx .df-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    min-height: 28px;
+    padding: 3px 7px;
+    border-radius: 6px;
+    border: 1px solid oklch(0.54 0.04 250);
+    color: var(--ink);
+    font: inherit;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    background-color: oklch(0.22 0.02 250);
+    background-image: linear-gradient(180deg, oklch(0.38 0.03 250 / .55), oklch(0.12 0.01 250 / .9));
+    box-shadow: inset 0 1px 0 oklch(0.95 0.01 250 / .2), inset 0 -2px 2px oklch(0.02 0 0 / .5), 0 2px 0 oklch(0.04 0 0 / .8);
+    cursor: pointer;
+  }
+  .df-dmx .df-blue-key,
+  .df-dmx .df-pick-grid .df-btn {
+    color: oklch(0.97 0.01 245);
+    background-color: oklch(0.33 0.12 245);
+    background-image: linear-gradient(180deg, oklch(0.5 0.16 245 / .7), oklch(0.2 0.09 250 / .9)), url("/faders/touche-bleue.webp");
+    background-size: 100% 100%, 100% 100%;
+    background-blend-mode: multiply, normal;
+    border-color: oklch(0.68 0.15 245);
+    box-shadow: inset 0 1px 0 oklch(0.85 0.12 245 / .45), inset 0 -2px 2px oklch(0.03 0.02 250 / .7), 0 2px 0 oklch(0.05 0.03 250 / .9);
+  }
+  .df-dmx .df-btn:hover {
+    filter: brightness(1.08);
+  }
+  .df-dmx .df-btn:active {
+    transform: translateY(1px);
+    box-shadow: inset 0 2px 4px oklch(0.01 0 0 / .75), 0 1px 0 oklch(0.02 0 0 / .9);
+  }
+  .df-dmx .df-btn:focus-visible,
+  .df-dmx .df-pad:focus-visible,
+  .df-dmx .df-step:focus-visible {
+    outline: 2px solid oklch(0.9 0.16 95);
+    outline-offset: 2px;
+  }
+  .df-dmx .df-btn[aria-pressed="true"],
+  .df-dmx .df-pad[aria-pressed="true"],
+  .df-dmx .df-step[aria-pressed="true"],
+  .df-dmx .df-btn.df-selected {
+    border-color: oklch(0.92 0.15 95);
+    color: oklch(0.99 0.01 95);
+    box-shadow: inset 0 0 0 1px oklch(0.98 0.16 95 / .75), 0 0 11px oklch(0.88 0.16 95 / .5), 0 2px 0 oklch(0.04 0 0 / .85);
+  }
+  .df-dmx .df-pats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 2px;
+    min-height: 28px;
+    padding: 2px;
+    border-radius: 6px;
+    border: 1px solid oklch(0.48 0.06 245);
+    background: linear-gradient(180deg, oklch(0.14 0.04 250), oklch(0.08 0.02 250));
+    color: var(--ink);
+    font-size: 10.5px;
+    font-weight: 700;
+  }
+  .df-dmx .df-pats > * {
+    display: grid;
+    place-items: center;
+    min-height: 22px;
+    border-radius: 4px;
+    border: 1px solid oklch(0.36 0.04 250);
+    background: oklch(0.2 0.03 250);
+  }
+  .df-dmx .df-pick-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    align-content: start;
+  }
+  .df-dmx .df-pick-grid .df-btn {
+    padding: 0;
+    min-height: 28px;
+  }
+  .df-dmx .df-center {
+    grid-area: center;
+    display: grid;
+    place-items: center;
+    padding: 6px;
+    background: radial-gradient(ellipse at 50% 35%, oklch(0.18 0.018 250), oklch(0.07 0.008 250) 75%);
+    overflow: hidden;
+  }
+  .df-dmx .df-pads {
+    width: min(100%, 560px);
+    max-height: 100%;
+    aspect-ratio: 2 / 1;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 8px;
+    border-radius: 10px;
+    border: 1px solid oklch(0.45 0.06 245);
+    background: linear-gradient(180deg, oklch(0.15 0.016 250), oklch(0.07 0.008 250));
+    box-shadow: inset 0 0 14px oklch(0.02 0 0 / .8), inset 0 0 0 1px oklch(0.6 0.12 245 / .25);
+  }
+  .df-dmx .df-pad {
+    position: relative;
+    appearance: none;
+    -webkit-appearance: none;
+    border: 0;
+    border-radius: 8px;
+    min-width: 0;
+    min-height: 0;
+    padding: 4px;
+    color: oklch(0.98 0.006 250);
+    font: inherit;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    text-shadow: 0 1px 2px oklch(0.01 0 0 / .95);
+    background-color: oklch(0.09 0.006 250);
+    background-image: linear-gradient(180deg, oklch(0.26 0.01 250 / .6), oklch(0.05 0.005 250 / .9)), url("/faders/touche-noire.webp");
+    background-size: 100% 100%, 100% 100%;
+    background-blend-mode: normal, normal;
+    box-shadow: inset 0 0 0 2px var(--rim, oklch(0.7 0.12 245)), inset 0 0 0 5px oklch(0.13 0.008 250), inset 0 1px 0 oklch(0.9 0.01 250 / .14), 0 4px 0 oklch(0.035 0 0 / .95), 0 7px 10px oklch(0.01 0 0 / .7);
+    cursor: pointer;
+  }
+  .df-dmx .df-pad.df-p0 {
+    --rim: oklch(0.68 0.18 30);
+  }
+  .df-dmx .df-pad.df-p1 {
+    --rim: oklch(0.74 0.16 65);
+  }
+  .df-dmx .df-pad.df-p2 {
+    --rim: oklch(0.82 0.16 95);
+  }
+  .df-dmx .df-pad.df-p3 {
+    --rim: oklch(0.7 0.16 150);
+  }
+  .df-dmx .df-pad.df-p4 {
+    --rim: oklch(0.72 0.14 200);
+  }
+  .df-dmx .df-pad.df-p5 {
+    --rim: oklch(0.68 0.16 245);
+  }
+  .df-dmx .df-pad.df-p6 {
+    --rim: oklch(0.82 0.012 250);
+  }
+  .df-dmx .df-pad.df-p7 {
+    --rim: oklch(0.68 0.14 175);
+  }
+  .df-dmx .df-pad:active {
+    transform: translateY(3px);
+    box-shadow: inset 0 0 0 2px var(--rim, oklch(0.7 0.12 245)), inset 0 0 0 5px oklch(0.12 0.008 250), inset 0 3px 8px oklch(0.01 0 0 / .85), 0 1px 0 oklch(0.03 0 0 / .95);
+  }
+  .df-dmx .df-pad[aria-pressed="true"] {
+    box-shadow: inset 0 0 0 2px var(--rim, oklch(0.7 0.12 245)), inset 0 0 0 5px oklch(0.14 0.008 250), 0 0 16px var(--rim, oklch(0.7 0.12 245)), 0 4px 0 oklch(0.035 0 0 / .95);
+  }
+  .df-dmx .df-right {
+    grid-area: right;
+    display: grid;
+    grid-template-rows: auto 1fr;
+    gap: 6px;
+    padding: 6px;
+    background: linear-gradient(180deg, oklch(0.16 0.014 250), oklch(0.085 0.008 250));
+    overflow: hidden;
+  }
+  .df-dmx .df-fader-bank {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 4px;
+    align-items: start;
+    padding: 4px;
+    border-radius: 8px;
+    border: 1px solid oklch(0.4 0.04 250);
+    background: linear-gradient(180deg, oklch(0.13 0.012 250), oklch(0.075 0.008 250));
+  }
+  .df-dmx .df-vf {
+    --len: 78px;
+    min-width: 0;
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--dim);
+  }
+  .df-dmx .df-vf input[type="range"] {
+    --cap: url("/faders/gris-v-s.webp");
+    -webkit-appearance: none;
+    appearance: none;
+    writing-mode: vertical-lr;
+    direction: rtl;
+    width: 18px;
+    height: var(--len, 78px);
+    border-radius: 9px;
+    border: 1px solid oklch(0.36 0.02 250);
+    background: linear-gradient(90deg, oklch(0.06 0.006 250), oklch(0.22 0.02 250) 50%, oklch(0.06 0.006 250));
+    box-shadow: inset 0 0 5px oklch(0.01 0 0 / .9), 0 1px 0 oklch(0.9 0.01 250 / .1);
+    accent-color: var(--blue);
+  }
+  .df-dmx .df-vf input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 24px;
+    height: 14px;
+    border: 0;
+    border-radius: 3px;
+    background: var(--cap) center / 100% 100% no-repeat;
+    box-shadow: 0 2px 4px oklch(0.01 0 0 / .8);
+  }
+  .df-dmx .df-vf input[type="range"]::-moz-range-thumb {
+    width: 24px;
+    height: 14px;
+    border: 0;
+    border-radius: 3px;
+    background: var(--cap) center / 100% 100% no-repeat;
+    box-shadow: 0 2px 4px oklch(0.01 0 0 / .8);
+  }
+  .df-dmx .df-main-bank {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    align-items: stretch;
+    min-height: 0;
+  }
+  .df-dmx .df-main {
+    min-width: 0;
+    min-height: 0;
+    display: grid;
+    place-items: center;
+    gap: 3px;
+    padding: 5px;
+    border-radius: 8px;
+    border: 1px solid oklch(0.4 0.04 250);
+    background: linear-gradient(180deg, oklch(0.14 0.014 250), oklch(0.075 0.008 250));
+    color: var(--dim);
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+  }
+  .df-dmx .df-main input[type="range"] {
+    --cap: url("/faders/gris-v-s.webp");
+    accent-color: var(--blue);
+  }
+  .df-dmx .df-main-vol input[type="range"] {
+    writing-mode: vertical-lr;
+    direction: rtl;
+    width: 18px;
+    height: 68px;
+    accent-color: var(--blue);
+  }
+  .df-dmx .df-main-vol input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 24px;
+    height: 14px;
+    border: 0;
+    border-radius: 3px;
+    background: var(--cap) center / 100% 100% no-repeat;
+  }
+  .df-dmx .df-main-vol input[type="range"]::-moz-range-thumb {
+    width: 24px;
+    height: 14px;
+    border: 0;
+    border-radius: 3px;
+    background: var(--cap) center / 100% 100% no-repeat;
+  }
+  .df-dmx .df-knob {
+    --kb: url("/faders/bouton-noir.webp");
+    --pt: oklch(0.95 0.01 250);
+  }
+  .df-dmx .df-strip {
+    grid-area: steps;
+    padding: 5px;
+    background: linear-gradient(180deg, oklch(0.19 0.05 250), oklch(0.1 0.035 250));
+    overflow: hidden;
+  }
+  .df-dmx .df-steps {
+    display: grid;
+    grid-template-columns: repeat(16, minmax(0, 1fr));
+    gap: 4px;
+    height: 100%;
+    align-items: stretch;
+  }
+  .df-dmx .df-step {
+    appearance: none;
+    -webkit-appearance: none;
+    min-width: 0;
+    min-height: 28px;
+    padding: 3px 0 2px;
+    display: grid;
+    grid-template-rows: 1fr auto;
+    place-items: center;
+    border-radius: 5px;
+    border: 1px solid oklch(0.36 0.05 250);
+    color: oklch(0.82 0.012 250);
+    font: inherit;
+    font-size: 10.5px;
+    font-weight: 700;
+    background: linear-gradient(180deg, oklch(0.18 0.03 250), oklch(0.08 0.02 250));
+    box-shadow: inset 0 1px 0 oklch(0.8 0.05 245 / .16), inset 0 -2px 2px oklch(0.01 0 0 / .65);
+    cursor: pointer;
+  }
+  .df-dmx .df-step i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: oklch(0.22 0.02 250);
+    box-shadow: inset 0 1px 1px oklch(0.01 0 0 / .85);
+  }
+  .df-dmx .df-step span {
+    font-size: 10.5px;
+    line-height: 1;
+  }
+  .df-dmx .df-step[data-l="0"] i {
+    background: oklch(0.2 0.015 250);
+    box-shadow: inset 0 1px 1px oklch(0.01 0 0 / .9);
+  }
+  .df-dmx .df-step[data-l="1"] i {
+    background: oklch(0.58 0.14 150);
+    box-shadow: 0 0 5px oklch(0.6 0.15 150 / .45);
+  }
+  .df-dmx .df-step[data-l="2"] i {
+    background: oklch(0.72 0.17 150);
+    box-shadow: 0 0 8px oklch(0.74 0.18 150 / .7);
+  }
+  .df-dmx .df-step[data-l="3"] i {
+    background: oklch(0.86 0.18 95);
+    box-shadow: 0 0 11px oklch(0.88 0.18 95 / .85);
+  }
+  .df-dmx .df-step[data-now] {
+    outline: 2px solid oklch(0.92 0.16 95);
+    outline-offset: 2px;
+    border-color: oklch(0.78 0.16 95);
+  }
+  .df-dmx .df-step:active {
+    transform: translateY(1px);
+  }
+  @media (max-width: 860px) {
+    .df-dmx {
+      height: 460px;
+      max-height: 460px;
+      grid-template-columns: 150px minmax(0, 1fr);
+      grid-template-rows: 50px minmax(0, 1fr) minmax(0, 1fr) 52px;
+      grid-template-areas: "display display" "left center" "right right" "steps steps";
+      gap: 6px;
+      padding: 8px;
+    }
+    .df-dmx .df-command-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .df-dmx .df-command-grid .df-clear {
+      grid-column: auto;
+    }
+    .df-dmx .df-command-grid .df-pats {
+      grid-column: 1 / -1;
+    }
+    .df-dmx .df-pick-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .df-dmx .df-pads {
+      width: min(100%, 310px);
+      max-height: 100%;
+      aspect-ratio: 2 / 1;
+      gap: 5px;
+      padding: 5px;
+    }
+    .df-dmx .df-right {
+      grid-template-columns: minmax(0, 1fr) 170px;
+      grid-template-rows: 1fr;
+      align-items: stretch;
+    }
+    .df-dmx .df-fader-bank {
+      align-items: stretch;
+    }
+    .df-dmx .df-vf {
+      --len: 58px;
+    }
+    .df-dmx .df-main-bank {
+      grid-template-columns: 1fr;
+      grid-template-rows: 1fr 1fr;
+    }
+    .df-dmx .df-bpm {
+      font-size: 18px;
+    }
+    .df-dmx .df-display-screen {
+      gap: 5px;
+      padding: 3px 7px;
+    }
+    .df-dmx .df-display .df-kit {
+      display: none;
+    }
+  }
+}
+@layer components {
+  .df-dmx { max-width: none; }
+}

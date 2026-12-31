@@ -1,10 +1,10 @@
 /* Acid 303 and Kick Lab */
 .ac-grid { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 3px; padding: 8px; background: var(--sk-well); border: 1px solid var(--sk-rim); border-radius: var(--sk-r); }
 .ac-col { display: grid; gap: 3px; min-width: 0; } .ac-col .hw-btn { padding: 0; }
-.ac-lane { --row: var(--sk-lane); position: relative; height: 156px; touch-action: none; cursor: ns-resize; border-radius: 2px; background: repeating-linear-gradient(0deg, var(--row) 0 calc(100% / 13 - 1px), var(--sk-well) calc(100% / 13 - 1px) calc(100% / 13)); }
+.ac-lane { --row: var(--sk-lane); position: relative; height: 156px; touch-action: none; cursor: ns-resize; border-radius: 2px; background: repeating-linear-gradient(0deg, var(--row) 0 calc(100% / var(--rows, 13) - 1px), var(--sk-well) calc(100% / var(--rows, 13) - 1px) calc(100% / var(--rows, 13))); }
 .ac-col[data-beat] .ac-lane { --row: var(--sk-lane-beat); }
 .ac-col[data-now] .ac-lane { box-shadow: inset 0 0 0 2px var(--sk-ink); }
-.ac-lane i { position: absolute; left: 1px; right: 1px; height: calc(100% / 13 - 1px); border-radius: 1px; background: var(--sk-led); }
+.ac-lane i { position: absolute; left: 1px; right: 1px; height: calc(100% / var(--rows, 13) - 1px); border-radius: 1px; background: var(--sk-led); }
 .ac-lane i[data-acc] { background: color-mix(in oklab, var(--sk-led) 25%, white); }
 .ac-lane i[data-slide] { right: -4px; z-index: 1; }
 .kl-top { display: grid; grid-template-columns: 120px minmax(0, 1fr) 84px; gap: 10px; height: 116px; }

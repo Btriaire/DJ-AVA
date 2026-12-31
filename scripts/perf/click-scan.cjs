@@ -5,7 +5,7 @@ const { chromium } = require(process.env.PW);
 const fs = require("node:fs");
 const src = fs.readFileSync("lib/moduleCatalog.ts", "utf8");
 const all = [...src.matchAll(/^\s+(?:[A-Z]\("\w+", |\{ key: )"(\w+)"/gm)].map((m) => m[1]);
-const views = ["Radio-AVA", "Platines", "Sets", "Préparation", "Atelier"];
+const views = ["Radio-AVA", "Platines", "Sets", "Préparation", "AVA Studio"];
 let keys = process.env.ONLY ? process.env.ONLY.split(",") : ["(base)", ...all, ...views];
 const [si, sn] = (process.env.SHARD || "0/1").split("/").map(Number);
 keys = keys.filter((_, i) => i % sn === si);

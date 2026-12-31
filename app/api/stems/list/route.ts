@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { listCachedHashes } from "@/lib/stems";
+import { listCached } from "@/lib/stems";
+import { PREP_QS } from "@/lib/stemPrep";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -8,8 +9,8 @@ export const dynamic = "force-dynamic";
 // library can badge tracks whose stems exist (no audio is re-read or hashed).
 export async function GET() {
   try {
-    return NextResponse.json({ hashes: listCachedHashes() });
+    return NextResponse.json(listCached(PREP_QS));
   } catch (e) {
-    return NextResponse.json({ hashes: [], error: (e as Error).message }, { status: 500 });
+    return NextResponse.json({ hashes: [], prepared: {}, error: (e as Error).message }, { status: 500 });
   }
 }

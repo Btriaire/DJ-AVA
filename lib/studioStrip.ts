@@ -1,3 +1,5 @@
+import { cleanInserts, type Insert } from "./fxPlugs";
+
 export interface AutoPoint {
   t: number;
   v: number;
@@ -16,6 +18,7 @@ export interface ChannelStrip {
   delay: number;
   auto?: AutoPoint[];
   preset?: string;
+  inserts?: Insert[]; // the effect plug-ins, in the order the sound goes through them
 }
 
 export const DEFAULT_STRIP: ChannelStrip = {
@@ -50,6 +53,7 @@ export function stripOf(s?: Partial<ChannelStrip>): ChannelStrip {
     if (s.delay !== undefined) base.delay = clamp(s.delay, 0, 1);
     if (s.auto !== undefined) base.auto = s.auto;
     if (s.preset !== undefined) base.preset = s.preset;
+    if (s.inserts?.length) base.inserts = cleanInserts(s.inserts);
   }
   return base;
 }
@@ -68,6 +72,7 @@ export function isStripActive(s?: ChannelStrip): boolean {
   if (s.reverb !== d.reverb) return true;
   if (s.delay !== d.delay) return true;
   if (s.auto && s.auto.length > 0) return true;
+  if (s.inserts?.some((x) => x.on)) return true;
   return false;
 }
 

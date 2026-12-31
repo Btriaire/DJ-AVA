@@ -72,7 +72,7 @@ function Arm({ id }: { id: string }) {
   );
 }
 
-export function Turntable({ engine, deck, side, onChange }: { engine: DJEngine; deck: Deck; side: "A" | "B"; onChange: () => void }) {
+export function Turntable({ engine, deck, side, onChange, onStart }: { engine: DJEngine; deck: Deck; side: "A" | "B"; onChange: () => void; onStart?: () => void }) {
   const m = scratch(engine), id = `tt${side}`, loaded = !!deck.name, peaks = deck.peaks;
   const canvas = useRef<HTMLCanvasElement>(null), record = useRef<HTMLDivElement>(null), dots = useRef<SVGSVGElement>(null), sheen = useRef<HTMLDivElement>(null);
   const arm = useRef<SVGGElement>(null), shadow = useRef<SVGGElement>(null), root = useRef<HTMLDivElement>(null);
@@ -134,7 +134,7 @@ export function Turntable({ engine, deck, side, onChange }: { engine: DJEngine; 
         <div className="tt-rimlight" /><div className="tt-lamp" />
       </div>
       <div
-        className="tt-hand" style={box(TT.record)} role="img" aria-label={`Disque de la platine ${side} : attrape-le et tourne pour scratcher`} title="Attrape le disque et tourne : tu scratches"
+        className="tt-hand" style={box(TT.record)} role="img" aria-label={loaded ? `Disque de la platine ${side} : attrape-le et tourne pour scratcher` : `Platine ${side}, sans disque`} title={loaded ? "Attrape le disque et tourne : tu scratches" : `Platine ${side} : pas de morceau`}
         {...hand}
       >
         <div ref={record} className="tt-record" data-empty={loaded ? undefined : ""}>
@@ -142,7 +142,7 @@ export function Turntable({ engine, deck, side, onChange }: { engine: DJEngine; 
           <div className="tt-label" data-side={side}>
             {deck.coverArt
               ? <img decoding="async" referrerPolicy="no-referrer" src={deck.coverArt} alt="" draggable={false} />
-              : <><b>DJ-AVA</b><em>{side}</em><span>{deck.name || "Sans disque"}</span><small>33 1/3 tr/min{deck.bpm ? ` · ${Math.round(deck.bpm)} BPM` : ""}</small></>}
+              : <><b>DJ-AVA</b><em>{side}</em><span>{deck.name}</span><small>33 1/3 tr/min{deck.bpm ? ` · ${Math.round(deck.bpm)} BPM` : ""}</small></>}
             <i />
           </div>
         </div>
@@ -176,12 +176,12 @@ export function Turntable({ engine, deck, side, onChange }: { engine: DJEngine; 
         </g>
         <circle cx={TT.px} cy={TT.py} r="15" fill={`url(#${id}-base)`} stroke="#1d1e21" strokeWidth=".8" /><circle cx={TT.px} cy={TT.py} r="6" fill={`url(#${id}-dark)`} /><circle cx={TT.px - 1.4} cy={TT.py - 1.8} r="1.6" fill="#fff" opacity=".6" />
         <text x="292" y="342" className="tt-ink tt-brand">DJ-AVA</text><text x="292" y="348.500" className="tt-ink">ENTRAÎNEMENT DIRECT · QUARTZ</text>
-        <text x="434" y="186" textAnchor="middle" className="tt-ink">PITCH</text>
-        {[-8, -6, -4, -2, 0, 2, 4, 6, 8].map((v) => <g key={v}><path d={`M419 ${262 + v * 7.6} H${v ? 423 : 425}`} stroke="#17181a" strokeWidth={v ? 0.7 : 1.3} /><text x="416.500" y={264 + v * 7.6} textAnchor="end" className="tt-ink">{Math.abs(v) || "0"}</text></g>)}
+        <text x="434" y="186" textAnchor="middle" className="tt-ink tt-scale">PITCH</text>
+        {[-8, -6, -4, -2, 0, 2, 4, 6, 8].map((v) => <g key={v} className="tt-scale"><path d={`M419 ${262 + v * 7.6} H${v ? 423 : 425}`} stroke="#17181a" strokeWidth={v ? 0.7 : 1.3} /><text x="416.500" y={264 + v * 7.6} textAnchor="end" className="tt-ink">{Math.abs(v) || "0"}</text></g>)}
       </svg>
 
       <span className="tt-strobe" aria-hidden />
-      <button type="button" className="tt-start" disabled={!loaded} aria-pressed={deck.playing} title="Lecture / pause" onClick={() => { deck.toggle(); onChange(); }}>START<br />STOP</button>
+      <button type="button" className="tt-start" disabled={!loaded && !onStart} aria-pressed={deck.playing} title="Lecture / pause" onClick={() => { if (onStart) onStart(); else deck.toggle(); onChange(); }}>START<br />STOP</button>
       <div className="tt-speeds">
         <button type="button" disabled={!loaded} aria-pressed={!fast} title="33 tours : la vitesse du disque" onClick={() => { if (fast) pitch(0); }}>33</button>
         <button type="button" disabled={!loaded} aria-pressed={fast} title="45 tours : 35 % plus vite" onClick={() => pitch(35)}>45</button>
@@ -210,7 +210,7 @@ export function JogDisc({ engine, deck, side, color, progress, onChange }: { eng
   return (
     <div className="jog" data-run={deck.playing ? "" : undefined} style={{ "--deck": color, "--at": `${(progress * 360).toFixed(1)}deg` } as CSSProperties}>
       <div className="jog-ring" />
-      <div className="tt-hand" role="img" aria-label={`Disque du deck ${side} : attrape-le et tourne pour scratcher`} title={loaded ? "Attrape le disque et tourne : tu scratches" : `Deck ${side} : pas de morceau`} {...hand}>
+      <div className="tt-hand" role="img" aria-label={loaded ? `Disque du deck ${side} : attrape-le et tourne pour scratcher` : `Deck ${side}, sans disque`} title={loaded ? "Attrape le disque et tourne : tu scratches" : `Deck ${side} : pas de morceau`} {...hand}>
         <div ref={record} className="tt-record" data-empty={loaded ? undefined : ""}>
           <canvas ref={canvas} /><i className="jog-mark" />
           <div className="tt-label" data-side={side}>

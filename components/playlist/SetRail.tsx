@@ -1,6 +1,6 @@
 "use client";
 import { SetArt } from "../prep/SetArt";
-import { setAccent, type SetLook } from "@/lib/setLook";
+import { setAccent } from "@/lib/setLook";
 import { searchTracks } from "@/lib/trackSearch";
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 import type { LibTrack, Playlist } from "@/lib/library";
@@ -10,7 +10,7 @@ import { STATUS_COLOR } from "./NextStep";
 import { DECK_COLOR, DRAG_TYPE, type SendDest } from "./types";
 import { TRANSITION_LABEL } from "@/lib/transitions";
 
-const LIST_ACCENTS = ["#22d3ee", "#34d399", "#ffcc00", "#a78bfa", "#f97316", "#fdba74"];
+export const LIST_ACCENTS = ["#22d3ee", "#34d399", "#ffcc00", "#a78bfa", "#f97316", "#fdba74"];
 
 export interface SetRailProps {
   tracks: LibTrack[];
@@ -25,7 +25,9 @@ export interface SetRailProps {
   onWizard: () => void;
   trash: { at: number; count: number; names: string }[]; // earlier lists of sets, to bring back
   onRestore: (index: number) => void;
-  onUpdateSet: (id: string, patch: { name: string; cover: string | undefined; look: SetLook | undefined }) => void;
+  onUpdateSet: (id: string, patch: Partial<Playlist>) => void;
+  onDuplicate: (id: string) => void;
+  onDelete: (id: string) => void;
 }
 
 function Badge({ color, title, children }: { color: string; title?: string; children: ReactNode }) {
@@ -40,7 +42,8 @@ function Badge({ color, title, children }: { color: string; title?: string; chil
   );
 }
 
-export function SetRail(props: SetRailProps) {
+export function SetRail(all: SetRailProps) {
+  const props = { ...all, playlists: all.playlists.filter((p) => p.trackIds.length) }; // the one being filled joins the list with its first title
   const [newName, setNewName] = useState("");
   const [overId, setOverId] = useState<string | null>(null);
   const [query, setQuery] = useState("");

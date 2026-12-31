@@ -28,10 +28,17 @@ export async function GET(
   if (!isCached(hash, model, opts)) return new NextResponse("not separated", { status: 404 });
   try {
     // sent as it is read: whole files held in memory (40 MB each, copied twice) made the server keep 500 MB
-    const file = stemPath(hash, model, name, opts), { size } = await stat(file);
+    const file = stemPath(hash, model, name, opts), { size } = await stat(file), type = opts.lossless ? "audio/wav" : "audio/mpeg";
+    const part = /^bytes=(\d+)-(\d*)$/.exec(req.headers.get("range") ?? ""); // a few seconds of it, for a sound of the synthesizers, or the rest of it, for a player that jumps
+    if (part) {
+      const start = +part[1], end = Math.min(part[2] ? +part[2] : size - 1, size - 1);
+      if (start > end) return new NextResponse(null, { status: 416, headers: { "Content-Range": `bytes */${size}` } });
+      return new NextResponse(Readable.toWeb(createReadStream(file, { start, end })) as unknown as ReadableStream<Uint8Array>, { status: 206, headers: { "Content-Type": type, "Accept-Ranges": "bytes", "Content-Length": String(end - start + 1), "Content-Range": `bytes ${start}-${end}/${size}`, "Cache-Control": "no-store" } });
+    }
     return new NextResponse(Readable.toWeb(createReadStream(file)) as unknown as ReadableStream<Uint8Array>, {
       headers: {
-        "Content-Type": opts.lossless ? "audio/wav" : "audio/mpeg",
+        "Content-Type": type,
+        "Accept-Ranges": "bytes",
         "Content-Length": String(size),
         // on the Mac the file is already on this disk: no second copy in the window's cache
         "Cache-Control": process.env.STEMS_CACHE_DIR ? "public, max-age=31536000, immutable" : "no-store",

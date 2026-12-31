@@ -3,6 +3,7 @@
 // Presentational pieces of the Préparation view: covers, key / BPM chips, stem
 // status, stat tiles, list mosaics and the set flow. No state, no storage.
 
+import { Glyph } from "../Icons";
 import type { LibTrack } from "@/lib/library";
 import { thumbSrc } from "@/lib/thumb";
 
@@ -99,21 +100,6 @@ const STEM_LOOK: Record<StemInfo["state"], { label: string; color: string }> = {
   error: { label: "erreur", color: "#f87171" },
 };
 
-// what can still be read in a song once its stems are ready: a key that starts it, then a tag
-const STEPS = {
-  pads: { word: "pads", lamp: "#5ef2ff", now: "Recherche des samples de pads en cours", done: "Samples de pads trouvés : boucles 1, 2 et 4 mesures, coups coupés", run: "Chercher les boucles et coups de ce titre pour les pads du Stems Pad" },
-  eq: { word: "bandes", lamp: "var(--sk-warn)", now: "Analyse spectrale en cours", done: "Analyse spectrale prête : recettes 15 bandes disponibles", run: "Mesurer le spectre de ce titre pour les recettes 15 bandes" },
-  drums: { word: "batterie", lamp: "#fb923c", now: "Analyse de batterie en cours", done: "Analyse de batterie prête : recettes de batterie disponibles", run: "Mesurer la batterie de ce titre pour les recettes de batterie" },
-  voice: { word: "voix", lamp: "#a5b4fc", now: "Analyse de la voix en cours", done: "Analyse de la voix prête : phrases, syllabes, sifflantes, souffles", run: "Analyser la voix de ce titre pour les chops du module Voix du morceau" },
-  remix: { word: "remix", lamp: "#22d3ee", now: "Lecture approfondie des stems en cours", done: "Lecture approfondie prête : repos de la voix, fiche de chaque stem, coups de batterie", run: "Lire les stems en profondeur : où la voix se tait, ce que fait chaque stem, chaque coup de batterie. Le Remix en tire des transitions qui ne coupent pas les mots, le Lanceur ses éléments, et le mix classique (Options du mix) sa sortie sur un repos de la voix et son entrée au premier passage utile" },
-};
-export function StepPill({ kind, hasStems, ready, running, onRun }: { kind: keyof typeof STEPS; hasStems: boolean; ready: boolean; running: boolean; onRun: () => void }) {
-  const s = STEPS[kind];
-  if (!hasStems) return null;
-  if (!ready && !running) return <button type="button" onClick={onRun} className="hw-btn whitespace-nowrap px-2" title={s.run}>+ {s.word}</button>;
-  return <span className="hw-tag" style={{ borderColor: s.lamp }} title={running ? s.now : s.done}>{running ? `${s.word}…` : `✓ ${s.word}`}</span>;
-}
-
 // stem state as a small pill; while separating it fills like a progress bar
 export function StemPill({ info, onPrepare }: { info: StemInfo; onPrepare?: () => void }) {
   const look = STEM_LOOK[info.state];
@@ -125,7 +111,7 @@ export function StemPill({ info, onPrepare }: { info: StemInfo; onPrepare?: () =
         className="hw-btn whitespace-nowrap px-2"
         title={info.state === "error" ? `Erreur : ${info.error ?? "inconnue"} — clique pour relancer` : "Préparer les stems de ce titre"}
       >
-        {info.state === "error" ? "↻ relancer" : "+ stems"}
+        {info.state === "error" ? "relancer" : "+ stems"}
       </button>
     );
   }
@@ -134,7 +120,7 @@ export function StemPill({ info, onPrepare }: { info: StemInfo; onPrepare?: () =
       {info.pct !== null && info.state === "run" && (
         <span aria-hidden className="absolute inset-y-0 left-0 transition-[width] duration-500" style={{ width: `${info.pct}%`, background: `color-mix(in srgb, ${look.color} 28%, transparent)` }} />
       )}
-      <span className="relative">{info.state === "run" ? `${look.label} ${info.pct} %` : info.state === "done" ? `✓ ${look.label}` : `${look.label}…`}</span>
+      <span className="relative">{info.state === "run" ? `${look.label} ${info.pct} %` : info.state === "done" ? <><Glyph k="check" /> {look.label}</> : `${look.label}…`}</span>
     </span>
   );
 }

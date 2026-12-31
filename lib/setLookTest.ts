@@ -67,7 +67,7 @@ export function setLookTest(): string[] {
 
   // every place draws the same picture
   const read = (p: string) => readFileSync(p, "utf8");
-  for (const f of ["components/playlist/SetRail.tsx", "components/prep/AmbientHero.tsx", "components/PrepView.tsx", "components/playlist/PlaylistStudio.tsx"]) check(read(f).includes("<SetArt"), `${f} draws the set with SetArt`);
+  for (const f of ["components/playlist/SetRail.tsx", "components/PrepView.tsx", "components/playlist/PlaylistStudio.tsx"]) check(read(f).includes("<SetArt"), `${f} draws the set with SetArt`);
   check(read("components/playlist/SetRail.tsx").includes("<Mosaic") === false, "the rail no longer ignores the set's picture");
   check(read("lib/library.ts").includes("look?: SetLook"), "the look is saved with the set");
   check(read("components/MediaLibrary.tsx").includes("onUpdateSet"), "the Sets view can edit a set");

@@ -1,5 +1,6 @@
 "use client";
 
+import { songOfCell } from "@/lib/audio/cellSound";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { DJEngine } from "@/lib/audio/engine";
 import { soundBank } from "@/lib/audio/soundBankRuntime";
@@ -336,6 +337,7 @@ export function CellWorkshop({ engine, onKeys }: { engine: DJEngine; onKeys?: (b
         name: saveName || meta.name + " retouche",
         kind: meta.kind,
         stem: meta.stem,
+        song: songOfCell(meta) || undefined,
         bars,
         bpm: meta.bpm,
         sampleRate: cur.sampleRate,
@@ -373,6 +375,7 @@ export function CellWorkshop({ engine, onKeys }: { engine: DJEngine; onKeys?: (b
         name: saveName || meta.name,
         kind: meta.kind,
         stem: meta.stem,
+        song: songOfCell(meta) || undefined,
         bars,
         bpm: meta.bpm,
         sampleRate: cur.sampleRate,
@@ -410,6 +413,7 @@ export function CellWorkshop({ engine, onKeys }: { engine: DJEngine; onKeys?: (b
           name: saveName || meta.name + " retouche",
           kind: meta.kind,
           stem: meta.stem,
+          song: songOfCell(meta) || undefined,
           bars,
           bpm: meta.bpm,
           sampleRate: cur.sampleRate,

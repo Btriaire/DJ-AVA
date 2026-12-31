@@ -1,0 +1,755 @@
+@layer components {
+[data-vst="violator"] .vf-b {
+  --ink: oklch(0.93 0.012 85);
+  --pt: oklch(0.9 0.012 85);
+  --kb: url("/faders/bouton-noir.webp");
+  --t: url("/faders/touche-gomme.webp");
+  --alu: url("/faders/bouton-alu.webp");
+  --plaque: url("/faders/plaque.webp");
+  --peinture: url("/faders/peinture.webp");
+  --tolex: url("/faders/tolex.webp");
+  --vis: url("/faders/vis.webp");
+  --gomme: url("/faders/touche-gomme.webp");
+  width: 1240px;
+  max-width: 100%;
+  margin: 0 auto;
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px 22px 32px 32px;
+  background: oklch(0.08 0.004 85);
+  color: var(--ink);
+  font-family: Helvetica, "Helvetica Neue", Arial, sans-serif;
+  font-style: normal;
+  text-transform: uppercase;
+  box-shadow:
+    0 24px 60px oklch(0.03 0.004 85 / 0.72),
+    0 2px 0 oklch(0.35 0.01 85 / 0.5) inset;
+}
+
+[data-vst="violator"] .vl-body {
+  position: relative;
+  height: 580px;
+  display: flex;
+  flex-direction: column;
+  background:
+    linear-gradient(180deg, oklch(0.2 0.006 85 / 0.92) 0%, oklch(0.11 0.004 85 / 0.95) 28%, oklch(0.075 0.003 85 / 0.98) 100%),
+    url("/faders/peinture.webp") center / 100px 100px repeat;
+  background-blend-mode: normal, overlay;
+  box-shadow:
+    inset 0 1px 0 oklch(0.92 0.01 85 / 0.22),
+    inset 0 -18px 30px oklch(0.03 0.004 85 / 0.55);
+}
+
+[data-vst="violator"] .vl-body::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 128px;
+  pointer-events: none;
+  background: linear-gradient(180deg, oklch(1 0 0 / 0.11) 0%, oklch(1 0 0 / 0.025) 38%, oklch(1 0 0 / 0) 74%);
+}
+
+[data-vst="violator"] .vl-head {
+  position: relative;
+  flex: 0 0 92px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 26px;
+  padding: 0 44px;
+  background:
+    linear-gradient(180deg, oklch(0.26 0.006 85) 0%, oklch(0.16 0.005 85) 38%, oklch(0.09 0.003 85) 100%),
+    url("/faders/plaque.webp") center / 180px 180px repeat;
+  background-blend-mode: normal, overlay;
+  border-bottom: 1px solid oklch(0.02 0.002 85);
+  box-shadow:
+    inset 0 1px 0 oklch(0.95 0.01 85 / 0.2),
+    inset 0 -2px 0 oklch(0 0 0 / 0.78),
+    0 4px 12px oklch(0 0 0 / 0.48);
+}
+
+[data-vst="violator"] .vl-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  text-align: center;
+}
+
+[data-vst="violator"] .vl-name {
+  font-size: 40px;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: 0.28em;
+  text-indent: 0.28em;
+  color: oklch(0.86 0.012 85);
+  text-shadow:
+    0 1px 0 oklch(0.02 0 0 / 0.95),
+    0 -1px 0 oklch(1 0 0 / 0.22),
+    0 0 14px oklch(0.92 0.01 85 / 0.08);
+}
+
+[data-vst="violator"] .vl-sub {
+  font-size: 10px;
+  line-height: 1;
+  letter-spacing: 0.32em;
+  text-indent: 0.32em;
+  color: oklch(0.79 0.01 85);
+  text-shadow:
+    0 1px 0 oklch(0 0 0 / 0.9),
+    0 -1px 0 oklch(1 0 0 / 0.16);
+}
+
+[data-vst="violator"] .vl-grille {
+  width: 170px;
+  height: 44px;
+  flex: 0 0 auto;
+  border-radius: 6px;
+  border: 1px solid oklch(0.03 0 0);
+  background:
+    radial-gradient(circle at 4px 4px, oklch(0.005 0 0) 1.5px, oklch(0.005 0 0 / 0) 1.85px) 0 0 / 8px 8px,
+    linear-gradient(180deg, oklch(0.17 0.005 85), oklch(0.075 0.002 85));
+  box-shadow:
+    inset 0 2px 5px oklch(0 0 0 / 0.82),
+    inset 0 -1px 0 oklch(1 0 0 / 0.08),
+    0 1px 0 oklch(1 0 0 / 0.12);
+}
+
+[data-vst="violator"] .vl-screw {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  background: url("/faders/vis.webp") center / contain no-repeat;
+  filter: drop-shadow(0 1px 1px oklch(0 0 0 / 0.75));
+  opacity: 0.9;
+}
+
+[data-vst="violator"] .vl-screw-1 { top: 10px; left: 16px; }
+[data-vst="violator"] .vl-screw-2 { top: 10px; right: 16px; }
+[data-vst="violator"] .vl-screw-3 { bottom: 10px; left: 16px; }
+[data-vst="violator"] .vl-screw-4 { bottom: 10px; right: 16px; }
+
+[data-vst="violator"] .vl-main {
+  position: relative;
+  flex: 1 1 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 18px;
+  padding: 14px 18px 8px;
+  z-index: 1;
+}
+
+[data-vst="violator"] .vl-left {
+  flex: 1 1 24%;
+  min-width: 230px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+[data-vst="violator"] .vl-center {
+  flex: 0 1 40%;
+  min-width: 380px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+[data-vst="violator"] .vl-right {
+  flex: 1 1 32%;
+  min-width: 300px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+[data-vst="violator"] .vl-medal {
+  position: relative;
+  width: 116px;
+  height: 158px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  border: 3px solid oklch(0.74 0.01 85);
+  background:
+    radial-gradient(ellipse at 34% 26%, oklch(0.64 0.22 29) 0%, oklch(0.42 0.17 28) 32%, oklch(0.24 0.1 26) 72%, oklch(0.16 0.06 25) 100%);
+  box-shadow:
+    inset 0 0 0 2px oklch(0.16 0.02 25),
+    inset 0 3px 7px oklch(1 0 0 / 0.4),
+    inset 0 -8px 12px oklch(0 0 0 / 0.6),
+    0 0 0 1px oklch(0.92 0.01 85 / 0.75),
+    0 0 0 4px oklch(0.12 0.004 85),
+    0 8px 16px oklch(0 0 0 / 0.62);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+[data-vst="violator"] .vl-medal::before {
+  content: "";
+  position: absolute;
+  left: 14%;
+  top: 7%;
+  width: 44%;
+  height: 24%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 40% 40%, oklch(1 0 0 / 0.42), oklch(1 0 0 / 0) 72%);
+  pointer-events: none;
+  z-index: 2;
+}
+
+[data-vst="violator"] .vl-medal .rose {
+  position: relative;
+  z-index: 1;
+  width: 64px;
+  height: 138px;
+  color: oklch(0.76 0.24 34);
+  filter:
+    drop-shadow(0 1px 0 oklch(0 0 0 / 0.65))
+    drop-shadow(0 -1px 0 oklch(1 0 0 / 0.35));
+}
+
+[data-vst="violator"] .vl-medal .rose path,
+[data-vst="violator"] .vl-medal .rose line,
+[data-vst="violator"] .vl-medal .rose polyline {
+  stroke: currentColor;
+}
+
+[data-vst="violator"] .vl-bouche {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+[data-vst="violator"] .vl-bouche-title {
+  font-size: 11px;
+  line-height: 1;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+  color: var(--ink);
+  text-shadow:
+    0 1px 0 oklch(0 0 0 / 0.9),
+    0 -1px 0 oklch(1 0 0 / 0.18);
+}
+
+[data-vst="violator"] .vl-pad-frame {
+  position: relative;
+  width: 282px;
+  max-width: 100%;
+  height: 132px;
+  border-radius: 70px;
+  border: 1px solid oklch(0.92 0.01 85 / 0.7);
+  background:
+    linear-gradient(180deg, oklch(0.42 0.01 85 / 0.24), oklch(0 0 0 / 0.32)),
+    url("/faders/tolex.webp") center / cover no-repeat,
+    radial-gradient(ellipse at 50% 34%, oklch(0.22 0.004 85), oklch(0.075 0.002 85));
+  box-shadow:
+    inset 0 9px 18px oklch(0 0 0 / 0.82),
+    inset 0 -4px 10px oklch(0 0 0 / 0.52),
+    0 0 0 2px oklch(0.76 0.01 85),
+    0 0 0 4px oklch(0.15 0.004 85),
+    0 0 0 5px oklch(0.7 0.01 85 / 0.4),
+    0 8px 16px oklch(0 0 0 / 0.55);
+  overflow: hidden;
+}
+
+[data-vst="violator"] .vl-pad {
+  position: absolute;
+  inset: 6px 10px 21px;
+  border-radius: 50%;
+}
+
+[data-vst="violator"] .vl-pad i {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid oklch(0.96 0 0 / 0.8);
+  background: radial-gradient(circle at 32% 28%, oklch(0.98 0 0) 0%, oklch(0.82 0.005 85) 28%, oklch(0.48 0.005 85) 62%, oklch(0.17 0.004 85) 100%);
+  box-shadow:
+    0 5px 8px oklch(0 0 0 / 0.72),
+    inset 0 2px 3px oklch(1 0 0 / 0.7),
+    inset 0 -3px 5px oklch(0 0 0 / 0.5);
+}
+
+[data-vst="violator"] .vl-pad-marks {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  bottom: 6px;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+  font-size: 9px;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  color: oklch(0.83 0.02 85 / 0.9);
+  text-shadow:
+    0 -1px 0 oklch(0 0 0 / 0.72),
+    0 1px 0 oklch(1 0 0 / 0.12);
+}
+
+[data-vst="violator"] .vl-lcd-wrap {
+  position: relative;
+}
+
+[data-vst="violator"] .vl-lcd {
+  position: relative;
+  padding: 9px;
+  border-radius: 10px;
+  background: linear-gradient(145deg, oklch(0.33 0.01 85), oklch(0.14 0.004 85) 44%, oklch(0.05 0.002 85));
+  box-shadow:
+    inset 0 2px 0 oklch(1 0 0 / 0.13),
+    inset 0 -2px 0 oklch(0 0 0 / 0.8),
+    0 10px 18px oklch(0 0 0 / 0.55),
+    0 0 0 1px oklch(0.02 0.002 85);
+}
+
+[data-vst="violator"] .vl-screen {
+  position: relative;
+  height: 190px;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 12px 8px;
+  border-radius: 4px;
+  background:
+    radial-gradient(ellipse at 50% 40%, oklch(0.26 0.075 25) 0%, oklch(0.16 0.055 25) 55%, oklch(0.1 0.035 25) 100%);
+  color: oklch(0.95 0.06 55);
+  box-shadow:
+    inset 0 3px 10px oklch(0 0 0 / 0.72),
+    inset 0 0 24px oklch(0.45 0.12 28 / 0.35);
+}
+
+[data-vst="violator"] .vl-screen-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 34px;
+}
+
+[data-vst="violator"] .vl-sound-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 22px;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: oklch(0.96 0.06 60);
+  text-shadow: 0 0 12px oklch(0.7 0.18 35 / 0.58);
+}
+
+[data-vst="violator"] .vl-prog-num {
+  flex: 0 0 auto;
+  font-size: 27px;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  color: oklch(0.96 0.07 55);
+  text-shadow: 0 0 12px oklch(0.7 0.18 35 / 0.55);
+}
+
+[data-vst="violator"] .vl-screen-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  gap: 10px;
+  margin: 8px 0;
+}
+
+[data-vst="violator"] .vl-scope,
+[data-vst="violator"] .vl-env {
+  min-width: 0;
+  border-radius: 3px;
+  border: 1px solid oklch(0.72 0.15 35 / 0.28);
+  background: oklch(0.08 0.03 25 / 0.5);
+  padding: 4px;
+  box-shadow: inset 0 1px 4px oklch(0 0 0 / 0.45);
+  overflow: hidden;
+}
+
+[data-vst="violator"] .vl-scope { flex: 1 1 55%; }
+[data-vst="violator"] .vl-env { flex: 1 1 45%; }
+
+[data-vst="violator"] .vl-scope > *,
+[data-vst="violator"] .vl-env > * {
+  width: 100%;
+  height: 100%;
+}
+
+[data-vst="violator"] .vl-screen-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 9px;
+  line-height: 1;
+  letter-spacing: 0.16em;
+  color: oklch(0.84 0.07 45);
+  text-shadow: 0 0 8px oklch(0.65 0.16 35 / 0.4);
+}
+
+[data-vst="violator"] .vl-glass {
+  position: absolute;
+  inset: 9px;
+  border-radius: 4px;
+  pointer-events: none;
+  background: linear-gradient(115deg, oklch(1 0 0 / 0.17) 0%, oklch(1 0 0 / 0.045) 18%, oklch(1 0 0 / 0) 36%, oklch(1 0 0 / 0) 68%, oklch(1 0 0 / 0.05) 100%);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.26),
+    inset 0 -1px 0 oklch(0 0 0 / 0.36);
+}
+
+[data-vst="violator"] .vl-progs {
+  --t: url("/faders/touche-gomme.webp");
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+[data-vst="violator"] .vl-prog-bank {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+[data-vst="violator"] .vl-wheel {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+[data-vst="violator"] .vl-wheel-label {
+  font-size: 8px;
+  line-height: 1;
+  letter-spacing: 0.18em;
+  color: oklch(0.82 0.012 85);
+  text-shadow: 0 -1px 0 oklch(0 0 0 / 0.8);
+}
+
+[data-vst="violator"] .vl-wheel-drum {
+  width: 44px;
+  height: 32px;
+  border-radius: 7px / 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: repeating-linear-gradient(90deg, oklch(0.18 0.004 85) 0 2px, oklch(0.08 0.002 85) 2px 4px);
+  box-shadow:
+    inset 0 4px 6px oklch(0 0 0 / 0.82),
+    inset 0 -2px 4px oklch(0 0 0 / 0.55),
+    0 1px 0 oklch(1 0 0 / 0.2),
+    0 0 0 1px oklch(0 0 0 / 0.62);
+}
+
+[data-vst="violator"] .vl-wheel-drum > * {
+  transform: scale(0.62);
+  transform-origin: center;
+}
+
+[data-vst="violator"] .vl-bigknobs {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-around;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+[data-vst="violator"] .vl-knob-xl {
+  position: relative;
+  width: 142px;
+  height: 150px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  --kb: url("/faders/bouton-alu.webp");
+  --k: 106px;
+}
+
+[data-vst="violator"] .vl-knob-xl::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 132px;
+  height: 132px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  pointer-events: none;
+  background: repeating-conic-gradient(from 0deg, oklch(0.83 0.01 85) 0deg 1deg, oklch(1 0 0 / 0) 1deg 12deg);
+  -webkit-mask: radial-gradient(circle, oklch(1 0 0 / 0) 0 58%, oklch(0 0 0) 59% 64%, oklch(1 0 0 / 0) 65%);
+  mask: radial-gradient(circle, oklch(1 0 0 / 0) 0 58%, oklch(0 0 0) 59% 64%, oklch(1 0 0 / 0) 65%);
+  opacity: 0.55;
+}
+
+[data-vst="violator"] .vl-knob-xl .vk {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+[data-vst="violator"] .vl-knob-xl .vk-t {
+  font-size: 12px;
+  line-height: 1;
+  letter-spacing: 0.16em;
+  text-indent: 0.16em;
+  color: var(--ink);
+  text-shadow:
+    0 1px 0 oklch(0 0 0 / 0.9),
+    0 -1px 0 oklch(1 0 0 / 0.16);
+}
+
+[data-vst="violator"] .vl-faders {
+  --len: 108px;
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+[data-vst="violator"] .vl-fader {
+  flex: 1 1 48px;
+  min-width: 44px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 4px 2px 2px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, oklch(0.16 0.004 85), oklch(0.09 0.002 85));
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.08),
+    inset 0 -1px 0 oklch(0 0 0 / 0.72),
+    0 1px 0 oklch(1 0 0 / 0.04);
+}
+
+[data-vst="violator"] .vl-bank {
+  position: relative;
+  flex: 0 0 132px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  padding: 8px 18px 14px;
+  background: linear-gradient(180deg, oklch(0.12 0.004 85 / 0.72), oklch(0.075 0.002 85 / 0.92));
+  border-top: 1px solid oklch(0 0 0 / 0.82);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.08),
+    inset 0 12px 20px oklch(0 0 0 / 0.35);
+  --kb: url("/faders/bouton-noir.webp");
+}
+
+[data-vst="violator"] .vl-bank .vs {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 170px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  padding: 0 10px;
+}
+
+[data-vst="violator"] .vl-bank .vs:last-child {
+  flex: 0 0 92px;
+  min-width: 78px;
+}
+
+[data-vst="violator"] .vl-bank .vs + .vs::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 4px;
+  bottom: 4px;
+  width: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, oklch(0.03 0.002 85), oklch(0.27 0.005 85) 45%, oklch(0.04 0.002 85));
+  box-shadow: 1px 0 0 oklch(1 0 0 / 0.08);
+}
+
+[data-vst="violator"] .vl-bank .vs-t {
+  margin-bottom: 10px;
+  font-size: 10px;
+  line-height: 1;
+  letter-spacing: 0.28em;
+  text-indent: 0.28em;
+  color: oklch(0.8 0.01 85);
+  text-shadow:
+    0 -1px 0 oklch(0 0 0 / 0.82),
+    0 1px 0 oklch(1 0 0 / 0.1);
+}
+
+[data-vst="violator"] .vl-bank .vs-c {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+[data-vst="violator"] .vl-bank .vr {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+[data-vst="violator"] .vl-bank .vk-t {
+  font-size: 10px;
+  line-height: 1;
+  letter-spacing: 0.1em;
+  color: var(--ink);
+  text-shadow:
+    0 1px 0 oklch(0 0 0 / 0.9),
+    0 -1px 0 oklch(1 0 0 / 0.14);
+}
+
+[data-vst="violator"] .vl2 .vk-k {
+  filter: drop-shadow(0 5px 7px oklch(0 0 0 / 0.55));
+}
+
+[data-vst="violator"] .vl-keybed {
+  position: relative;
+  padding: 14px 18px 18px;
+  background:
+    linear-gradient(180deg, oklch(0.15 0.004 85) 0%, oklch(0.07 0.002 85) 20%, oklch(0.045 0.002 85) 100%),
+    url("/faders/peinture.webp") center / 100px 100px repeat;
+  background-blend-mode: normal, overlay;
+  border-top: 1px solid oklch(0.02 0 0);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.12),
+    inset 0 20px 30px oklch(0 0 0 / 0.35);
+}
+
+[data-vst="violator"] .vl-keybed::before {
+  content: "";
+  position: absolute;
+  left: 26px;
+  right: 26px;
+  top: 4px;
+  height: 4px;
+  border-radius: 2px;
+  background: oklch(0.47 0.19 25);
+  box-shadow:
+    inset 0 1px 1px oklch(0.72 0.15 30 / 0.35),
+    0 1px 2px oklch(0 0 0 / 0.72);
+  z-index: 2;
+}
+
+[data-vst="violator"] .vl-keybed::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 70px;
+  pointer-events: none;
+  background: linear-gradient(180deg, oklch(1 0 0 / 0.07), oklch(1 0 0 / 0));
+}
+
+[data-vst="violator"] .vl-keybed .vr {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  min-height: 150px;
+}
+
+[data-vst="violator"] .vl-keybed .vr > :last-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+@media (max-width: 760px) {
+  [data-vst="violator"] .vf-b {
+    border-radius: 16px 16px 24px 24px;
+  }
+
+  [data-vst="violator"] .vl-body {
+    height: auto;
+    min-height: 0;
+  }
+
+  [data-vst="violator"] .vl-head {
+    height: auto;
+    min-height: 86px;
+    padding: 12px 16px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  [data-vst="violator"] .vl-grille {
+    width: 110px;
+    height: 36px;
+  }
+
+  [data-vst="violator"] .vl-name {
+    font-size: 30px;
+    letter-spacing: 0.2em;
+    text-indent: 0.2em;
+  }
+
+  [data-vst="violator"] .vl-main {
+    padding: 12px;
+  }
+
+  [data-vst="violator"] .vl-center {
+    flex: 1 1 100%;
+    min-width: 0;
+    order: 1;
+  }
+
+  [data-vst="violator"] .vl-left {
+    flex: 1 1 100%;
+    min-width: 0;
+    order: 2;
+  }
+
+  [data-vst="violator"] .vl-right {
+    flex: 1 1 100%;
+    min-width: 0;
+    order: 3;
+  }
+
+  [data-vst="violator"] .vl-bank {
+    flex: 0 0 auto;
+    padding: 8px 12px 12px;
+  }
+
+  [data-vst="violator"] .vl-bank .vs {
+    flex: 1 1 160px;
+  }
+
+  [data-vst="violator"] .vl-bank .vs:last-child {
+    flex: 1 1 100px;
+  }
+
+  [data-vst="violator"] .vl-keybed {
+    padding: 12px;
+  }
+
+  [data-vst="violator"] .vl-keybed .vr {
+    flex-wrap: wrap;
+  }
+
+  [data-vst="violator"] .vl-keybed .vr > :last-child {
+    flex: 1 1 100%;
+  }
+}
+}
+
+@layer components { [data-vst="violator"] .vl-screen-main { min-height: 118px; } [data-vst="violator"] .vl-prog-bank .vg > div { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; } [data-vst="violator"] .vl-progs .pg { --t: url("/faders/touche-grise.webp"); color: oklch(0.99 0 0); min-height: 36px; justify-content: center; } [data-vst="violator"] .vl-pad-marks { bottom: 14px; left: 44px; right: 44px; font-size: 11px; font-weight: 800; color: oklch(0.99 0 0); text-shadow: 0 0 3px oklch(0 0 0), 0 0 3px oklch(0 0 0); } }
+@layer components { [data-vst="violator"] .vl-pad-frame { background-color: oklch(0.3 0.005 85); background-size: auto, 190px, auto; background-blend-mode: multiply; } }

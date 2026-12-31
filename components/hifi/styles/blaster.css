@@ -1,0 +1,609 @@
+.bb {
+  --noir: oklch(0.12 0.012 260);
+  --noir-2: oklch(0.2 0.014 260);
+  --argent: oklch(0.82 0.012 95);
+  --argent-clair: oklch(0.96 0.01 95);
+  --chrome-sombre: oklch(0.32 0.012 260);
+  --encre: oklch(0.14 0.012 260);
+  --creme: oklch(0.95 0.045 95);
+  --led-vert: oklch(0.88 0.22 140);
+  --led-rouge: oklch(0.68 0.24 28);
+  --led-off: oklch(0.25 0.025 150);
+
+  position: relative;
+  width: 100%;
+  max-width: 940px;
+  margin: 0 auto;
+  padding: 94px 26px 26px;
+  box-sizing: border-box;
+  overflow-x: clip;
+  container-type: inline-size;
+  isolation: isolate;
+  font-family: "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  color: var(--encre);
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  .bb-handle {
+    position: relative;
+    z-index: 3;
+    height: 46px;
+    margin: 0 42px -2px;
+    border: 12px solid oklch(0.14 0.012 260);
+    border-bottom: 0;
+    border-radius: 78px 78px 0 0 / 46px 46px 0 0;
+    background:
+      linear-gradient(
+        180deg,
+        oklch(0.34 0.012 260 / 0.85),
+        oklch(0.11 0.01 260 / 0.95) 55%,
+        oklch(0.22 0.012 260 / 0.95)
+      ),
+      url(/hifi/brosse-noir.webp) center / cover;
+    background-blend-mode: multiply, normal;
+    box-shadow:
+      inset 0 4px 0 oklch(0.52 0.02 260 / 0.55),
+      inset 0 -6px 10px oklch(0 0 0 / 0.8),
+      0 6px 12px oklch(0 0 0 / 0.45);
+
+    .bb-clamp {
+      position: absolute;
+      bottom: -22px;
+      width: 18px;
+      height: 32px;
+      border: 1px solid oklch(0.2 0.012 260);
+      border-radius: 4px;
+      background: linear-gradient(
+        90deg,
+        oklch(0.35 0.012 260),
+        oklch(0.98 0.01 95) 32%,
+        oklch(0.66 0.02 95) 58%,
+        oklch(0.28 0.012 260)
+      );
+      box-shadow:
+        inset 0 1px 0 oklch(1 0 0 / 0.9),
+        inset 0 -2px 3px oklch(0 0 0 / 0.55),
+        0 3px 5px oklch(0 0 0 / 0.45);
+    }
+
+    .bb-clamp:first-child {
+      left: -18px;
+    }
+
+    .bb-clamp:last-child {
+      right: -18px;
+    }
+  }
+
+  .bb-antenna {
+    position: absolute;
+    top: 0;
+    right: 16%;
+    z-index: 0;
+    width: 8px;
+    height: 152px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    transform: rotate(18deg);
+    transform-origin: bottom center;
+    filter: drop-shadow(0 3px 4px oklch(0 0 0 / 0.45));
+
+    span {
+      display: block;
+      border-radius: 999px;
+      background: linear-gradient(
+        90deg,
+        oklch(0.32 0.012 260),
+        oklch(0.99 0.01 95) 36%,
+        oklch(0.68 0.02 95) 64%,
+        oklch(0.26 0.012 260)
+      );
+      box-shadow:
+        inset 0 1px 0 oklch(1 0 0 / 0.85),
+        0 1px 2px oklch(0 0 0 / 0.5);
+    }
+
+    span:nth-child(1) {
+      width: 4px;
+      height: 34px;
+    }
+
+    span:nth-child(2) {
+      width: 5px;
+      height: 36px;
+    }
+
+    span:nth-child(3) {
+      width: 6px;
+      height: 38px;
+    }
+
+    span:nth-child(4) {
+      width: 8px;
+      height: 42px;
+    }
+  }
+
+  .bb-body {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: 1fr minmax(0, 1.5fr) 1fr;
+    gap: 14px;
+    padding: 18px;
+    overflow: hidden;
+    border: 6px solid oklch(0.1 0.01 260);
+    border-radius: 18px;
+    background:
+      linear-gradient(
+        180deg,
+        oklch(0.96 0.012 95 / 0.96),
+        oklch(0.78 0.012 95 / 0.96) 38%,
+        oklch(0.46 0.012 260 / 0.98) 100%
+      ),
+      url(/hifi/brosse-alu.webp) center / cover;
+    background-blend-mode: multiply, normal;
+    box-shadow:
+      inset 0 8px 0 oklch(1 0 0 / 0.35),
+      inset 0 -10px 18px oklch(0 0 0 / 0.55),
+      0 16px 26px oklch(0 0 0 / 0.55),
+      0 0 0 2px oklch(0.45 0.02 95);
+
+    .bb-screw {
+      position: absolute;
+      z-index: 5;
+      width: 14px;
+      height: 14px;
+      background: url(/hifi/vis.webp) center / 14px 14px no-repeat;
+      filter: drop-shadow(0 1px 1px oklch(0 0 0 / 0.75));
+    }
+
+    .bb-screw-tl {
+      top: 7px;
+      left: 7px;
+    }
+
+    .bb-screw-tr {
+      top: 7px;
+      right: 7px;
+    }
+
+    .bb-screw-bl {
+      bottom: 7px;
+      left: 7px;
+    }
+
+    .bb-screw-br {
+      bottom: 7px;
+      right: 7px;
+    }
+  }
+
+  .bb-top {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 10px;
+    min-width: 0;
+    padding: 10px 14px;
+    border: 1px solid oklch(0.34 0.012 260);
+    border-radius: 12px;
+    background:
+      linear-gradient(
+        180deg,
+        oklch(0.28 0.014 260 / 0.98),
+        oklch(0.11 0.01 260 / 0.99)
+      ),
+      url(/hifi/brosse-noir.webp) center / cover;
+    background-blend-mode: multiply, normal;
+    box-shadow:
+      inset 0 2px 0 oklch(1 0 0 / 0.16),
+      inset 0 -4px 10px oklch(0 0 0 / 0.7),
+      0 2px 4px oklch(0 0 0 / 0.55);
+    color: oklch(0.96 0.01 95);
+
+    .bb-power,
+    .bb-balance,
+    .bb-vol,
+    .bb-loud {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 auto;
+    }
+
+    .bb-eq {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-around;
+      gap: 6px;
+      flex: 1 1 330px;
+      min-width: 0;
+    }
+
+    .bb-slider {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      flex: 1 1 0;
+      min-width: 36px;
+    }
+
+    .bb-slider-name {
+      font-size: 10px;
+      line-height: 1;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: oklch(0.97 0.01 95);
+      white-space: nowrap;
+    }
+  }
+
+  .bb-spk {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    width: 100%;
+    aspect-ratio: 1;
+    align-self: start;
+    padding: 9px;
+    border-radius: 50%;
+    background:
+      linear-gradient(
+        135deg,
+        oklch(0.99 0.01 95),
+        oklch(0.58 0.02 95) 34%,
+        oklch(0.96 0.01 95) 52%,
+        oklch(0.3 0.012 260) 78%,
+        oklch(0.76 0.02 95)
+      ),
+      url(/hifi/brosse-alu.webp) center / cover;
+    background-blend-mode: multiply, normal;
+    box-shadow:
+      0 0 0 2px oklch(0.1 0.01 260),
+      0 8px 16px oklch(0 0 0 / 0.55),
+      inset 0 2px 2px oklch(1 0 0 / 0.85),
+      inset 0 -5px 10px oklch(0 0 0 / 0.55);
+
+    .bb-frame {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      border-radius: 50%;
+      background: radial-gradient(
+        circle at 50% 44%,
+        oklch(0.24 0.02 260),
+        oklch(0.06 0.01 260) 78%
+      );
+      box-shadow:
+        inset 0 10px 18px oklch(0 0 0 / 0.85),
+        inset 0 -4px 8px oklch(0.55 0.02 95 / 0.22);
+
+      .bb-drivers {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        width: 100%;
+        height: 100%;
+        padding: 13%;
+        min-width: 0;
+      }
+
+      .bb-drivers > * {
+        max-width: 100%;
+      }
+    }
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 12px;
+      border-radius: 50%;
+      background:
+        radial-gradient(
+          circle,
+          oklch(0.08 0.01 260 / 0.7) 0 1.1px,
+          oklch(0 0 0 / 0) 1.35px
+        ) 0 0 / 5px 5px;
+      opacity: 0.42;
+      pointer-events: none;
+      box-shadow: inset 0 0 18px oklch(0 0 0 / 0.55);
+    }
+  }
+
+  .bb-mid {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    padding: 4px;
+
+    .bb-brand-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 10px;
+      padding: 0 4px;
+      color: oklch(0.12 0.012 260);
+    }
+
+    .bb-brand {
+      font-size: 14px;
+      font-weight: 900;
+      letter-spacing: 0.14em;
+    }
+
+    .bb-sub {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-align: right;
+    }
+
+    .bb-tuner {
+      position: relative;
+      display: block;
+      padding: 8px 10px;
+      overflow: hidden;
+      border: 3px solid oklch(0.34 0.012 260);
+      border-radius: 9px;
+      background: linear-gradient(
+        180deg,
+        oklch(0.98 0.035 95),
+        oklch(0.88 0.045 95)
+      );
+      box-shadow:
+        inset 0 2px 6px oklch(0 0 0 / 0.45),
+        inset 0 -2px 0 oklch(1 0 0 / 0.65),
+        0 2px 4px oklch(0 0 0 / 0.45);
+
+      .bb-band {
+        display: inline-block;
+        margin-bottom: 2px;
+        font-size: 10px;
+        font-weight: 900;
+        letter-spacing: 0.12em;
+        color: oklch(0.13 0.012 260);
+      }
+
+      .bb-dial {
+        position: relative;
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        height: 52px;
+        padding: 18px 4px 4px;
+        border-top: 1px solid oklch(0.32 0.02 95 / 0.55);
+        background:
+          repeating-linear-gradient(
+            90deg,
+            oklch(0.25 0.02 95 / 0.55) 0 1px,
+            oklch(0 0 0 / 0) 1px 9px
+          );
+      }
+
+      .bb-freq {
+        font-size: 11px;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        color: oklch(0.12 0.012 260);
+      }
+
+      .bb-needle {
+        position: absolute;
+        top: 5px;
+        bottom: 4px;
+        left: calc(var(--p) * 100%);
+        width: 3px;
+        border-radius: 2px;
+        background: oklch(0.58 0.24 28);
+        box-shadow:
+          0 0 6px oklch(0.68 0.24 28 / 0.75),
+          inset 0 1px 0 oklch(1 0 0 / 0.5);
+        transform: translateX(-50%);
+      }
+    }
+
+    .bb-lcd {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-width: 0;
+      padding: 10px 12px;
+      border: 2px solid oklch(0.08 0.01 260);
+      border-radius: 8px;
+      background: linear-gradient(
+        180deg,
+        oklch(0.2 0.045 150),
+        oklch(0.11 0.03 150)
+      );
+      box-shadow:
+        inset 0 2px 9px oklch(0 0 0 / 0.85),
+        0 1px 0 oklch(0.96 0.01 95 / 0.45);
+      color: oklch(0.94 0.17 128);
+      font-family: "Courier New", monospace;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+
+      & > :first-child {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      & > :last-child {
+        flex: 0 0 auto;
+      }
+    }
+
+    .bb-leds {
+      padding: 5px 8px;
+      border: 1px solid oklch(0.28 0.012 260);
+      border-radius: 7px;
+      background: linear-gradient(
+        180deg,
+        oklch(0.16 0.012 260),
+        oklch(0.08 0.01 260)
+      );
+      box-shadow:
+        inset 0 1px 4px oklch(0 0 0 / 0.8),
+        0 1px 0 oklch(0.95 0.01 95 / 0.3);
+
+      .st-leds {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 4px 5px;
+        min-width: 0;
+      }
+
+      .st-leds b {
+        display: block;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--led-off);
+        box-shadow: inset 0 1px 1px oklch(0 0 0 / 0.7);
+      }
+
+      .st-leds b[data-on] {
+        background: var(--led-vert);
+        box-shadow:
+          0 0 6px oklch(0.88 0.22 140 / 0.85),
+          inset 0 1px 0 oklch(1 0 0 / 0.7);
+      }
+
+      .st-leds b:nth-last-child(-n + 3)[data-on] {
+        background: var(--led-rouge);
+        box-shadow:
+          0 0 6px oklch(0.68 0.24 28 / 0.85),
+          inset 0 1px 0 oklch(1 0 0 / 0.6);
+      }
+    }
+
+    .bb-door {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 176px;
+      padding: 10px;
+      overflow: hidden;
+      border: 3px solid oklch(0.06 0.01 260);
+      border-radius: 10px;
+      background: linear-gradient(
+        180deg,
+        oklch(0.08 0.01 260),
+        oklch(0.17 0.014 260)
+      );
+      box-shadow:
+        inset 0 8px 16px oklch(0 0 0 / 0.85),
+        0 1px 0 oklch(0.95 0.01 95 / 0.3);
+
+      & > * {
+        width: 300px;
+        max-width: 100%;
+      }
+
+      &::after {
+        content: "";
+        position: absolute;
+        inset: 5px;
+        border-radius: 7px;
+        pointer-events: none;
+        background: linear-gradient(
+          115deg,
+          oklch(0.99 0 0 / 0.2) 0 16%,
+          oklch(0 0 0 / 0) 16% 42%,
+          oklch(0.99 0 0 / 0.1) 42% 50%,
+          oklch(0 0 0 / 0) 50%
+        );
+        box-shadow: inset 0 0 0 1px oklch(0.99 0 0 / 0.16);
+      }
+    }
+
+    .bb-keys {
+      display: flex;
+      align-items: stretch;
+      gap: 6px;
+      min-width: 0;
+      padding: 6px;
+      border: 1px solid oklch(0.3 0.012 260);
+      border-radius: 9px;
+      background: linear-gradient(
+        180deg,
+        oklch(0.3 0.012 260),
+        oklch(0.12 0.01 260)
+      );
+      box-shadow:
+        inset 0 2px 0 oklch(1 0 0 / 0.15),
+        inset 0 -4px 8px oklch(0 0 0 / 0.7);
+
+      & > * {
+        flex: 1 1 0;
+        min-width: 0;
+      }
+
+      .hf-key {
+        flex: 1 1 0;
+        min-width: 0;
+      }
+    }
+  }
+
+  @container (max-width: 700px) {
+    .bb-handle {
+      margin: 0 22px -2px;
+    }
+
+    .bb-antenna {
+      right: 24%;
+      transform: rotate(14deg);
+    }
+
+    .bb-body {
+      grid-template-columns: 1fr;
+      gap: 12px;
+      padding: 14px;
+    }
+
+    .bb-spk {
+      width: min(100%, 320px);
+      justify-self: center;
+    }
+
+    .bb-top {
+      gap: 8px;
+      padding: 10px;
+    }
+
+    .bb-eq {
+      flex-basis: 100%;
+      order: 2;
+    }
+
+    .bb-keys {
+      flex-wrap: wrap;
+    }
+  }
+}

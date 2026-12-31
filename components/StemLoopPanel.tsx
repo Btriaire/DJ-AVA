@@ -1,4 +1,5 @@
 "use client";
+import { Glyph } from "./Icons";
 import { useEffect, useRef, useState } from "react";
 import { useFrameLoop } from "./frameLoop";
 import { createPortal } from "react-dom";
@@ -129,11 +130,11 @@ export function StemLoopPanel({ deck, labels, initial, color, rerender, onExport
                 <button className="hw-btn min-w-[24px] px-1.5" disabled={!isLooping} onClick={() => {
                   deck.shiftStemLoop(i, -1 * (loopBeats ?? 1));
                   rerender();
-                }}>◄</button>
+                }}><Glyph k="left" /></button>
                 <button className="hw-btn min-w-[24px] px-1.5" disabled={!isLooping} onClick={() => {
                   deck.shiftStemLoop(i, loopBeats ?? 1);
                   rerender();
-                }}>►</button>
+                }}><Glyph k="right" /></button>
                 <button className="hw-btn min-w-[24px] px-1.5" disabled={!isLooping} onClick={() => {
                   deck.resizeStemLoop(i, 0.5);
                   rerender();

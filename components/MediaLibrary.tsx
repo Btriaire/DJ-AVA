@@ -1,4 +1,5 @@
 "use client";
+import { Glyph } from "./Icons";
 import { MAX_PAGES, mergeResults, searchUrl } from "@/lib/searchMore";
 import { askText, askYes } from "@/lib/ask";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -24,6 +25,7 @@ import {
   type Playlist,
 } from "@/lib/library";
 import { drawPoster, posterSubtitle } from "@/lib/setPoster";
+import { mendLinks } from "@/lib/stemLinks";
 import { enqueuePrep, getPrepState, getPreparedStems, PREP_OPTS, subscribePrep } from "@/lib/stemPrep";
 import { queueAnalysis } from "@/lib/analyze";
 import { pickNext, type Cue } from "@/lib/setPicker";
@@ -45,17 +47,21 @@ import type { Wanted } from "@/lib/listImport";
 import { drawingOf, isDrawn } from "@/lib/drawnTransition";
 import { startDrawn, tryDrawn } from "@/lib/audio/drawnPlayer";
 import { EFFECT_TRANSITIONS, TRANSITIONS, TRANSITION_FX, crossfadeAt } from "@/lib/transitions";
+import { fileSongs } from "@/lib/exploreFile";
+import type { WishMade } from "./playlist/WishMaker";
 import { replanMix, VOCAL_GAP_BPM, announcement, bpmDiff, DEFAULT_DJ, planMix, planStep, type DjOptions, type MixStep } from "@/lib/mixPlan";
 import { MixLaunchPanel } from "@/components/MixLaunchPanel";
 import { getMixLaunch } from "@/lib/mixLaunchStore";
+import { extend, pickFresh, songKey, type Heard } from "@/lib/nextFresh";
+import { bridgeAt, bridged, gapPct } from "@/lib/tempoBridge";
 import { effectiveDj, entryPoint, smartOutPoint, type MixLaunch, type MixPrep } from "@/lib/mixLaunch";
 import { loadPrep, prepOf } from "@/lib/audio/remixPrepStore";
 import { playLines, speak, stopSpeaking } from "@/lib/djVoice";
 import { INTRO_LINE, OUTRO_LINE, djLineFor } from "@/lib/djLines";
 import { prepareSet, useSetPrep, wantsStems } from "@/lib/setPrep";
 import { useStemsShared } from "@/lib/stemsShared";
-import { registerDeckStep } from "@/lib/deckStep";
-import { type QueueTrack, getRelayHost, publishRelayHost, registerRelayHost, relayHostStart, relayHostStop, subscribeRelayHost } from "@/lib/relayHost";
+import { registerDeckLoad, registerDeckStep } from "@/lib/deckStep";
+import { type QueueTrack, getChain, getRelayHost, publishRelayHost, type RelayPlan, registerRelayHost, relayHostStart, relayHostStop, subscribeRelayHost } from "@/lib/relayHost";
 import { cachedLoudness, loudnessFor, matchTrimDb } from "@/lib/audio/levelMatch";
 import { getDjLive, setDjStems, showDjAction } from "@/lib/djLive";
 import { nextAttack } from "@/lib/stemNotesPure";
@@ -278,6 +284,9 @@ function MediaLibraryImpl({ engine, onLoaded, stemRefresh, libRefresh, splitLayo
   // set marches straight through in order (track0→A, track1→B, track2→A, …)
   // instead of each side keeping its own counter and both starting on track0.
   const relayPos = useRef(-1);
+  const relayPlan = useRef<RelayPlan>({ order: null, once: false }); // asked by the Hi-Fi view (see lib/relayHost.ts)
+  // what follows the songs asked for: songs of the library picked while it plays. `base` stands for the queue when it is neither a set nor the filed singles
+  const chainQ = useRef<{ base: LibTrack[] | null; extra: LibTrack[] }>({ base: null, extra: [] });
   const relayFading = useRef(false);
   const vocalHeld = useRef<Record<"A" | "B", boolean>>({ A: false, B: false }); // the voice of that deck is off for a change: no move may bring it back
   const stemLoadTried = useRef<Record<"A" | "B", string>>({ A: "", B: "" }); // the song whose stems were already asked for, per deck
@@ -293,6 +302,7 @@ function MediaLibraryImpl({ engine, onLoaded, stemRefresh, libRefresh, splitLayo
   const [relayFg, setRelayFg] = useState<"A" | "B">("A");
   // The relay runs in the Playlist view only (always mounted). Other libraries show its state and send it orders.
   const host = useSyncExternalStore(subscribeRelayHost, getRelayHost, getRelayHost);
+  const chainOn = useSyncExternalStore(subscribeRelayHost, getChain, () => true);
   const relayOn = splitLayout ? relay : host.running;
   const relayFgShown = splitLayout ? relayFg : host.fg;
   const relayCurShown = splitLayout ? relayCur : host.cur;
@@ -322,8 +332,10 @@ function MediaLibraryImpl({ engine, onLoaded, stemRefresh, libRefresh, splitLayo
   const stemsRun = useRef<Map<string, { hash: string; model: string; qs: string }>>(new Map());
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- synchronisation avec le stockage local ou une prop au montage/changement ; pas de cascade de rendus
-    setData(loadLibrary());
+    const lib = loadLibrary(true), tracks = mendLinks(lib.tracks, getPrepState().ready); // songs that were given the stems of another one
+    if (tracks !== lib.tracks) saveLibrary({ ...lib, tracks }, true);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from the browser store
+    setData({ ...lib, tracks });
   }, []);
 
   // lightweight re-render clock so the playlist's play/pause transport button
@@ -343,7 +355,7 @@ function MediaLibraryImpl({ engine, onLoaded, stemRefresh, libRefresh, splitLayo
       firstLib.current = false;
       return;
     }
-    const fresh = loadLibrary();
+    const fresh = loadLibrary(true);
     dataRef.current = fresh;
     setData(fresh);
   }, [libRefresh]);
@@ -425,12 +437,12 @@ function MediaLibraryImpl({ engine, onLoaded, stemRefresh, libRefresh, splitLayo
   // Functional updater: every change is computed from the LATEST state, so rapid
   // successive edits (e.g. deleting several rows quickly) never clobber each other
   // with a stale snapshot. The localStorage write happens off the captured value.
-  function persist(update: (prev: LibraryData) => LibraryData) {
+  function persist(update: (prev: LibraryData) => LibraryData): boolean {
     // Built on what is stored, not on this view's copy: other parts of the app (the radio, the preparation) write
     // to the same library, and this view may have been hidden for a while. A stale copy would erase their work.
     let base = dataRef.current;
     try {
-      base = loadLibrary();
+      base = loadLibrary(true);
     } catch {
       // unreadable storage: this view's own copy is the best there is
     }
@@ -444,10 +456,12 @@ function MediaLibraryImpl({ engine, onLoaded, stemRefresh, libRefresh, splitLayo
     }) };
     dataRef.current = next; // keep the ref in sync IMMEDIATELY so back-to-back
     setData(next); //          calls in the same tick each see the latest list
-    if (!saveLibrary(next))
-      flash("⚠ Sauvegarde impossible (stockage navigateur plein) — réessaie après avoir effacé des morceaux.");
+    const saved = saveLibrary(next, true);
+    if (!saved)
+      flash("Sauvegarde impossible (stockage navigateur plein) — réessaie après avoir effacé des morceaux.");
     else if (wasLastSaveSlim())
       flash("Stockage plein : les pochettes ont été retirées de la bibliothèque.");
+    return saved;
   }
   const [audit, setAudit] = useState<LibraryAudit | null>(null);
 const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(null);
@@ -514,12 +528,12 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
   // a result found by artist in the Sets view: filed in the library (if new) and added to the open set
   // files a found track in the library (once) and returns its id
   function fileFound(t: AudiusTrack): string {
-    const existing = dataRef.current.tracks.find((x) => x.url === t.id && x.source === "youtube");
+    const existing = dataRef.current.tracks.find((x) => x.url === t.id && x.source === (t.source ?? "youtube"));
     const id = existing?.id ?? uid();
     if (!existing) {
       persist((d) => ({
         ...d,
-        tracks: [{ id, name: t.title, source: "youtube", url: t.id, deck: null, art: t.artwork ?? undefined, durationSec: t.duration || undefined, bpm: t.bpm ?? undefined, later: true, addedAt: Date.now() } as LibTrack, ...d.tracks],
+        tracks: [{ id, name: t.title, source: t.source ?? "youtube", url: t.id, deck: null, art: t.artwork ?? undefined, durationSec: t.duration || undefined, bpm: t.bpm ?? undefined, later: true, addedAt: Date.now() } as LibTrack, ...d.tracks],
       }));
     }
     return id;
@@ -630,6 +644,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
     // eslint-disable-next-line react-hooks/purity -- handlers and external audio objects, not render
     deck.loadStartedAt = performance.now();
     try {
+      let loaded: Promise<boolean>;
       if (t.source === "local") {
         const cached = prefetchCache.current.get(t.id);
         const blob = cached ?? (await idbGetBlob(t.id));
@@ -637,16 +652,18 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
         prefetchedIds.current.delete(t.id);
         if (!blob) throw new Error("Fichier introuvable (effacé du navigateur)");
         // streaming: audio starts within ~200 ms; waveform/BPM decode in background
-        void deck.loadStreaming(blob, t.name).then(() => {
+        loaded = deck.loadStreaming(blob, t.name).then((ok) => {
           onLoaded?.();
           void shareDeckAnalysis(t, deck);
+          return ok;
         });
         deck.sourceLink = "";
       } else {
         const streamUrl = `/api/${t.source}/stream?id=${encodeURIComponent(t.url ?? "")}`;
-        void deck.loadStreamingUrl(streamUrl, t.name, t.durationSec).then(() => {
+        loaded = deck.loadStreamingUrl(streamUrl, t.name, t.durationSec).then((ok) => {
           onLoaded?.();
           void shareDeckAnalysis(t, deck);
+          return ok;
         });
         deck.sourceLink =
           t.source === "youtube"
@@ -688,7 +705,8 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
       // probe resolves, deck.stemHash may already belong to that newer track,
       // and writing it into t.id's (this track's) library record would
       // silently tag the wrong single as having stems ready.
-      deck.probeStems().then((result) => {
+      // Asked once the bytes of THIS song are there: before that the deck has nothing to recognise.
+      void loaded.then((ok) => (ok ? deck.probeStems(true) : null)).then((result) => {
         if (result?.hash) {
           if (result.cached) setStemSet((s) => new Set(s).add(result.hash));
           persist((d) => ({
@@ -901,7 +919,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
     const p = { id: uid(), name, trackIds: [] as string[], transitionSec: 12 };
     persist((d) => ({ ...d, playlists: [...d.playlists, p] }));
     setActivePl(p.id);
-    flash(`Set « ${name} » créé`);
+    flash(`« ${name} » attend ses titres : il rejoint tes sets au premier ajouté`);
   }
   // tempo and key of the titles that lack them, one after the other; what is already known is kept
   async function analyzeIds(ids: string[]) {
@@ -929,6 +947,20 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
     let name = wanted;
     for (let n = 2; taken.has(name); n++) name = `${wanted} (${n})`;
     return name;
+  }
+  // a playlist found in the catalogue: its songs join the library, it becomes a set with its transitions (long and soft for calm music)
+  function keepWish({ name, tracks, songs, soft }: WishMade): string | null {
+    const song = new Map(songs.map((s) => [s.id, s])), facts = Object.fromEntries(tracks.map((t) => [t.id, t.bpm ? { bpm: t.bpm, camelot: t.camelot ?? "" } : undefined])), id = uid(), title = freeName(name);
+    const dj: DjOptions = soft ? { ...DEFAULT_DJ, style: "classical" } : DEFAULT_DJ;
+    const ok = persist((d) => {
+      const { data: lib } = fileSongs(d, tracks.flatMap((t) => song.get(t.id) ?? []), { later: false, facts, uid, now: Date.now() }), byUrl = new Map(lib.tracks.filter((t) => t.source === "youtube").map((t) => [t.url, t]));
+      const list = tracks.flatMap((t) => byUrl.get(t.id) ?? []);
+      return { ...lib, playlists: [...lib.playlists, { id, name: title, trackIds: list.map((t) => t.id), transitionSec: soft ? 12 : 8, transitionType: "smooth" as const, preloadSec: 15, dj, mixPlan: planMix(list, "flow", dj) }] };
+    });
+    if (!ok) return null;
+    setActivePl(id);
+    flash(`« ${title} » est prête : ${tracks.length} titres`);
+    return id;
   }
   // a set made in the assistant: new, or the one it was last saved as; names stay unique
   function saveWizardSet(draft: SetDraft): string {
@@ -1264,31 +1296,58 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
   // If a playlist is assigned to this side, play through it IN ORDER (many
   // titles back-to-back). Otherwise fall back to the singles filed for the deck.
   function liveQueue(side: "A" | "B"): LibTrack[] {
+    return relayRef.current ? [...askedQueue(side), ...chainQ.current.extra] : askedQueue(side);
+  }
+  function relayPlaylist() {
+    const plId = queueSrcRef.current.A;
+    return plId ? dataRef.current.playlists.find((p) => p.id === plId) : undefined;
+  }
+  // the relay goes on with the library instead of starting its queue again
+  function chaining(): boolean {
+    const p = relayPlan.current, end = relayPlaylist()?.dj?.endOfSet;
+    return relayRef.current && getChain() && !p.once && !p.again && end !== "stop" && end !== "again";
+  }
+  const heardSongs = (): Heard => Object.fromEntries(dataRef.current.tracks.filter((t) => t.lastPlayed).map((t) => [songKey(t.name), t.lastPlayed!]));
+  function askedQueue(side: "A" | "B"): LibTrack[] {
+    if (relayRef.current && chainQ.current.base) return chainQ.current.base;
     const plId = queueSrcRef.current[side];
     if (plId) {
       const pl = dataRef.current.playlists.find((p) => p.id === plId);
       if (pl) {
         const byId = new Map(dataRef.current.tracks.map((t) => [t.id, t]));
         const q = pl.trackIds.map((id) => byId.get(id)).filter((t): t is LibTrack => !!t);
+        const order = relayRef.current ? relayPlan.current.order : null;
+        if (order) q.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
         if (q.length) return q;
       }
     }
-    return dataRef.current.tracks.filter((t) => t.deck === side);
+    const filed = (s: "A" | "B") => dataRef.current.tracks.filter((t) => t.deck === s);
+    if (!relayRef.current) return filed(side);
+    // both decks share one queue: one single of A, one of B, and so on
+    const a = filed("A"), b = filed("B");
+    return Array.from({ length: Math.max(a.length, b.length) }, (_, i) => [a[i], b[i]]).flat().filter((t): t is LibTrack => !!t);
   }
   const liveLost = useRef({ A: 0, B: 0 }); // songs in a row that could not be read
   async function liveAdvance(side: "A" | "B") {
-    const q = liveQueue(side);
+    let q = liveQueue(side);
     if (!q.length) {
       flash(`Live ${side} : aucun single classé pour ce deck`);
       return;
+    }
+    if (getChain() && playedRef.current[side].size && q.every((x) => playedRef.current[side].has(x.id))) {
+      // everything asked for was played: another song of the library, never the one just heard
+      const last = side === "A" ? engine.deckA : engine.deckB;
+      const next = pickFresh(dataRef.current.tracks, last.name ? { name: last.name, bpm: last.bpm, camelot: last.key?.camelot } : null, heardSongs(), new Set(q.map((x) => songKey(x.name))), clockNow());
+      if (next) q = [...q, next];
     }
     const deck = side === "A" ? engine.deckA : engine.deckB;
     const other = side === "A" ? engine.deckB : engine.deckA;
     // smart pick: the track that best matches the one playing on the other deck (tempo, then key)
     const curT = other.origin ? q.find((x) => x.id === other.origin?.id) : undefined;
     const played = playedRef.current[side];
-    let idx = (liveIdx.current[side] + 1) % q.length;
-    if (curT) {
+    const fresh = q.length > liveQueue(side).length; // the song picked in the library is the last one
+    let idx = fresh ? q.length - 1 : (liveIdx.current[side] + 1) % q.length;
+    if (curT && !fresh) {
       const toCue = (x: LibTrack): Cue => ({ id: x.id, bpm: x.bpm ?? 0, camelot: x.camelot ?? "" });
       const pick = pickNext(toCue(curT), q.map(toCue), played);
       if (pick) {
@@ -1358,12 +1417,12 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
   // 80ms later by a toggle that still closes over the pre-update `relay`
   // value used to silently no-op the restart: it started fine, then never
   // advanced again).
-  function playPlaylistRelay(plId: string, startIdx?: number) {
+  function playPlaylistRelay(plId: string, startIdx?: number, plan?: RelayPlan) {
     if (!splitLayout && relayHostStart(plId, startIdx)) return; // the Playlist view runs it, so it goes on when this tab is left
     const next = { A: plId, B: plId };
     setQueueSrc(next);
     queueSrcRef.current = next;
-    startRelay(startIdx);
+    startRelay(startIdx, plan);
   }
   // A set sent from the Préparation tab (see `pending`): queued on Deck A or B, or run as
   // the A→B→A relay. "open" needs no playback: it is applied as the initial tab / playlist.
@@ -1455,8 +1514,13 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
   // Loads the next filed single onto a deck (looping its queue). `andPlay`
   // starts it; otherwise it's left cued so the relay can crossfade into it.
   async function relayLoadNext(side: "A" | "B", andPlay: boolean): Promise<boolean> {
-    const q = liveQueue(side);
+    let q = liveQueue(side);
     if (!q.length) return false;
+    if (chaining()) {
+      const c = chainQ.current;
+      c.extra = extend(askedQueue("A"), c.extra, relayPos.current + 1, 6, dataRef.current.tracks, heardSongs(), clockNow());
+      q = liveQueue(side);
+    }
     // advance the SHARED pointer, not a per-side one — otherwise A and B each
     // start counting from -1 independently and both land on track 0 first.
     relayPos.current = (relayPos.current + 1) % q.length;
@@ -1473,11 +1537,11 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
     // the songs to come get their stems prepared while this one plays (in the background, one at a time): the longer the
     // set runs, the more songs have them. Not when memory is tight; nothing new is computed for songs already done.
     const live = getDjLive();
-    // eslint-disable-next-line react-hooks/immutability -- handlers and external audio objects, not render
+     
     const pl = relayPlaylist();
     const djNow = effectiveDj(pl?.dj, getMixLaunch());
     if ((live.on || wantsStems(djNow)) && djNow?.stems !== "off" && getMemLevel() === "ok" && q.length > 1) {
-      enqueuePrep([1, 2, 3].map((k) => q[(relayIdx.current[side] + k) % q.length]).filter((t) => !!t && t.source !== "local"));
+      enqueuePrep([1, 2, 3].map((k) => q[chaining() ? relayIdx.current[side] + k : (relayIdx.current[side] + k) % q.length]).filter((t) => !!t && t.source !== "local"));
     }
     setRelayCur({ A: relayIdx.current.A, B: relayIdx.current.B }); // refresh list markers
     return true;
@@ -1518,8 +1582,9 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
   //             filter (like closing the filter knob before pulling out a
   //             track) — the classic "filter transition" DJs use to tuck a
   //             song away instead of just fading its volume
-  function relayFade(to: "A" | "B", secs: number, type: TransitionType = "fade", bassSwap = false, stem?: { tech: StemTech; mode: StemMode }, opts: { holdVocals?: boolean } = {}) {
+  function relayFade(to: "A" | "B", secs: number, type: TransitionType = "fade", bassSwap = false, stem?: { tech: StemTech; mode: StemMode }, opts: { holdVocals?: boolean; tempo?: (k: number) => void } = {}) {
     relayFading.current = true;
+    let tempoAt = 0;
     const drawn = isDrawn(type) ? startDrawn(engine, drawingOf(type), to) : null; // the drawing decides everything: no bass swap, no stem technique on top
     if (drawn) { bassSwap = false; stem = undefined; }
     const from = engine.getCrossfade();
@@ -1630,6 +1695,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
       applyStems(k);
       holdVocals(k);
       applyFx(k);
+      if (opts.tempo && (k >= 1 || performance.now() - tempoAt > 90)) { tempoAt = performance.now(); opts.tempo(k); }
       if (drawn) drawn.at(k); else engine.setCrossfade(from + (target - from) * eased);
       if (type === "filter") outDeck.setFilter(-eased); // sweep toward closed low-pass as it fades out
       if (bassSwap) swap(k);
@@ -1651,7 +1717,9 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
   // Unconditional (does NOT read `relay` to decide anything) so it's safe to
   // call whether or not a relay is already running — see stopRelay/toggleRelay
   // below for why that matters.
-  function startRelay(startIdx?: number) {
+  function startRelay(startIdx?: number, plan: RelayPlan = { order: null, once: false }, keepChain = false) {
+    if (!keepChain) chainQ.current = { base: null, extra: [] };
+    relayPlan.current = plan;
     setRelay(true);
     relayRef.current = true;
     // mutually exclusive with the per-deck LIVE loops
@@ -1710,12 +1778,12 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
     const fg = relaySide.current;
     const cur = relayIdx.current[fg];
     if (!q.length || cur < 0 || cur >= q.length) return null;
-    return { q, cur, fg, r: [...q.slice(cur), ...q.slice(0, cur)] };
+    return { q, cur, fg, r: chaining() ? q.slice(cur) : [...q.slice(cur), ...q.slice(0, cur)] };
   }
   const queueEditable = () => {
     const plId = queueSrcRef.current.A;
     const pl = plId ? dataRef.current.playlists.find((p) => p.id === plId) : undefined;
-    return !!pl && pl.trackIds.length === liveQueue("A").length; // a set (not the singles filed on the decks), all of whose songs are known
+    return !!pl && !chainQ.current.base && !relayPlan.current.order && pl.trackIds.length === askedQueue("A").length; // a set (not the singles filed on the decks), all of whose songs are known
   };
   // writes the new order (the song playing keeps its place), re-plans the changes and reloads the song waiting on the other deck
   function applyQueueOrder(r: LibTrack[], cur: number, fg: "A" | "B", firstChanged: boolean) {
@@ -1736,9 +1804,13 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
         return { ...p, trackIds: ids, mixPlan: p.mixPlan ? planMix(ordered, "flow", p.dj ?? DEFAULT_DJ) : p.mixPlan };
       }),
     }));
+    if (firstChanged) reloadWaiting(cur, fg);
+  }
+  // the song waiting on the other deck gives its place to the one that now follows the song playing
+  function reloadWaiting(cur: number, fg: "A" | "B") {
     const other = fg === "A" ? "B" : "A";
     const od = other === "A" ? engine.deckA : engine.deckB;
-    if (firstChanged && relayArmed.current && !relayFading.current && !od.playing) {
+    if (relayArmed.current && !relayFading.current && !od.playing) {
       relayArmed.current = false; // no change starts while the waiting song is being replaced
       relayPos.current = cur;
       relayLoadNext(other, false)
@@ -1748,7 +1820,30 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
         });
     }
   }
+  // While the mix goes on with the library: the songs of a set are moved inside the set, the others where they are.
+  // false = nothing to do with this kind of queue
+  function chainEdit(k: number, to: number | null): boolean {
+    const rq = rotatedQueue();
+    if (!rq || !chaining()) return false;
+    const n = queueSrcRef.current.A && !chainQ.current.base ? askedQueue("A").length : 0; // the songs before n belong to a set
+    const i = rq.cur + k, j = to === null ? i : rq.cur + to;
+    if (k < 1 || (to !== null && to < 1) || i >= rq.q.length || j >= rq.q.length || (relayFading.current && (k === 1 || to === 1))) return true;
+    if (i < n && j < n) {
+      if (!queueEditable()) return true;
+      const set = rq.q.slice(0, n), [item] = to === null ? set.splice(i, 1) : [set[i]];
+      if (to === null) set.push(item); else [set[i], set[j]] = [set[j], set[i]];
+      applyQueueOrder([...set.slice(rq.cur), ...set.slice(0, rq.cur)], rq.cur, rq.fg, k === 1 || to === 1);
+      return true;
+    }
+    if (i < n || j < n) { flash("Ce titre fait partie du set : il reste avant ceux choisis dans ta bibliothèque"); return true; }
+    const all = [...rq.q];
+    if (to === null) { const [gone] = all.splice(i, 1); flash(`« ${gone.name} » retiré de la suite`); } else [all[i], all[j]] = [all[j], all[i]];
+    chainQ.current = n ? { base: null, extra: all.slice(n) } : { base: all, extra: [] };
+    if (k === 1 || to === 1) reloadWaiting(rq.cur, rq.fg); else setRelayCur({ ...relayIdx.current });
+    return true;
+  }
   function queueZap(k: number) {
+    if (chainEdit(k, null)) return;
     const rq = rotatedQueue();
     if (!rq || k < 1 || k >= rq.r.length || !queueEditable()) return;
     const [item] = rq.r.splice(k, 1);
@@ -1757,6 +1852,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
     flash(`« ${item.name} » passé en fin de set`);
   }
   function queueSwap(a: number, b: number) {
+    if (a !== b && chainEdit(a, b)) return;
     const rq = rotatedQueue();
     if (!rq || a < 1 || b < 1 || a >= rq.r.length || b >= rq.r.length || a === b || !queueEditable()) return;
     [rq.r[a], rq.r[b]] = [rq.r[b], rq.r[a]];
@@ -1765,29 +1861,40 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
   const toQueueTrack = (t: LibTrack): QueueTrack => ({ id: t.id, name: t.name, bpm: t.bpm, camelot: t.camelot, art: t.art });
 
   // the order box of the relay (see lib/relayHost.ts): the Playlist view registers itself, the others publish through it
-  const hostApi = useRef<{ start: (id: string | null, idx?: number) => void; follow: (id: string) => boolean; stop: () => void; zap: (k: number) => void; swap: (a: number, b: number) => void; skipNow: () => void }>({ start: () => {}, follow: () => false, stop: () => {}, zap: () => {}, swap: () => {}, skipNow: () => {} });
+  const hostApi = useRef<{ start: (id: string | null, idx?: number, plan?: RelayPlan) => void; plan: (p: RelayPlan) => void; follow: (id: string) => boolean; stop: () => void; zap: (k: number) => void; swap: (a: number, b: number) => void; jump: (i: number) => void; skipNow: () => void }>({ start: () => {}, plan: () => {}, follow: () => false, stop: () => {}, zap: () => {}, swap: () => {}, jump: () => {}, skipNow: () => {} });
   useEffect(() => {
     hostApi.current = {
-      start: (id, idx) => {
+      start: (id, idx, plan) => {
         // the order may come from a library that changed the sets a moment ago: read what is stored
-        const fresh = loadLibrary();
+        const fresh = loadLibrary(true);
         dataRef.current = fresh;
         setData(fresh);
-        if (id) playPlaylistRelay(id, idx);
+        if (id) playPlaylistRelay(id, idx, plan);
         else {
           const none = { A: null, B: null };
           queueSrcRef.current = none;
           setQueueSrc(none);
-          startRelay(idx);
+          startRelay(idx, plan);
         }
+      },
+      // the song playing and the one waiting on the other deck stay: only what follows them changes
+      plan: (p) => {
+        const fg = relaySide.current, other = fg === "A" ? "B" : "A", was = liveQueue("A"), now = was[relayIdx.current[fg]]?.id, wait = was[relayIdx.current[other]]?.id;
+        relayPlan.current = p;
+        const place = (id?: string) => liveQueue("A").findIndex((t) => t.id === id);
+        if (!relayRef.current || place(now) < 0 || place(wait) < 0) return;
+        relayIdx.current = { ...relayIdx.current, [fg]: place(now), [other]: place(wait) };
+        relayPos.current = place(wait);
+        setRelayCur({ ...relayIdx.current });
       },
       follow: (id) => {
         const fg = relaySide.current, other = fg === "A" ? "B" : "A", fgDeck = fg === "A" ? engine.deckA : engine.deckB, od = other === "A" ? engine.deckA : engine.deckB;
-        const fresh = loadLibrary(), pl = fresh.playlists.find((p) => p.id === id);
+        const fresh = loadLibrary(true), pl = fresh.playlists.find((p) => p.id === id);
         if (!relayRef.current || relayFading.current || !relayArmed.current || od.playing || !pl || pl.trackIds.length < 2 || pl.trackIds[0] !== fgDeck.origin?.id) return false;
         dataRef.current = fresh;
         setData(fresh);
         const src = { A: id, B: id };
+        chainQ.current = { base: null, extra: [] };
         queueSrcRef.current = src;
         setQueueSrc(src);
         relayIdx.current[fg] = 0; // the song playing is the first of the new set
@@ -1805,6 +1912,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
       },
       zap: (k) => queueZap(k),
       swap: (a, b) => queueSwap(a, b),
+      jump: (i) => { if (relayRef.current && i >= 0 && i < liveQueue("A").length) startRelay(i, relayPlan.current, true); },
       skipNow: () => {
         if (!relayRef.current) return;
         if (relayFading.current) { flash("Un enchaînement est déjà en cours"); return; }
@@ -1823,9 +1931,23 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
     if (!splitLayout) return;
     return registerDeckStep((side, dir) => stepRef.current(side, dir));
   }, [splitLayout]);
+  const loadRef = useRef<(id: string, side: "A" | "B") => Promise<boolean>>(async () => false);
+  useEffect(() => {
+    loadRef.current = async (id, side) => {
+      const t = loadLibrary(true).tracks.find((x) => x.id === id), deck = side === "A" ? engine.deckA : engine.deckB;
+      if (!t) return false;
+      if (relayRef.current) stopRelay(); // the hand takes over: the automatic mix would replace this song
+      await loadToDeck(t, side);
+      return deck.origin?.id === id;
+    };
+  });
   useEffect(() => {
     if (!splitLayout) return;
-    return registerRelayHost({ start: (id, idx) => hostApi.current.start(id, idx), follow: (id) => hostApi.current.follow(id), stop: () => hostApi.current.stop(), zap: (k) => hostApi.current.zap(k), swap: (a, b) => hostApi.current.swap(a, b), skipNow: () => hostApi.current.skipNow() });
+    return registerDeckLoad((id, side) => loadRef.current(id, side));
+  }, [splitLayout]);
+  useEffect(() => {
+    if (!splitLayout) return;
+    return registerRelayHost({ start: (id, idx, plan) => hostApi.current.start(id, idx, plan), plan: (p) => hostApi.current.plan(p), follow: (id) => hostApi.current.follow(id), stop: () => hostApi.current.stop(), zap: (k) => hostApi.current.zap(k), swap: (a, b) => hostApi.current.swap(a, b), jump: (i) => hostApi.current.jump(i), skipNow: () => hostApi.current.skipNow() });
   }, [splitLayout]);
   useEffect(() => {
     if (!splitLayout) return;
@@ -1836,11 +1958,14 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
       cur: relayCur,
       now: rq ? toQueueTrack(rq.r[0]) : null,
       upcoming: rq ? rq.r.slice(1, 9).map(toQueueTrack) : [],
-      editable: !!rq && queueEditable(),
+      editable: !!rq && (chaining() || queueEditable()),
+      setId: rq ? queueSrcRef.current.A : null,
+      ids: rq ? rq.q.map((t) => t.id) : [],
+      once: relayPlan.current.once,
       firstLocked: !!rq && relayFading.current,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reads the refs of the relay at each change of its state or of the library
-  }, [splitLayout, relay, relayFg, relayCur, data]);
+  }, [splitLayout, relay, relayFg, relayCur, data, chainOn]);
 
   // transition length driving the auto-mix, taken from whichever set is queued
   // on Deck A (the relay's canonical source) — falls back to a smooth default.
@@ -1855,21 +1980,19 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
     return pl?.transitionType ?? "fade";
   }
   // The relay's playlist (the one queued on Deck A) and the step of its mix plan for the song playing on `side`
-  function relayPlaylist() {
-    const plId = queueSrcRef.current.A;
-    return plId ? dataRef.current.playlists.find((p) => p.id === plId) : undefined;
-  }
   function relayStepFor(side: "A" | "B", ov?: MixLaunch): MixStep | undefined {
     const pl = relayPlaylist();
     // a plan made for another order of the set (songs added, removed or moved since) is not followed
     const idx = relayIdx.current[side];
     const stored = !pl?.mixPlan || pl.dj?.auto === false || pl.mixPlan.length !== pl.trackIds.length - 1 ? undefined : idx >= 0 ? pl.mixPlan[idx] : undefined;
-    if (!ov?.enabled || stored?.manual) return stored;
+    // a song picked in the library belongs to no plan: its step is planned now, with the options of the set or the usual ones
+    const picked = idx >= 0 && !stored && (!!chainQ.current.base || (chainQ.current.extra.length > 0 && idx >= askedQueue(side).length - 1));
+    if ((!ov?.enabled && !picked) || stored?.manual) return stored;
     // the options chosen at launch rule: the step is planned now, for the two songs that meet, with them (a set's stored plan was made with its own options)
     const other = side === "A" ? "B" : "A";
     const here = idx >= 0 ? liveQueue(side)[idx] : undefined;
     const next = relayIdx.current[other] >= 0 ? liveQueue(other)[relayIdx.current[other]] : undefined;
-    const dj = effectiveDj(pl?.dj, ov);
+    const dj = (ov ? effectiveDj(pl?.dj, ov) : pl?.dj) ?? (picked ? DEFAULT_DJ : undefined);
     if (!here || !next || !dj || dj.auto === false) return stored;
     return planStep(here, next, "flow", dj, idx);
   }
@@ -2146,8 +2269,8 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
         if (relayRef.current && deck.origin?.id === id) deck.setPitch(0);
         return;
       }
-      deck.setPitch(p * 0.93);
-    }, 400);
+      deck.setPitch(p * 0.8);
+    }, 250);
   }
 
   // Watch the foreground deck; when a song is ~ending, start the other deck and
@@ -2185,6 +2308,11 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
         return;
       }
       const dead = deck.failed; // nothing plays: go to the other deck as soon as it is ready
+      // one single pass (the Hi-Fi view): the last song goes to its end, then everything stops, even after a pause or a move in it
+      if (relayPlan.current.once && relayIdx.current[side] === liveQueue(side).length - 1) {
+        if (dead || (deck.duration > 0 && deck.duration - deck.position() < 0.5)) stopRelay();
+        return;
+      }
       if (!dead && (!deck.playing || deck.duration <= 0)) return;
       let remain = dead ? 0 : deck.duration - deck.position();
 
@@ -2229,8 +2357,15 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
       console.info("[DJ enchaînement]", { type: TYPE, bpmOut, bpmIn, ecart: Math.round(bpmDiff(bpmOut, bpmIn) * 10) / 10, seuil: gapLimit, stemsOut: deck.stemsActive && deck.stemReady, stemsIn: otherDeck.stemsActive && otherDeck.stemReady, voixCoupees: vocalHold });
       // beat-matched: the incoming tempo follows the outgoing one and it starts exactly on a beat (or on a bar)
       let wait = 0;
-      if (step?.sync && TYPE !== "cut") {
-        engine.sync(other);
+      const braking = TYPE === "cut" && step?.tail === "brake";
+      // two tempos: both songs meet on the way. The incoming one starts at the tempo heard, the pair glides to its own, and it is home when the blend ends
+      const startPct = deck.pitchPct, heardBpm = bpmOut * (1 + startPct / 100), bridge = TYPE !== "cut" && bridged(heardBpm, bpmIn);
+      const locked = bridge && gapPct(heardBpm, bpmIn) > 6 ? [deck, otherDeck].filter((d) => !d.keyLock) : []; // a wide gap would be heard as a change of key
+      locked.forEach((d) => d.toggleKeyLock());
+      const unlock = () => locked.splice(0).forEach((d) => { if (d.keyLock) d.toggleKeyLock(); });
+      if (bridge) otherDeck.setPitch(bridgeAt(bpmOut, bpmIn, 0, startPct).inn);
+      if (bridge || (step?.sync && TYPE !== "cut")) {
+        if (!bridge) engine.sync(other);
         wait = alignDelaySec(deck, otherDeck, dj?.phrase === false ? 1 : 4);
         if (wait > Math.max(0, remain - 3)) wait = alignDelaySec(deck, otherDeck, 1); // too close to the end for a bar
       }
@@ -2240,7 +2375,6 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
         if (hitAt !== null && hitAt - deck.position() < remain - 3) wait = Math.max(0, (hitAt - deck.position() - 0.03) / Math.max(deck.playRate, 0.5));
       }
       const secs = TYPE === "cut" ? 0 : Math.min(FADE, Math.max(2, remain - wait - 0.2));
-      const braking = TYPE === "cut" && step?.tail === "brake";
       // both songs in stem mode (or one of them): a stem technique replaces the plain blend
       const stemMode: StemMode = dj?.stems ?? "punchy";
       const tech =
@@ -2278,7 +2412,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
           relayFade(other, 0.9, "fade", false); // the old song slows down while it fades away
           brakeOut(deck);
         } else {
-          relayFade(other, Math.max(secs, 0.05), TYPE, !!step?.bassSwap && !tech, tech ? { tech, mode: stemMode } : undefined, { holdVocals: vocalHold });
+          relayFade(other, Math.max(secs, 0.05), TYPE, !!step?.bassSwap && !tech, tech ? { tech, mode: stemMode } : undefined, { holdVocals: vocalHold, tempo: bridge ? (k) => { const b = bridgeAt(bpmOut, bpmIn, k, startPct); deck.setPitch(b.out); otherDeck.setPitch(k >= 1 ? 0 : b.inn); } : undefined });
           if (vocalHold) {
             vocalHeld.current[other] = true;
             releaseVocalsWhenHome(otherDeck, otherDeck.origin?.id, other);
@@ -2299,7 +2433,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
           }
         }
         if (vocalNote) showDjAction(vocalNote); // (when no move of the style came with the change)
-        if (step?.sync && TYPE !== "cut") window.setTimeout(() => pitchHome(otherDeck), (secs + 1) * 1000);
+        if (!bridge && step?.sync && TYPE !== "cut") window.setTimeout(() => pitchHome(otherDeck), (secs + 1) * 1000);
         window.setTimeout(() => announceOver(other), TYPE === "cut" ? 300 : Math.min(secs * 0.35, 4) * 1000);
       };
       if (wait > 0) window.setTimeout(go, wait * 1000);
@@ -2308,6 +2442,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
       setRelayFg(other); // the incoming deck is now "en cours" in the list
       // once the fade is done, stop the old deck and cue its next single
       window.setTimeout(() => {
+        unlock();
         if (!relayRef.current) return;
         deck.pause();
         deck.setFilter(0); // reset — this deck gets reused for the next song
@@ -2330,6 +2465,59 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
     return () => clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [relay]);
+
+  // Nothing drives the decks and a song ends: the mix goes on by itself (« Enchaîner », on by default). A song already
+  // waiting on the other deck is played when this one is over; otherwise one of the library is blended in before the end.
+  const chainFrom = useRef<(side: "A" | "B", over: boolean) => void>(() => {});
+  useEffect(() => {
+    chainFrom.current = (side, over) => {
+      const other = side === "A" ? "B" : "A", deck = side === "A" ? engine.deckA : engine.deckB, od = other === "A" ? engine.deckA : engine.deckB;
+      const asTrack = (d: typeof deck): LibTrack => dataRef.current.tracks.find((t) => t.id === d.origin?.id) ?? { id: d.origin?.id ?? `deck:${d.name}`, name: d.name, source: (d.origin?.source ?? "local") as LibTrack["source"], url: d.origin?.url, art: d.coverArt || undefined, deck: null, bpm: d.bpm || undefined, camelot: d.key?.camelot, durationSec: d.duration, addedAt: 0 };
+      const none = { A: null, B: null };
+      queueSrcRef.current = none;
+      setQueueSrc(none);
+      relayPlan.current = { order: null, once: false };
+      chainQ.current = { base: over ? [asTrack(deck), asTrack(od)] : [asTrack(deck)], extra: [] };
+      relayRef.current = true;
+      setRelay(true);
+      relayFading.current = false;
+      relayArmed.current = false; // no change starts before the next song is on its deck
+      relayIdx.current = over ? ({ [side]: 0, [other]: 1 } as Record<"A" | "B", number>) : ({ [side]: 0, [other]: -1 } as Record<"A" | "B", number>);
+      relayPos.current = over ? 1 : 0;
+      relaySide.current = over ? other : side;
+      setRelayFg(relaySide.current);
+      if (over) { engine.setCrossfade(other === "B" ? 1 : 0); od.play(); }
+      relayLoadNext(over ? side : other, false)
+        .then((ok) => { if (ok) flash("Le mix continue avec tes titres"); }, () => {})
+        .finally(() => { relayArmed.current = true; });
+    };
+  });
+  useEffect(() => {
+    if (!splitLayout || relay || liveA || liveB) return;
+    let last: { side: "A" | "B"; name: string; left: number } | null = null;
+    const done = new Set<string>(); // the songs that played since nobody drives the decks
+    const id = window.setInterval(() => {
+      const decks = { A: engine.deckA, B: engine.deckB };
+      for (const d of [decks.A, decks.B]) if (d.playing && d.name) done.add(songKey(d.name));
+      const on = (["A", "B"] as const).filter((s) => decks[s].playing);
+      if (!getChain() || on.length > 1 || !dataRef.current.tracks.length) { last = null; return; }
+      const waits = (s: "A" | "B") => { const d = decks[s]; return !!d.name && d.duration > 0 && !done.has(songKey(d.name)); };
+      if (on.length === 1) {
+        const side = on[0], d = decks[side], left = (d.duration - d.position()) / Math.max(0.5, d.playRate);
+        if (!(d.duration > 0) || d.loopRange || d.repeat) { last = null; return; }
+        last = { side, name: d.name, left };
+        // short sounds (samples, loops) are not songs
+        if (d.duration > 60 && left > 2 && left < 25 && !waits(side === "A" ? "B" : "A")) { last = null; chainFrom.current(side, false); }
+        return;
+      }
+      if (!last) return;
+      const d = decks[last.side], was = last;
+      last = null;
+      // it stopped by itself at its end (a pause keeps its place)
+      if (d.name === was.name && d.duration > 60 && was.left < 2 && (d.position() < 0.5 || d.position() > d.duration - 0.4) && waits(was.side === "A" ? "B" : "A")) chainFrom.current(was.side, true);
+    }, 500);
+    return () => window.clearInterval(id);
+  }, [splitLayout, relay, liveA, liveB, engine]);
 
   // Jump a deck to the previous / next single filed for it (loops the queue).
   // Works standalone and keeps the LIVE / relay indices in sync so an active
@@ -2361,15 +2549,15 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
   // which one is queued next, so the list can mark "en cours" and blink "à suivre"
   // in that deck's colour.
   function liveMark(side: "A" | "B"): { cur: string | null; next: string | null } {
-    const q = data.tracks.filter((t) => t.deck === side);
-    if (q.length === 0) return { cur: null, next: null };
     // A→B→A relay: foreground deck = playing now, the other = cued next (blinks)
     if (relayOn) {
       const i = relayCurShown[side];
-      if (i < 0 || i >= q.length) return { cur: null, next: null };
-      const id = q[i].id;
+      const id = host.ids[i];
+      if (!id) return { cur: null, next: null };
       return side === relayFgShown ? { cur: id, next: null } : { cur: null, next: id };
     }
+    const q = data.tracks.filter((t) => t.deck === side);
+    if (q.length === 0) return { cur: null, next: null };
     const on = side === "A" ? liveA : liveB;
     if (!on) return { cur: null, next: null };
     const i = liveCur[side];
@@ -2432,7 +2620,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
                 className="hw-flat"
                 title="Monter dans la file"
               >
-                ▲
+                <Glyph k="up" />
               </button>
               <button
                 onClick={() => moveInPlaylist(plId!, t.id, 1)}
@@ -2440,7 +2628,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
                 className="hw-flat"
                 title="Descendre dans la file"
               >
-                ▼
+                <Glyph k="down" />
               </button>
             </div>
             <button
@@ -2448,7 +2636,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
               className="hw-btn px-1.5"
               title="Démarrer le set ici : Relais A→B→A à partir de ce titre — les suivants s'enchaînent dans l'ordre, en boucle"
             >
-              ▶ ici
+              <Glyph k="play" /> ici
             </button>
           </div>
         )}
@@ -2568,7 +2756,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
 
         {/* load — each button only disables ITSELF while loading, so a slow or
             failed send never locks out the other rows/decks. Hidden inside a
-            set: use the set's own ▶ Deck A/B/Relais controls instead. */}
+            set: use the set's own Deck A/B/Relais controls instead. */}
         {!inPl && (
         <div className="flex basis-full flex-col items-center gap-0.5 sm:basis-auto sm:shrink-0">
           <span className="hw-cap">Charger</span>
@@ -3077,7 +3265,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
                     className={`hw-btn px-2 ${sameArtist ? "hw-btn-on" : ""}`}
                     title="Restreindre la sélection au même groupe / chanteur que la graine"
                   >
-                    Même artiste{sameArtist ? " ✓" : ""}
+                    Même artiste{sameArtist ? <> <Glyph k="check" /></> : ""}
                   </button>
                   <button
                     onClick={() => seedFromDeck("A")}
@@ -3245,7 +3433,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
                             {t.genre ? ` · ${t.genre}` : ""}
                             {t.bpm ? (
                               <span style={close ? { color: "var(--sk-led)", fontWeight: 700 } : undefined}>
-                                {" · "}{t.bpm} BPM{close ? " ✓" : ""}
+                                {" · "}{t.bpm} BPM{close ? <> <Glyph k="check" /></> : ""}
                               </span>
                             ) : ""}
                           </div>
@@ -3433,7 +3621,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
       if (dest === "relay") playPlaylistRelay(id, startIdx);
       else playPlaylistLive(dest, id, startIdx);
     };
-    const ap = activePlaylist ?? data.playlists[0] ?? null; // the first set is open by default
+    const ap = activePlaylist ?? data.playlists.find((p) => p.trackIds.length) ?? null; // the first set is open by default
     const setIds = new Set(ap?.trackIds ?? []);
     const readyCount = data.tracks.filter((t) => stemOf(t.id).state === "done").length;
 
@@ -3463,15 +3651,18 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
         onAddFound={addFoundToSet}
         onListFound={fileFound}
         onListMeta={listMeta}
-        onCreateWith={(name, ids) => { const p: Playlist = { id: uid(), name: freeName(name), trackIds: [...new Set(ids)], transitionSec: 12 }; persist((d) => ({ ...d, playlists: [...d.playlists, p] })); setActivePl(p.id); flash(`Set « ${p.name} » créé : ${p.trackIds.length} titres`); }}
+        onWish={keepWish}
+        onCreateWith={(name, ids, from, left) => { const p: Playlist = { id: uid(), name: freeName(name), trackIds: [...new Set(ids)], transitionSec: 12, from, left }; persist((d) => ({ ...d, playlists: [...d.playlists, p] })); setActivePl(p.id); flash(p.trackIds.length ? `Set « ${p.name} » créé : ${p.trackIds.length} titres` : `« ${p.name} » attend ses titres : il rejoint tes sets au premier ajouté`); }}
         rail={{
           tracks: data.tracks,
-          playlists: data.playlists,
+          playlists: data.playlists.filter((p) => p.trackIds.length || p.id === ap?.id), // the one that is still empty shows only while it is open
           activeId: ap?.id ?? null,
           driving,
           onSelect: (id) => setActivePl(id),
           onCreate: createSetNamed,
           onUpdateSet: (id, patch) => persist((d) => ({ ...d, playlists: d.playlists.map((p) => (p.id === id ? { ...p, ...patch } : p)) })),
+          onDuplicate: duplicatePlaylist,
+          onDelete: delPlaylist,
           onDropTracks: (id, ids) => addTracksAt(id, ids),
           onPlay: (dest, id) => sendSet(dest, id),
           stemReady: (id) => stemOf(id).state === "done",
@@ -3651,7 +3842,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
             style={{ ["--led" as string]: COLOR_A, color: COLOR_A }}
             title="Deck A : single précédent (classés A)"
           >
-            ⏮
+            <Glyph k="prev" />
           </button>
           <button
             aria-pressed={liveA}
@@ -3669,7 +3860,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
             style={{ ["--led" as string]: COLOR_A, color: COLOR_A }}
             title="Deck A : single suivant (classés A)"
           >
-            ⏭
+            <Glyph k="next" />
           </button>
           {/* Deck B : single précédent · LIVE · single suivant */}
           <button
@@ -3678,7 +3869,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
             style={{ ["--led" as string]: COLOR_B, color: COLOR_B }}
             title="Deck B : single précédent (classés B)"
           >
-            ⏮
+            <Glyph k="prev" />
           </button>
           <button
             aria-pressed={liveB}
@@ -3695,7 +3886,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
             style={{ ["--led" as string]: COLOR_B, color: COLOR_B }}
             title="Deck B : single suivant (classés B)"
           >
-            ⏭
+            <Glyph k="next" />
           </button>
           <button
             onClick={() => toggleRelay()}
@@ -3735,7 +3926,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
                 style={{ ["--led" as string]: COLOR_A, color: COLOR_A }}
                 title="Lancer ce set sur le Deck A, maintenant"
               >
-                ▶A
+                <Glyph k="play" />A
               </button>
               <button
                 onClick={() => activePl && playPlaylistLive("B", activePl)}
@@ -3744,7 +3935,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
                 style={{ ["--led" as string]: COLOR_B, color: COLOR_B }}
                 title="Lancer ce set sur le Deck B, maintenant"
               >
-                ▶B
+                <Glyph k="play" />B
               </button>
               <button
                 onClick={() => activePl && playPlaylistRelay(activePl)}
@@ -3760,7 +3951,7 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
             onClick={() => setCollapsed((c) => !c)}
             className="hw-btn px-2"
           >
-            {collapsed ? "▼ Ouvrir" : "▲ Replier"}
+            {collapsed ? <><Glyph k="down" /> Ouvrir</> : <><Glyph k="up" /> Replier</>}
           </button>
         </div>
       </div>
@@ -3992,4 +4183,5 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
   );
 }
 
+const clockNow = () => Date.now();
 export const MediaLibrary = memo(MediaLibraryImpl);

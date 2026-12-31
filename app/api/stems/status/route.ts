@@ -8,7 +8,7 @@ export async function GET(req: NextRequest) {
   try {
     const { searchParams } = req.nextUrl;
     const find = searchParams.get("find"); // several sounds at once, whatever the quality of their stems
-    if (find) return NextResponse.json({ found: findCached(find.split(",").filter((h) => /^[a-f0-9]{16}$/.test(h)).slice(0, 12)) });
+    if (find) return NextResponse.json({ found: findCached(find.split(",").filter((h) => /^[a-f0-9]{16}$/.test(h)).slice(0, 12), searchParams.get("six") === "1") });
     const hash = searchParams.get("hash");
     const model = (searchParams.get("model") ?? "htdemucs") as StemModel;
     const ultra = searchParams.get("ultra") === "1";

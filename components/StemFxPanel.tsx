@@ -16,6 +16,7 @@ interface Props {
   color: string;
   rerender: () => void;
   onClose: () => void;
+  more: () => void; // the forty-five boxes of the deck, on this stem
 }
 
 const PRESETS: { name: string; title: string; filter: number; drive: number; verb: number; delay: number }[] = [
@@ -151,7 +152,7 @@ function XyPad({
   );
 }
 
-export function StemFxPanel({ deck, i, label, color, rerender, onClose }: Props) {
+export function StemFxPanel({ deck, i, label, color, rerender, onClose, more }: Props) {
   const [djRack] = useState(() => deck.stemFxRack(i));
   const filter = deck.stemFilterX[i] ?? 0;
   const drive = deck.stemDriveAmt[i] ?? 0;
@@ -190,6 +191,8 @@ export function StemFxPanel({ deck, i, label, color, rerender, onClose }: Props)
             Fermer
           </button>
         </div>
+
+        <button type="button" className="hw-btn hw-btn-on w-full" onClick={more} title="Les façades d'effets de cette platine, posées sur ce stem seul">Tous les effets pour ce stem : reverbs, échos, amplis, modulations</button>
 
         <div className="flex flex-wrap gap-1.5">
           {PRESETS.map((p) => (

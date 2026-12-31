@@ -1,4 +1,5 @@
 "use client";
+import { Glyph } from "../Icons";
 import { dedupeOnline, rankOnline } from "@/lib/trackRank";
 import { SourcePick, useSongSource } from "@/components/SourcePick";
 import { Fragment, useEffect, useRef, useState } from "react";
@@ -396,7 +397,7 @@ export function YouTubeSearch({ ctx, color, busy, onOpen }: {
                   className={`hw-btn px-2 ${previewId === t.id ? "hw-btn-on" : ""}`}
                   style={previewId === t.id ? { ["--led" as string]: color } : {}}
                 >
-                  {previewId === t.id ? "■ Stop" : "Écouter"}
+                  {previewId === t.id ? <><Glyph k="stop" /> Stop</> : "Écouter"}
                 </button>
                 <button
                   onClick={() => open(t)}

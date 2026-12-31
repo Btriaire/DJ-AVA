@@ -2,6 +2,7 @@ declare module "soundtouchjs" {
   export class SoundTouch {
     tempo: number;
     pitch: number;
+    pitchSemitones: number;
     rate: number;
   }
 

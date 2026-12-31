@@ -6,7 +6,7 @@ const { chromium } = require(process.env.PW);
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- same
 const fs = require("node:fs");
 const all = [...fs.readFileSync("lib/moduleCatalog.ts", "utf8").matchAll(/^\s+(?:[A-Z]\("\w+", |\{ key: )"(\w+)"/gm)].map((m) => m[1]);
-const views = ["Console", "Explorer", "Radio-AVA", "Platines", "Sets", "Préparation", "Atelier"].map((v) => `vue:${v}`);
+const views = ["Console", "Explorer", "Radio-AVA", "Platines", "Sets", "Préparation", "AVA Studio"].map((v) => `vue:${v}`);
 const [si, sn] = (process.env.SHARD || "0/1").split("/").map(Number);
 
 // what hides faders until it is pressed, by module
@@ -14,8 +14,8 @@ const press = {
   eq: [/^faders/i], studio: [/^Step FX$/], drums: [/Remplacer la batterie/i], remix: [/^(Batterie|BAT|Drums).*scène 1|scène 1.*(Batterie|BAT|Drums)/i],
   rhythm: [/Ajouter au deck A/i, /^Réglages$/, /Réglages fins/, /Composer une liaison/i],
   sets: [/^Sets/, /Essai/, /Régler le mix/, /^Enchaînements/], assistant: [/^Préparation/, /Un set existant/, (p) => p.locator("select", { hasText: "Essai" }).last().selectOption({ index: 1 }), /^Suivant/, /Calculer l.ordre/, /^Suivant/],
-  ace: [/^Atelier/, /^ACE Music Studio$/, (p) => p.locator(".lg-song").first().click(), (p) => p.waitForTimeout(2500)], table: [/^Atelier/, /^ACE Music Studio$/, (p) => p.locator(".lg-song").first().click(), (p) => p.waitForTimeout(2500), /^Table de mixage$/], roll: [/^Atelier/, /^ACE Music Studio$/, (p) => p.locator(".lg-song").first().click(), (p) => p.waitForTimeout(2500), /^Piano roll$/], // with MUSIC_STUDIO_DIR = a test folder that holds a song, and no STEMS_CACHE_DIR (the studio is closed on the server)
-  cellules: [/^Sauver la cellule 1 \(/, /^Atelier/, /^Ouvrir Boucle/, /^Dynamique$/i, /^(Compresseur|Gate|Saturation|Transitoires|Limiteur)/i],
+  ace: [/^AVA Studio/, /^ACE Music Studio$/, (p) => p.locator(".lg-song").first().click(), (p) => p.waitForTimeout(2500)], table: [/^AVA Studio/, /^ACE Music Studio$/, (p) => p.locator(".lg-song").first().click(), (p) => p.waitForTimeout(2500), /^Table de mixage$/], roll: [/^AVA Studio/, /^ACE Music Studio$/, (p) => p.locator(".lg-song").first().click(), (p) => p.waitForTimeout(2500), /^Piano roll$/], // with MUSIC_STUDIO_DIR = a test folder that holds a song, and no STEMS_CACHE_DIR (the studio is closed on the server)
+  cellules: [/^Sauver la cellule 1 \(/, /^AVA Studio/, /^Ouvrir Boucle/, /^Dynamique$/i, /^(Compresseur|Gate|Saturation|Transitoires|Limiteur)/i],
 };
 const base = { cellules: "samplepad" }; // the module these scenes start from
 const keys = (process.env.ONLY ? process.env.ONLY.split(",") : [...views, "telephone", ...Object.keys(press).filter((k) => !all.includes(k)), ...all]).filter((_, i) => i % sn === si);

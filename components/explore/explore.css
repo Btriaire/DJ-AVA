@@ -70,9 +70,7 @@
 @media (prefers-reduced-motion: reduce) { .xp *, .xp-load { animation: none !important; transition: none !important; } }
 
 /* finds for the owner of the library */
-.xp-finds { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px; } .xp-finds > i { aspect-ratio: 1; border-radius: 3px; animation: xp-wait 1.2s ease-in-out infinite alternate; } @keyframes xp-wait { to { opacity: 0.45; } }
-.xp-find { display: grid; align-content: start; gap: 2px; min-width: 0; text-align: left; border-radius: 3px; } .xp-find :is(img, i) { width: 100%; aspect-ratio: 1; margin-bottom: 4px; border-radius: 3px; transition: filter 0.15s; } .xp-find:hover img { filter: brightness(1.18); } .xp-find[data-on] :is(img, i) { box-shadow: 0 0 0 3px var(--sk-led); } .xp-find :is(b, span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; } .xp-find span { font-size: 12px; color: var(--sk-soft); }
-@media (max-width: 1100px) { .xp-finds { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.xp-videos { padding-top: 14px; border-top: 1px solid var(--sk-line); }
 
 /* tempo from left to right, key from top to bottom */
 .xp-chart { display: grid; gap: 10px; } .xp-chart > p { font-size: 14px; color: var(--sk-soft); }

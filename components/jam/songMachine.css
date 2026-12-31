@@ -1,0 +1,133 @@
+@layer components {
+  /* Façade : alu noir mat, texte clair à 7:1 minimum, sans-serif droite */
+  .sm-doors, .sm-lanes, .sm-foot {
+    background: url("/faders/peinture.webp") 0 0 / 100px, oklch(0.24 0.006 60);
+    background-blend-mode: overlay;
+    border-radius: 10px;
+    box-shadow: inset 0 1px 0 oklch(0.33 0.006 60), inset 0 0 0 1px oklch(0.30 0.006 60);
+  }
+
+  .sm-screen, .sm-doors, .sm-lanes, .sm-foot, .sm-status {
+    font-family: ui-sans-serif, system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-style: normal;
+    font-synthesis: none;
+    color: oklch(0.95 0.008 85);
+  }
+
+  /* Écran ambre */
+  .sm-screen {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 2px 14px;
+    margin: 10px 0 0;
+    padding: 12px 16px;
+    border-radius: 8px;
+    background: radial-gradient(120% 140% at 50% -20%, oklch(0.30 0.05 72), oklch(0.17 0.03 60) 72%);
+    color: oklch(0.88 0.13 78);
+    box-shadow: inset 0 0 0 1px oklch(0.12 0.02 60), inset 0 0 24px oklch(0.08 0.02 60 / 0.9);
+    font-variant-numeric: tabular-nums;
+  }
+  .sm-title { grid-column: 1; font-size: 1.05rem; font-weight: 700; overflow-wrap: anywhere; }
+  .sm-time { grid-column: 2; font-size: 1.5rem; font-weight: 700; letter-spacing: 0.04em; white-space: nowrap; }
+  .sm-meta { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.82rem; color: oklch(0.84 0.11 78); }
+
+  /* Portes : bibliothèque et fichier MIDI */
+  .sm-doors {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 14px;
+    margin-top: 10px;
+    padding: 14px;
+  }
+  .sm-doors.sm-closed { grid-template-columns: minmax(0, 1fr); }
+  .sm-closed .sm-door, .sm-doors:not(.sm-closed) .sm-swap { display: none; }
+  .sm-swap { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+  .sm-loaded { font-weight: 700; overflow-wrap: anywhere; }
+  .sm-door { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .sm-h { margin: 0; font-size: 0.76rem; letter-spacing: 0.12em; text-transform: uppercase; color: oklch(0.90 0.01 85); }
+  .sm-search, .sm-kit {
+    min-height: 34px;
+    padding: 6px 10px;
+    border: 1px solid oklch(0.36 0.008 60);
+    border-radius: 6px;
+    background: oklch(0.18 0.006 60);
+    color: oklch(0.95 0.008 85);
+    font: inherit;
+  }
+  .sm-search::placeholder { color: oklch(0.80 0.01 85); opacity: 1; }
+  .sm-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 230px; overflow: auto; }
+  .sm-song {
+    display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 6px 10px;
+    border: 1px solid oklch(0.32 0.006 60); border-radius: 6px;
+    background: oklch(0.21 0.006 60); color: oklch(0.95 0.008 85);
+    font: inherit; text-align: left; cursor: pointer;
+  }
+  .sm-song:hover:not(:disabled) { background: oklch(0.28 0.008 60); }
+  .sm-song:disabled { opacity: 0.55; cursor: progress; }
+  .sm-songname { flex: 1 1 auto; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sm-tag { flex: 0 0 auto; padding: 2px 7px; border-radius: 999px; background: oklch(0.38 0.10 78); color: oklch(0.96 0.01 85); font-size: 0.7rem; }
+  .sm-year { flex: 0 0 auto; font-size: 0.78rem; color: oklch(0.86 0.01 85); font-variant-numeric: tabular-nums; }
+  .sm-empty { margin: 0; padding: 6px 2px; font-size: 0.85rem; color: oklch(0.86 0.01 85); }
+  .sm-drop {
+    margin: 0; padding: 16px 12px; border: 1px dashed oklch(0.46 0.008 60); border-radius: 8px;
+    text-align: center; font-size: 0.85rem; color: oklch(0.90 0.01 85);
+  }
+  .sm-file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+  /* Pistes */
+  .sm-lanes { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; padding: 12px; position: relative; }
+  .sm-row {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px;
+    padding: 8px 10px; border-radius: 8px;
+    background: oklch(0.21 0.006 60 / 0.82);
+    box-shadow: inset 0 0 0 1px oklch(0.30 0.006 60);
+  }
+  .sm-led {
+    flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%;
+    background: oklch(0.34 0.01 70);
+    box-shadow: inset 0 0 2px oklch(0.10 0 0);
+    transition: background 120ms linear, box-shadow 120ms linear;
+  }
+  .sm-led[data-led="1"] { background: oklch(0.88 0.16 82); box-shadow: 0 0 10px oklch(0.82 0.16 82 / 0.85); }
+  .sm-lname { flex: 0 0 auto; min-width: 92px; font-size: 0.86rem; font-weight: 700; letter-spacing: 0.02em; }
+  .sm-track {
+    position: relative; flex: 1 0 100%; height: 46px;
+    border-radius: 6px; overflow: hidden; cursor: crosshair;
+    background: oklch(0.16 0.006 60);
+    box-shadow: inset 0 0 0 1px oklch(0.30 0.006 60);
+  }
+  .sm-canvas { display: block; width: 100%; height: 46px; }
+  .sm-play {
+    position: absolute; top: 0; bottom: 0; left: var(--sm-pos, 0%);
+    width: 2px; margin-left: -1px; pointer-events: none;
+    background: oklch(0.90 0.15 82);
+    box-shadow: 0 0 8px oklch(0.90 0.15 82 / 0.8);
+  }
+
+  /* Pied et messages */
+  .sm-foot { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; padding: 12px; }
+  .sm-status { margin: 8px 0 0; min-height: 20px; font-size: 0.85rem; color: oklch(0.92 0.015 85); }
+
+  /* Cibles de 32 px minimum */
+  .sm-doors :where(button, [role="button"], input, select, a),
+  .sm-lanes :where(button, [role="button"]),
+  .sm-foot :where(button, [role="button"]) { min-height: 32px; min-width: 32px; }
+
+  /* Focus visible */
+  .sm-doors :focus-visible, .sm-lanes :focus-visible, .sm-foot :focus-visible {
+    outline: 2px solid oklch(0.86 0.14 82);
+    outline-offset: 2px;
+  }
+
+  /* Une seule colonne sous 700 px */
+  @media (max-width: 700px) {
+    .sm-doors { grid-template-columns: minmax(0, 1fr); }
+    .sm-screen { grid-template-columns: minmax(0, 1fr); }
+    .sm-time { grid-column: 1; font-size: 1.25rem; }
+    .sm-row { gap: 6px 8px; }
+    .sm-lname { flex: 1 1 auto; }
+    .sm-list { max-height: 180px; }
+  }
+}
+@layer components { .sm-row select { min-block-size: 34px; padding: 0 10px; font-size: 14px; color: oklch(0.96 0.01 85); background: oklch(0.19 0.006 60); border: 1px solid oklch(0.5 0.01 70); border-radius: 4px; } }

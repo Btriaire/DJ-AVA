@@ -1,0 +1,23 @@
+/* What makes a panel a photograph: one light for the whole machine, its wear, the glass of its lamps and screens. Loaded last. The pictures come from scripts/render_vst.py. */
+@layer components {
+/* the soft box above, the shadow at the foot, scratches and dust: a sheet of glass laid over everything, that no finger meets */
+.vf-b::before { content: ""; position: absolute; inset: 0; z-index: 5; pointer-events: none; border-radius: inherit; background: radial-gradient(90% 75% at 26% -12%, oklch(1 0.01 90 / 0.05), transparent 72%), linear-gradient(transparent 60%, oklch(0 0 0 / 0.08)), url("/faders/usure.webp") 0 0 / 640px 400px; }
+/* three of them only ever lived on a screen: nothing wears there */
+:is([data-vst="serum"], [data-vst="alchemy"], [data-vst="pigments"]) .vf-b::before, :is([data-vst="serum"], [data-vst="alchemy"], [data-vst="pigments"]) .vy::after { content: none; }
+.vf-b .vy { z-index: 6; }   /* the keys are wiped by the hands */
+
+/* the keys come out from under a strip of red felt */
+.vy::after { content: ""; position: absolute; inset: 0 0 auto; block-size: 17px; z-index: 2; pointer-events: none; background: linear-gradient(oklch(0.36 0.14 25) 0 2px, oklch(0 0 0 / 0.62) 2px, transparent); }
+:is([data-vst="tb303"], [data-vst="buchla"]) .vy::after { content: none; }
+.vy-w[data-on] { background: url("/faders/clavier-blanc.webp") center / 100% 100%, var(--key-on, oklch(0.86 0.09 var(--hue, 70))); background-blend-mode: multiply; }
+
+/* a lamp is a small dome: the window of the room shows in it, lit or not */
+:is(.vb.lamp:not(.rock) > i, .vb.pw > i, .lamp-r, .lamp-o) { position: relative; }
+:is(.vb.lamp:not(.rock) > i, .vb.pw > i, .lamp-r, .lamp-o, .tear > i, [data-vst="tb303"] .vy i)::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: radial-gradient(circle at 35% 25%, oklch(1 0 0 / 0.85), transparent 36%), radial-gradient(circle at 50% 42%, transparent 45%, oklch(0 0 0 / 0.42) 100%); }
+:is(.vb.lamp:not(.rock)[aria-pressed="true"] > i, :is(.lamp-r, .lamp-o)[data-on])::before { background: radial-gradient(circle at 35% 25%, oklch(1 0 0 / 0.95), transparent 30%), radial-gradient(circle, oklch(1 0.05 95 / 0.75), transparent 58%); }
+
+/* red numbers behind smoked glass, and the shine of the room on every screen */
+.seg { block-size: 1.15em; inline-size: auto; overflow: visible; color: inherit; } .seg :is(polygon, circle) { fill: color-mix(in oklch, currentColor 13%, transparent); } .seg circle { r: 1.7px; } .seg [data-on] { fill: currentColor; stroke: currentColor; stroke-width: 0.5; filter: drop-shadow(0 0 1.6px currentColor); }
+.led7, .ld output { position: relative; } :is(.led7, .ld output)::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(168deg, oklch(1 0 0 / 0.2), oklch(1 0 0 / 0.05) 40%, transparent 41%); }
+.lcd { position: relative; } .lcd::before { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; background: linear-gradient(165deg, oklch(1 0 0 / 0.26), transparent 38%), repeating-linear-gradient(90deg, oklch(0 0 0 / 0.05) 0 1px, transparent 1px 2.5px), repeating-linear-gradient(oklch(0 0 0 / 0.05) 0 1px, transparent 1px 2.5px); }
+}

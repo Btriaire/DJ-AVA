@@ -1,0 +1,215 @@
+.sm-pad {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1.05;
+  container-type: inline-size;
+  container-name: sm-pad;
+  overflow: hidden;
+  border: 1px solid var(--sk-line);
+  border-radius: 14px;
+  background:
+    radial-gradient(90% 80% at 100% 0%, oklch(0.34 0.08 240 / 0.55), transparent 70%),
+    radial-gradient(90% 80% at 0% 100%, oklch(0.32 0.06 140 / 0.5), transparent 70%),
+    repeating-linear-gradient(to right, transparent 0 calc(100% / 6 - 1px), oklch(1 0 0 / 0.07) calc(100% / 6 - 1px) calc(100% / 6)),
+    repeating-linear-gradient(to bottom, transparent 0 calc(100% / 6 - 1px), oklch(1 0 0 / 0.07) calc(100% / 6 - 1px) calc(100% / 6)),
+    var(--sk-well);
+  box-shadow:
+    inset 0 1px 0 var(--sk-line),
+    inset 0 0 28px var(--sk-front),
+    0 6px 20px var(--sk-front);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  color: var(--sk-ink);
+}
+
+.sm-axis {
+  position: absolute;
+  z-index: 6;
+  font-size: 12px;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  color: var(--sk-ink);
+  text-shadow: 0 1px 0 var(--sk-line), 0 -1px 0 var(--sk-front);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.sm-axis-top {
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.sm-axis-bottom {
+  bottom: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.sm-axis-left,
+.sm-axis-right {
+  top: 50%;
+  writing-mode: vertical-rl;
+  transform: translateY(-50%);
+}
+
+.sm-axis-left {
+  left: 6px;
+}
+
+.sm-axis-right {
+  right: 6px;
+}
+
+.sm-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.sm-line {
+  stroke: oklch(0.78 0.14 var(--h) / 0.85);
+  fill: none;
+  filter: drop-shadow(0 0 2px oklch(0.7 0.14 var(--h) / 0.7));
+}
+
+.sm-spot {
+  position: absolute;
+  z-index: 3;
+  width: 48px;
+  height: 36px;
+  transform: translate(-50%, -50%);
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  color: var(--sk-ink);
+  font: inherit;
+  cursor: pointer;
+  touch-action: none;
+  appearance: none;
+}
+
+.sm-spot:focus-visible {
+  outline: 2px solid var(--sk-led);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+.sm-spot:disabled {
+  cursor: default;
+}
+
+.sm-halo {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(30px + var(--p, 0) * 56px);
+  height: calc(30px + var(--p, 0) * 56px);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: oklch(0.5 0.12 var(--h) / 0.35);
+  filter: blur(5px);
+  opacity: calc(0.45 + var(--p, 0) * 0.55);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.sm-glyph {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0.75;
+  color: var(--sk-ink);
+}
+
+.sm-glyph svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.sm-spot[data-lit="true"] .sm-glyph {
+  opacity: 1;
+}
+
+.sm-name {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  font-size: 12px;
+  line-height: 1.1;
+  color: var(--sk-ink);
+  text-shadow: 0 0 4px var(--sk-well), 0 0 2px var(--sk-well);
+  width: max-content;
+  max-width: 88px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.sm-puck {
+  position: absolute;
+  z-index: 5;
+  width: 34px;
+  height: 34px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 1px solid var(--sk-ink);
+  background: radial-gradient(
+    circle,
+    var(--sk-led) 0 36%,
+    var(--sk-front) 38% 46%,
+    var(--sk-line) 48% 66%,
+    var(--sk-front) 68% 100%
+  );
+  box-shadow: 0 0 16px var(--sk-led), inset 0 0 6px var(--sk-line);
+  pointer-events: none;
+  outline: none;
+}
+
+.sm-puck:focus-visible {
+  outline: 2px solid var(--sk-led);
+  outline-offset: -4px;
+}
+
+.sm-off .sm-spot {
+  pointer-events: none;
+}
+
+.sm-off .sm-puck {
+  opacity: 0.7;
+}
+
+.sm-off .sm-lines {
+  opacity: 0.4;
+}
+
+@container sm-pad (max-width: 259px) {
+  .sm-name,
+  .sm-axis {
+    display: none;
+  }
+
+  .sm-spot[data-lit="true"] .sm-name {
+    display: block;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sm-pad * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+.sm-dot { display: block; width: 14px; height: 14px; margin: 11px auto; border-radius: 50%; background: oklch(0.78 0.12 var(--h)); }
+.sm-spot[data-lit="true"] .sm-name { font-weight: 700; }
+.sm-spot .rc-art { border-radius: 8px; }

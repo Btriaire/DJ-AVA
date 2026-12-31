@@ -6,10 +6,10 @@ import { useSyncExternalStore } from "react";
 export type SongSource = "youtube" | "spotdl";
 const KEY = "djsynth.songsource.v1";
 const listeners = new Set<() => void>();
-const read = (): SongSource => (localStorage.getItem(KEY) === "spotdl" ? "spotdl" : "youtube");
+const read = (): SongSource => (localStorage.getItem(KEY) === "youtube" ? "youtube" : "spotdl");
 
 export function useSongSource(): SongSource {
-  return useSyncExternalStore((fn) => { listeners.add(fn); return () => listeners.delete(fn); }, read, () => "youtube");
+  return useSyncExternalStore((fn) => { listeners.add(fn); return () => listeners.delete(fn); }, read, () => "spotdl");
 }
 
 export function SourcePick({ className = "hw-btn px-2" }: { className?: string }) {

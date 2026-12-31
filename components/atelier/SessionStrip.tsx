@@ -1,5 +1,6 @@
 "use client";
 
+import { Glyph } from "../Icons";
 import { useState, useEffect, useRef } from "react";
 import { KIND_FR, type WorkSample } from "@/lib/atelier/types";
 
@@ -114,7 +115,7 @@ export function SessionStrip({
                   }}
                   title="Écouter"
                 >
-                  ▶
+                  <Glyph k="play" />
                 </button>
                 <button
                   className="hw-btn px-1.5"

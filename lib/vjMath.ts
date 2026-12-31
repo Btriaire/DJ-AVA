@@ -1,19 +1,12 @@
 // The VJ screen, the parts without a picture: when to change it, and which one comes next
-// a drop: the bass comes back at once after at least a second and a half without it
-export class DropSpotter {
-  private usual = 0;
-  private quiet = 0;
-  private last = -1;
-  feed(bass: number, now: number): boolean {
-    const dt = this.last < 0 ? 0 : Math.min(0.2, now - this.last);
-    this.last = now;
-    if (bass > this.usual) this.usual += (bass - this.usual) * Math.min(1, dt * 2); else this.usual *= Math.exp(-dt / 25);
-    if (this.usual < 0.05) return false;
-    if (bass < this.usual * 0.55) { this.quiet += dt; return false; }
-    const drop = this.quiet > 1.5 && bass > this.usual * 0.8;
-    if (bass > this.usual * 0.8) this.quiet = 0;
-    return drop;
-  }
+// The mood of the pictures, from what is heard. It leaves a mood only when the music is clearly elsewhere: no coming and going at the edge
+export type Family = "zen" | "groove" | "peak";
+export function familyOf(m: { calm: number; energy: number; bpm: number; quiet: boolean }, was: Family): Family {
+  if (m.quiet) return "zen";
+  const slow = m.bpm > 0 && m.bpm < 96 ? 0.1 : 0; // a slow song is calm sooner
+  if (m.calm + slow > (was === "zen" ? 0.5 : 0.66) && m.energy < 0.6) return "zen";
+  if (m.energy > (was === "peak" ? 0.6 : 0.74)) return "peak";
+  return "groove";
 }
 // not twice the same among the last ones, never one that was put aside
 export function nextOf(all: string[], past: string[], never: string[], only: string[] | null, rnd = Math.random): string | null {
@@ -23,10 +16,9 @@ export function nextOf(all: string[], past: string[], never: string[], only: str
 }
 export function selfTest(): void {
   const must = (ok: boolean, what: string) => { if (!ok) throw new Error(`vjMath: ${what}`); };
-  const s = new DropSpotter(), hits: number[] = [];
-  for (let t = 0; t < 30; t += 1 / 30) { const kick = (t * 2) % 1 < 0.3 ? 0.8 : 0.5; if (s.feed(t > 10 && t < 14 ? 0.1 : kick, t)) hits.push(t); }
-  must(hits.length === 1 && Math.abs(hits[0] - 14) < 0.1, `one drop, when the bass is back (${hits})`);
-  const silent = new DropSpotter(); let any = false; for (let t = 0; t < 5; t += 0.03) any ||= silent.feed(0, t); must(!any, "silence");
+  const m = (calm: number, energy: number, bpm = 124, quiet = false) => ({ calm, energy, bpm, quiet });
+  must(familyOf(m(0.8, 0.3), "groove") === "zen" && familyOf(m(0.2, 0.9), "groove") === "peak" && familyOf(m(0.3, 0.5), "zen") === "groove" && familyOf(m(0, 1, 0, true), "peak") === "zen", "moods");
+  must(familyOf(m(0.55, 0.4), "zen") === "zen" && familyOf(m(0.55, 0.4), "groove") === "groove" && familyOf(m(0.1, 0.66), "peak") === "peak" && familyOf(m(0.6, 0.4, 80), "groove") === "zen", "a mood is not left at the first doubt");
   const all = ["a", "b", "c", "d"];
   must(nextOf(all, ["d", "a"], ["c"], null, () => 0) === "b" && nextOf(all, ["a"], [], ["a"]) === "a" && nextOf(all, [], all, null) === null && nextOf(all, [], [], ["z"]) === null, "next picture");
 }

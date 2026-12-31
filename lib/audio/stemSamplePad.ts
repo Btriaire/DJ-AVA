@@ -616,6 +616,7 @@ export class StemSamplePad {
       bpm: d.bpm,
       sampleRate: buf.sampleRate,
       channels,
+      song: d.name.replace(/\.\w{2,4}$/, ""),
     });
     // Tags are applied on success only; the created sound may be returned as an id or as a meta object.
     if (meta && tags.length > 0) {

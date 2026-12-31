@@ -79,14 +79,15 @@ function shapeVel(vel: number, curve: VelCurve): number {
   if (curve === "punch") return Math.min(1, Math.pow(v, 0.65) * 1.08);
   return v;
 }
-function driveCurve(amount: number): Float32Array<ArrayBuffer> {
+function driveCurve(amount: number): Float32Array<ArrayBuffer> | null {
+  if (amount < 0.01) return null; // a curve, even straight, cuts everything above 1: loud chords were clipped
   const n = 256;
   const c = new Float32Array(new ArrayBuffer(n * 4));
   const k = 1 + amount * 22;
   const norm = Math.tanh(k);
   for (let i = 0; i < n; i++) {
     const x = (i * 2) / (n - 1) - 1;
-    c[i] = amount < 0.01 ? x : Math.tanh(x * k) / norm;
+    c[i] = Math.tanh(x * k) / norm;
   }
   return c;
 }

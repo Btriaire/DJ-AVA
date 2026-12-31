@@ -17,6 +17,7 @@ export interface SoundMeta {
   seconds: number;
   keepPitch: boolean;
   tags: string[];
+  song?: string; // the title it was cut from
   createdAt: number;
 }
 

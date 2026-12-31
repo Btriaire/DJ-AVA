@@ -1,0 +1,86 @@
+/* Moulded parts, over vstFace.css and vstFace2.css: keys, pads, screws and baked paint computed by scripts/render_faders.py (public/faders/touche-*, vis, peinture).
+   A key is one picture cut in nine, 4 px larger than its button for its shadow; --t says which one. */
+@layer components {
+:is(.vf .vb:is(.tab, .cap, .ek, .rec, .ws, .pg, .btn, .dsk, .pin, .thin), .sy, .dr-pad, .dr-step, .dr-ms button, .dr-bar button, [data-vst="juno"] .vb:is(.cream, .orange), [data-vst="fm8"] .vb.mem),
+.vb.sq::after, [data-vst="tb303"] .vb.key::after {
+  border: 1px solid transparent; border-radius: 0; background: none; box-shadow: none; border-image: var(--t, url("/faders/touche-noire.webp")) 32 fill / 14px / 4px;
+}
+:is(.vf .vb:is(.tab, .cap, .ek, .rec, .ws, .pg, .btn, .dsk, .pin, .thin), .sy, .dr-pad, .dr-step, .dr-ms button, .dr-bar button):active { translate: 0 1px; filter: brightness(0.86); box-shadow: none; }
+.vf .vb:is(.ws, .pg, .btn, .dsk, .pin, .thin) { color: oklch(0.985 0.004 90); }
+.vf .vb:is(.ws, .pg, .btn, .dsk)[aria-pressed="true"] { --t: url("/faders/touche-orange.webp"); background: none; box-shadow: none; color: oklch(0.13 0.02 50); font-weight: 800; }
+.vf .vb.cap, .vf .vb.tab { --t: url("/faders/touche-creme.webp"); color: oklch(0.15 0.01 90); }
+.vf .vb:is(.cap, .tab).yellow { --t: url("/faders/touche-jaune.webp"); } .vf .vb:is(.cap, .tab).orange { --t: url("/faders/touche-orange.webp"); } .vf .vb:is(.cap, .tab).green { --t: url("/faders/touche-verte.webp"); } .vf .vb:is(.cap, .tab).grey { --t: url("/faders/touche-grise.webp"); }
+.vf .vb:is(.cap, .tab).red { --t: url("/faders/touche-rouge.webp"); color: oklch(0.99 0.004 90); }
+.vf .vb:is(.cap, .tab)[aria-pressed="true"] { translate: 0 1px; box-shadow: none; outline: 2px solid oklch(0.99 0.01 90); outline-offset: 1px; filter: brightness(1.06) drop-shadow(0 0 7px oklch(0.95 0.08 90 / 0.75)); }
+.vf .vb.ek { --t: url("/faders/touche-grise.webp"); color: oklch(0.13 0.02 250); } .vf .vb.rec { --t: url("/faders/touche-rouge.webp"); }
+[data-vst="juno"] .vb.cream { --t: url("/faders/touche-creme.webp"); } [data-vst="juno"] .vb.orange { --t: url("/faders/touche-orange.webp"); } [data-vst="tb303"] .vb.key { --t: url("/faders/touche-creme.webp"); }
+[data-vst="fm8"] .vb.mem { --t: url("/faders/touche-turquoise.webp"); color: oklch(0.12 0.02 190); } [data-vst="fm8"] .vb.mem.pink { --t: url("/faders/touche-rose.webp"); } [data-vst="fm8"] .vb.mem[aria-pressed="true"] { background: none; box-shadow: none; filter: brightness(1.16) drop-shadow(0 0 3px oklch(0.85 0.13 188 / 0.7)); }
+
+/* four screws on what is bolted down */
+:is(.navy, .dr-top, .blk, .alu, [data-vst="obxa"] .vf-p, [data-vst="organ"] .ctl, .syn > .pn)::after {
+  content: ""; position: absolute; inset: 4px; pointer-events: none; background: url("/faders/vis.webp") 0 0 / 13px, url("/faders/vis.webp") 100% 0 / 13px, url("/faders/vis.webp") 0 100% / 13px, url("/faders/vis.webp") 100% 100% / 13px; background-repeat: no-repeat;
+}
+:is(.navy, .dr-top, .blk, .alu, [data-vst="organ"] .ctl, .syn > .pn) { position: relative; }
+
+/* baked paint: the same colours as before, with their grain */
+[data-vst="obxa"] .vf-p { background: url("/faders/peinture.webp") 0 0 / 100px, linear-gradient(oklch(0.235 0.008 260), oklch(0.2 0.008 260)); background-blend-mode: overlay; }
+[data-vst="cs80"] .vf-b { background: url("/faders/peinture.webp") 0 0 / 100px, linear-gradient(oklch(0.25 0.003 260), oklch(0.205 0.003 260)); background-blend-mode: overlay; }
+[data-vst="emulator"] .vf-b { background: url("/faders/peinture.webp") 0 0 / 100px, linear-gradient(oklch(0.7 0.022 250), oklch(0.6 0.024 250)); background-blend-mode: overlay; } .navy { background: url("/faders/peinture.webp") 0 0 / 100px, linear-gradient(oklch(0.32 0.075 262), oklch(0.27 0.075 262)); background-blend-mode: overlay; }
+[data-vst="ppgwave"] .vf-b { background: url("/faders/peinture.webp") 0 0 / 100px, linear-gradient(oklch(0.4 0.13 258), oklch(0.34 0.13 260)); background-blend-mode: overlay; }
+[data-vst="wavestation"] .vf-b { background: url("/faders/peinture.webp") 0 0 / 100px, linear-gradient(oklch(0.25 0 0), oklch(0.19 0 0)); background-blend-mode: overlay; }
+.desk { background: url("/faders/peinture.webp") 0 0 / 100px, linear-gradient(oklch(0.35 0.008 250), oklch(0.29 0.008 250)); background-blend-mode: overlay; }
+.alu { background: url("/faders/plaque.webp") 0 0 / 600px 80px, linear-gradient(100deg, oklch(0.93 0.004 260), oklch(1 0.004 260) 45%, oklch(0.9 0.004 260)); background-blend-mode: multiply; }
+
+/* small screens engraved in a panel */
+.vt { display: grid; gap: 3px; padding: 8px 10px 6px; border-radius: 3px; background: repeating-linear-gradient(oklch(1 0 0 / 0.022) 0 1px, transparent 1px 3px), radial-gradient(120% 130% at 50% 30%, var(--v1, oklch(0.24 0.055 150)), var(--v2, oklch(0.13 0.03 150))); color: var(--vc, oklch(0.88 0.2 145)); box-shadow: inset 0 3px 9px oklch(0 0 0 / 0.85), 0 0 0 2px oklch(0.09 0 0), 0 0 0 3px oklch(1 0 0 / 0.16); }
+.vt > small { font: 700 10px/1.2 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: 0.06em; display: flex; justify-content: space-between; gap: 8px; white-space: nowrap; overflow: hidden; } .vt > :is(.vv, .vo) { min-block-size: 0; block-size: var(--h, 44px); }
+
+/* ---------- Synclavier ---------- */
+.sy { min-block-size: 42px; padding: 5px 3px; color: oklch(0.98 0 0); } .sy[aria-pressed="true"] { background: none; filter: brightness(1.12); } .sy > i { inline-size: 26px; block-size: 8px; border-radius: 2px; background: linear-gradient(oklch(0.36 0.11 27), oklch(0.27 0.09 27)); box-shadow: inset 0 1px 1px oklch(0 0 0 / 0.7), 0 1px 0 oklch(1 0 0 / 0.12); } .sy[aria-pressed="true"] > i { background: linear-gradient(oklch(0.8 0.2 32), oklch(0.66 0.25 27)); box-shadow: 0 0 11px oklch(0.68 0.25 27), inset 0 1px 0 oklch(1 0 0 / 0.5); }
+.blk { gap: 14px 18px; padding: 18px 20px; background: url("/faders/peinture.webp") 0 0 / 100px, linear-gradient(oklch(0.24 0 0), oklch(0.19 0 0)); background-blend-mode: overlay; align-items: stretch; } .blk .sheet9 { gap: 7px; align-content: stretch; grid-template-rows: auto; grid-auto-rows: 1fr; } .blk .vt { grid-column: 1 / -1; --h: 60px; grid-template-columns: 1fr 1fr; gap: 4px 12px; } .blk .vt > small { grid-column: 1 / -1; }
+.hbars { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(9, 1fr); gap: 3px; min-block-size: 78px; padding: 7px; border-radius: 3px; background: oklch(0.1 0.02 28); box-shadow: inset 0 3px 8px oklch(0 0 0 / 0.9), 0 0 0 1px oklch(1 0 0 / 0.14); } .hbars > i { align-self: end; block-size: calc(6% + var(--n) * 94%); background: repeating-linear-gradient(0deg, oklch(0.72 0.23 28) 0 5px, oklch(0.2 0.06 28) 5px 7px); } .hbars > i[data-on] { background: repeating-linear-gradient(0deg, oklch(0.88 0.13 60) 0 5px, oklch(0.2 0.06 28) 5px 7px); }
+.whl { justify-content: space-evenly; } .whl .vk[data-s="xl"] { --k: 128px; }
+
+/* ---------- OB-Xa ---------- */
+[data-vst="obxa"] { --k: 58px; } [data-vst="obxa"] .vk[data-s="s"] { --k: 48px; } [data-vst="obxa"] .vf-p { position: relative; padding-block: 12px 8px; } [data-vst="obxa"] .logo { padding: 0 24px 8px; } [data-vst="obxa"] .vf-p > .vr:last-child { padding-block-end: 6px; }
+.vb.sq::after { inline-size: 27px; block-size: 22px; box-shadow: none; } [data-vst="obxa"] .vb.sq.lamp > i { inline-size: 7px; block-size: 7px; } [data-vst="obxa"] .vs-c { padding: 10px 8px; gap: 8px 10px; } [data-vst="obxa"] .two { gap: 4px 18px; } [data-vst="obxa"] :is(.vk-t, em, .vb.sq > span) { background: oklch(0.215 0.008 260); }
+
+/* ---------- CS-80: paddles, and the tone tabs in one long row ---------- */
+[data-vst="cs80"] { --len: 82px; } [data-vst="cs80"] .tones { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px 7px; inline-size: 100%; } [data-vst="cs80"] .vb.tab { min-width: 0; min-height: 34px; padding-inline: 4px; } [data-vst="cs80"] .vs-c > .vb.tab, [data-vst="cs80"] .vg .vb.tab { min-width: 62px; } .vf:not([data-wide])[data-vst="cs80"] .tones { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+[data-vst="cs80"] .lev + .lev .vs:last-of-type { flex: 1 1 100%; border-block-start: 1px solid oklch(0.92 0 0); } [data-vst="cs80"] .vs:last-of-type .vs-c { padding: 8px 14px; } [data-vst="cs80"] .vn { background-color: oklch(0.3 0.03 40); }
+
+/* ---------- B-3 ---------- */
+[data-vst="organ"] .ctl { padding: 16px 26px 16px; align-items: center; background: url("/faders/peinture.webp") 0 0 / 100px, linear-gradient(oklch(0.25 0.006 60), oklch(0.19 0.006 60)); background-blend-mode: overlay; } .bars { gap: 6px; padding: 8px 12px 10px; border-radius: 3px; background: repeating-linear-gradient(90deg, transparent 0 24px, oklch(0.07 0 0) 24px 37px, transparent 37px 43px) 5px 0, linear-gradient(oklch(0.16 0.004 60), oklch(0.27 0.006 60)); box-shadow: inset 0 3px 8px oklch(0 0 0 / 0.9), 0 0 0 1px oklch(1 0 0 / 0.12); }
+.db { inline-size: 37px; block-size: 178px; } .db > i { left: 6px; right: 6px; block-size: calc(6px + var(--n) * 128px); padding-block-end: 7px; font-size: 11px; } .db > i > span { flex: none; block-size: 15.4px; line-height: 15.4px; } .db input.fd-v { inline-size: 160px; block-size: 37px; --cap-len: 32px; --cap-wide: 35px; }
+.tabl { inline-size: 78px; block-size: 104px; border-radius: 4px 4px 8px 8px; box-shadow: inset 0 2px 1px oklch(1 0 0 / 0.75), inset 0 -4px 5px oklch(0 0 0 / 0.22), 0 0 0 1px oklch(0 0 0), 0 5px 6px oklch(0 0 0 / 0.75); } .tabl > b { font-size: 10px; letter-spacing: -0.01em; } .tabl > span { font-size: 11px; }
+[data-vst="organ"] .vk[data-s="m"] { --k: 62px; } .man .vy { block-size: 86px; } .half > i { inline-size: 48px; block-size: 48px; }
+
+/* ---------- Emulator II ---------- */
+.navy { padding: 12px 22px; } .navy .box .vt { flex: 1 1 100%; inline-size: 0; min-inline-size: calc(100% - 12px); --h: 40px; } .disks { grid-template-columns: minmax(0, 1fr); } .navy .box > .vs-c { align-content: space-evenly; } .disk { box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.8), 0 2px 3px oklch(0 0 0 / 0.6); }
+
+/* ---------- Mellotron: one card a tape, all the same ---------- */
+.tps { display: grid; grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); gap: 5px; } .tps button { min-block-size: 42px; padding: 5px 8px; background: linear-gradient(oklch(0.985 0.012 92), oklch(0.93 0.018 90)); } .tps button > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.2; }
+.alu .nm { padding: 2px 12px 0; } .svc { flex: 1 1 400px; justify-content: space-evenly; } .svc > b { flex: 1 1 100%; text-align: center; } .svc .vk[data-s="s"] { --k: 54px; } .win { position: relative; } .win::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(112deg, oklch(1 0 0 / 0.16), transparent 24% 58%, oklch(1 0 0 / 0.07) 66%, transparent 78%); }
+
+/* ---------- Alchemy: rubber pads lit from below ---------- */
+[data-vst="alchemy"] .vp { gap: 8px; padding: 9px; background: oklch(0.13 0.004 260); box-shadow: inset 0 3px 9px oklch(0 0 0 / 0.8); } [data-vst="alchemy"] .vp > span { padding: 8px 11px; border: 1px solid transparent; border-radius: 0; background: none; border-image: url("/faders/touche-gomme.webp") 32 fill / 16px / 4px; }
+[data-vst="alchemy"] .vp::before { content: ""; position: absolute; inset: 0; border-radius: 6px; pointer-events: none; mix-blend-mode: screen; background: radial-gradient(circle 150px at calc(var(--x) * 100%) calc(var(--y) * 100%), oklch(0.62 0.13 200 / 0.85), oklch(0.4 0.1 240 / 0.45) 55%, transparent); }
+.spec { position: relative; box-shadow: inset 0 3px 8px oklch(0 0 0 / 0.8); background: repeating-linear-gradient(90deg, transparent 0 calc(8.333% - 1px), oklch(1 0 0 / 0.06) 0 8.333%), repeating-linear-gradient(transparent 0 19px, oklch(1 0 0 / 0.06) 19px 20px), oklch(0.14 0.004 260); }
+
+/* ---------- the shelves: two lines a spine, so that a name can be read ---------- */
+.shelf:not(.thin) { block-size: 142px; gap: 3px; } .shelf:not(.thin) button { flex: 1 0 34px; max-width: 92px; height: 126px; padding: 7px 2px; line-height: 1.12; } .shelf:not(.thin) button > span { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin-inline: auto; max-width: 28px; }
+.hall .shelf { block-size: 134px; } .hall .shelf button { height: 116px; }
+.syn.three .pn { display: grid; grid-template-columns: repeat(4, 1fr); justify-items: center; align-items: end; padding-inline: 14px; } .syn.two .pn { --len: 108px; align-items: center; }
+
+/* ---------- Violator: turned black knobs in a thin white ring, the songs as the sleeve lists them ---------- */
+[data-vst="violator"] { --k: 54px; --kb: url("/faders/bouton-noir.webp"); --pt: oklch(0.7 0.24 26); --pt-y: 23%; --pt-h: 17%; --pt-w: 3px; } [data-vst="violator"] .vk-k { background: var(--kb) center / 86% 86% no-repeat, radial-gradient(circle, transparent 66%, oklch(0.8 0.006 20) 67% 68.5%, transparent 69.5%); }
+.mouth .vp { box-shadow: inset 0 6px 16px oklch(0 0 0 / 0.75), inset 0 0 0 1px oklch(0.95 0 0 / 0.6); } .mouth .vp > i { background: radial-gradient(circle at 36% 28%, oklch(0.85 0.12 26), oklch(0.6 0.24 25) 45%, oklch(0.36 0.17 24)); box-shadow: 0 4px 6px oklch(0 0 0 / 0.7); inline-size: 22px; block-size: 22px; }
+.shelf.thin { display: grid; grid-template-columns: repeat(auto-fill, minmax(146px, 1fr)); align-items: stretch; align-content: start; gap: 1px 14px; block-size: 118px; padding: 6px 2px; overflow: hidden auto; } .shelf.thin button { max-width: none; height: 26px; padding: 0 6px; writing-mode: horizontal-tb; font-size: 12px; background: none; box-shadow: none; border-block-end: 1px solid oklch(0.95 0 0 / 0.22); } .shelf.thin button[aria-pressed="true"] { background: oklch(0.44 0.18 24); translate: none; box-shadow: none; font-weight: 700; }
+
+
+/* fuller faces: bigger knobs where the panel was empty, the aluminium of the Jupiter-8, the service panel of the Mellotron */
+[data-vst="ms20"] { --k: 56px; } [data-vst="ms20"] .vs-c { padding: 8px 6px 10px; } [data-vst="obxa"] { --k: 66px; } [data-vst="obxa"] .vk[data-s="s"] { --k: 54px; }
+[data-vst="jupiter8"] .hd { margin-inline: -2px; border-radius: 3px 3px 0 0; color: oklch(0.16 0.006 260); background: url("/faders/plaque.webp") 0 0 / 260px, linear-gradient(oklch(0.88 0.004 260), oklch(0.7 0.005 260)); background-blend-mode: soft-light; text-shadow: 0 1px 0 oklch(1 0 0 / 0.5); }
+[data-vst="jupiter8"] { --len: 104px; --k: 46px; }
+[data-vst="mellotron"] .frm { display: block; } [data-vst="mellotron"] .tps { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); max-inline-size: none; } [data-vst="mellotron"] .svc { justify-content: space-between; margin: 12px 0 14px; padding: 10px 22px; border-radius: 4px; background: url("/faders/plaque.webp") 0 0 / 260px, linear-gradient(oklch(0.86 0.004 95), oklch(0.74 0.005 92)); background-blend-mode: soft-light; box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.8), 0 1px 3px oklch(0 0 0 / 0.5); }
+}

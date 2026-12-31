@@ -37,7 +37,7 @@ export function spotdlTest(): string[] {
   const py = read("scripts/spotdl_search.py");
   check(py.includes("get_ytm_client") && py.includes('filter="songs"'), "the worker searches songs through spotDL");
   check(py.includes("ThreadPoolExecutor"), "several searches run at once");
-  check(!/client_id|client_secret/.test(py), "no Spotify credentials: they are rate-limited for everyone");
+  check(/\{"use_official_api": True\} if mine else \{\}/.test(py) && (py.match(/client_secret/g) ?? []).length === 2, "Spotify: the official door only with the DJ's own keys, the shared ones are rate-limited for everyone");
   const lib = read("lib/spotdl.ts");
   check(lib.includes(".venv-spotdl") && lib.includes("spotdl_search.py"), "the project's own spotDL");
   const ml = read("components/MediaLibrary.tsx");

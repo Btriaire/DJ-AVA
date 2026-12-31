@@ -1,0 +1,534 @@
+@layer components {
+  .df-sp12 {
+    box-sizing: border-box;
+    width: min(100%, 1200px);
+    height: clamp(360px, 38vw, 460px);
+    margin: 0 auto;
+    padding: 10px 12px 12px;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 8px;
+    border: 1px solid oklch(0.28 0.05 52);
+    border-radius: 12px;
+    background-color: oklch(0.47 0.085 52);
+    background-image: url("/faders/bois.webp");
+    background-position: 0 0;
+    background-size: 520px auto;
+    background-blend-mode: multiply;
+    color: oklch(0.16 0.02 70);
+    font-family: ui-sans-serif, system-ui, Arial, sans-serif;
+    font-style: normal;
+    font-size: 11px;
+    line-height: 1.2;
+    overflow: hidden;
+    isolation: isolate;
+    box-shadow: 0 14px 28px oklch(0.12 0.03 52 / 0.38), inset 0 1px 0 oklch(0.78 0.06 70 / 0.35), inset 0 -2px 4px oklch(0.18 0.03 52 / 0.55);
+    --kb: url("/faders/bouton-noir.webp");
+    --pt: oklch(0.82 0.12 88);
+    --len: 88px;
+  }
+
+  .df-sp12 * {
+    box-sizing: border-box;
+  }
+
+  .df-sp12 .df-sp12-head,
+  .df-sp12 .df-sp12-left,
+  .df-sp12 .df-sp12-center,
+  .df-sp12 .df-sp12-right,
+  .df-sp12 .df-sp12-foot {
+    background-color: oklch(0.83 0.015 82);
+    background-image: url("/faders/peinture.webp");
+    background-size: 100px 100px;
+    background-blend-mode: soft-light;
+    border: 1px solid oklch(0.52 0.03 78);
+    border-radius: 6px;
+    box-shadow: inset 0 1px 0 oklch(0.97 0.02 85 / 0.85), inset 0 -1px 0 oklch(0.45 0.03 78 / 0.35), 0 2px 4px oklch(0.15 0.03 52 / 0.25);
+  }
+
+  .df-sp12 .df-sp12-head {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 16px;
+    min-height: 32px;
+  }
+
+  .df-sp12 .df-sp12-head::before,
+  .df-sp12 .df-sp12-head::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    width: 7px;
+    height: 7px;
+    margin-top: -3.5px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, oklch(0.92 0.02 85), oklch(0.5 0.02 70) 55%, oklch(0.22 0.02 70));
+    box-shadow: inset 0 0 2px oklch(0.1 0.02 70), 0 1px 0 oklch(0.98 0.02 85 / 0.45);
+    pointer-events: none;
+  }
+
+  .df-sp12 .df-sp12-head::before {
+    left: 5px;
+  }
+
+  .df-sp12 .df-sp12-head::after {
+    right: 5px;
+  }
+
+  .df-sp12 .df-sp12-title {
+    margin: 0;
+    font-size: clamp(20px, 2.1vw, 27px);
+    line-height: 1;
+    letter-spacing: 0.06em;
+    font-weight: 900;
+    display: flex;
+    align-items: baseline;
+    gap: 0.18em;
+    text-transform: uppercase;
+  }
+
+  .df-sp12 .df-sp12-title-ava {
+    color: oklch(0.28 0.13 255);
+    text-shadow: 0 1px 0 oklch(0.97 0.02 85), 0 -1px 0 oklch(0.52 0.04 78), 0 2px 3px oklch(0.2 0.03 52 / 0.25);
+  }
+
+  .df-sp12 .df-sp12-title-sp {
+    color: oklch(0.34 0.17 28);
+    text-shadow: 0 1px 0 oklch(0.97 0.02 85), 0 -1px 0 oklch(0.52 0.04 78), 0 2px 3px oklch(0.2 0.03 52 / 0.25);
+  }
+
+  .df-sp12 .df-sp12-badge {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: oklch(0.22 0.03 70);
+    background: oklch(0.9 0.015 85);
+    border: 1px solid oklch(0.6 0.03 78);
+    border-radius: 3px;
+    padding: 2px 5px;
+    white-space: nowrap;
+    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.6), 0 1px 1px oklch(0.2 0.03 52 / 0.25);
+  }
+
+  .df-sp12 .df-sp12-body {
+    display: grid;
+    grid-template-columns: minmax(180px, 1.05fr) minmax(380px, 2.1fr) minmax(200px, 1fr);
+    gap: 8px;
+    min-height: 0;
+  }
+
+  .df-sp12 .df-sp12-left {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 6px;
+    padding: 6px;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .df-sp12 .df-sp12-center {
+    display: grid;
+    grid-template-rows: auto auto auto;
+    gap: 6px;
+    padding: 6px;
+    min-width: 0;
+    min-height: 0;
+    align-content: start;
+    overflow: hidden;
+  }
+
+  .df-sp12 .df-sp12-right {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 6px;
+    padding: 6px;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .df-sp12 .df-sp12-screen {
+    display: grid;
+    grid-template-rows: repeat(2, auto);
+    gap: 2px;
+    padding: 6px 8px;
+    border-radius: 4px;
+    border: 1px solid oklch(0.11 0.02 245);
+    background: oklch(0.22 0.03 245);
+    color: oklch(0.9 0.06 190);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11px;
+    line-height: 1.25;
+    box-shadow: inset 0 0 14px oklch(0.08 0.02 245), inset 0 0 0 1px oklch(0.35 0.04 220 / 0.45), 0 0 16px oklch(0.62 0.08 190 / 0.28);
+    text-shadow: 0 0 6px oklch(0.86 0.1 190 / 0.55);
+  }
+
+  .df-sp12 .df-sp12-lcd {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  .df-sp12 .df-sp12-lcd span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .df-sp12 .df-sp12-lcd-strong {
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+
+  .df-sp12 .df-sp12-matrix {
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px;
+    border-radius: 4px;
+    border: 1px solid oklch(0.15 0.025 70);
+    background: oklch(0.24 0.025 70);
+    color: oklch(0.78 0.13 190);
+    box-shadow: inset 0 0 12px oklch(0.08 0.02 70), inset 0 1px 0 oklch(0.55 0.04 78 / 0.25);
+  }
+
+  .df-sp12 .df-matrix {
+    width: 100%;
+    height: 100%;
+    display: block;
+    fill: currentColor;
+  }
+
+  .df-sp12 .df-btn {
+    appearance: none;
+    min-height: 28px;
+    padding: 4px 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: inherit;
+    font-size: 10.5px;
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: 0.04em;
+    color: oklch(0.16 0.02 70);
+    background-color: oklch(0.78 0.02 82);
+    background-image: url("/faders/touche-grise.webp");
+    background-size: 100% 100%;
+    border: 1px solid oklch(0.48 0.03 78);
+    border-radius: 4px;
+    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.55), inset 0 -1px 0 oklch(0.45 0.03 78 / 0.35), 0 1px 2px oklch(0.15 0.03 52 / 0.3);
+    cursor: pointer;
+  }
+
+  .df-sp12 .df-btn:active {
+    transform: translateY(1px);
+    box-shadow: inset 0 2px 3px oklch(0.2 0.02 70 / 0.45), 0 1px 1px oklch(0.15 0.03 52 / 0.25);
+  }
+
+  .df-sp12 .df-btn[aria-pressed="true"],
+  .df-sp12 .df-sp12-pick[aria-pressed="true"] {
+    background-image: url("/faders/touche-jaune.webp");
+    color: oklch(0.14 0.02 70);
+    box-shadow: 0 0 0 2px oklch(0.34 0.14 255), inset 0 0 10px oklch(1 0.04 90 / 0.55), 0 1px 3px oklch(0.12 0.03 52 / 0.35);
+  }
+
+  .df-sp12 .df-sp12-faders {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 4px;
+    align-items: end;
+    min-width: 0;
+  }
+
+  .df-sp12 .df-sp12-fcol {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .df-sp12 .df-sp12-pick {
+    width: 100%;
+    max-width: 44px;
+    min-height: 28px;
+    height: 28px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10.5px;
+    font-weight: 800;
+    line-height: 1;
+    color: oklch(0.16 0.02 70);
+    background-color: oklch(0.82 0.015 82);
+    background-image: url("/faders/touche-blanche.webp");
+    background-size: 100% 100%;
+    border: 1px solid oklch(0.5 0.03 78);
+    border-radius: 4px;
+    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.6), 0 1px 2px oklch(0.15 0.03 52 / 0.3);
+    cursor: pointer;
+  }
+
+  .df-sp12 .df-sp12-vf {
+    --len: 88px;
+    --cap: url("/faders/noir-v-s.webp");
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: var(--len);
+    min-height: var(--len);
+  }
+
+  .df-sp12 .df-sp12-vf input {
+    --cap: url("/faders/noir-v-s.webp");
+  }
+
+  .df-sp12 .df-sp12-pads {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .df-sp12 .df-pad {
+    appearance: none;
+    width: 100%;
+    min-height: 46px;
+    height: 46px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: inherit;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    color: oklch(0.97 0.02 85);
+    background-color: oklch(0.3 0.02 70);
+    background-image: url("/faders/touche-gomme.webp");
+    background-size: 100% 100%;
+    border: 1px solid oklch(0.16 0.02 70);
+    border-radius: 6px;
+    box-shadow: inset 0 1px 0 oklch(0.62 0.03 78 / 0.35), inset 0 -2px 3px oklch(0.1 0.02 70 / 0.55), 0 2px 4px oklch(0.12 0.03 52 / 0.4);
+    cursor: pointer;
+  }
+
+  .df-sp12 .df-pad:active {
+    transform: translateY(1px);
+    box-shadow: inset 0 2px 4px oklch(0.08 0.02 70 / 0.7), 0 1px 1px oklch(0.12 0.03 52 / 0.35);
+  }
+
+  .df-sp12 .df-sp12-tunes {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 4px;
+    align-items: start;
+    min-width: 0;
+  }
+
+  .df-sp12 .df-sp12-knob {
+    --kb: url("/faders/bouton-alu.webp");
+    --pt: oklch(0.34 0.13 255);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 0;
+  }
+
+  .df-sp12 .df-sp12-master {
+    display: grid;
+    grid-template-rows: auto auto;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .df-sp12 .df-sp12-master-title {
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    color: oklch(0.22 0.03 70);
+    text-shadow: 0 1px 0 oklch(0.98 0.02 85 / 0.7);
+  }
+
+  .df-sp12 .df-sp12-master-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .df-sp12 .df-sp12-main {
+    --kb: url("/faders/bouton-ivoire.webp");
+    --pt: oklch(0.42 0.18 28);
+    min-height: 58px;
+    padding: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: oklch(0.16 0.02 70);
+    font-size: 10.5px;
+    border-radius: 4px;
+    border: 1px solid oklch(0.52 0.03 78);
+    background-color: oklch(0.76 0.02 82);
+    background-image: url("/faders/peinture.webp");
+    background-size: 100px 100px;
+    background-blend-mode: soft-light;
+    box-shadow: inset 0 1px 0 oklch(0.98 0.02 85 / 0.75), inset 0 -1px 0 oklch(0.48 0.03 78 / 0.4), 0 1px 2px oklch(0.15 0.03 52 / 0.25);
+  }
+
+  .df-sp12 .df-sp12-transport {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    align-content: start;
+    min-width: 0;
+  }
+
+  .df-sp12 .df-sp12-run {
+    background-image: url("/faders/touche-orange.webp");
+    color: oklch(0.14 0.02 70);
+    border-color: oklch(0.42 0.12 42);
+  }
+
+  .df-sp12 .df-sp12-pats {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 3px;
+    min-height: 28px;
+    min-width: 0;
+  }
+
+  .df-sp12 .df-pats > * {
+    min-height: 28px;
+    padding: 2px 1px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10.5px;
+    font-weight: 800;
+    line-height: 1;
+    color: oklch(0.16 0.02 70);
+    background-color: oklch(0.84 0.015 82);
+    background-image: url("/faders/touche-creme.webp");
+    background-size: 100% 100%;
+    border: 1px solid oklch(0.5 0.03 78);
+    border-radius: 3px;
+    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.55), 0 1px 1px oklch(0.15 0.03 52 / 0.25);
+  }
+
+  .df-sp12 .df-sp12-foot {
+    min-height: 0;
+    padding: 4px 6px;
+    display: flex;
+    align-items: center;
+  }
+
+  .df-sp12 .df-steps {
+    display: grid;
+    grid-template-columns: repeat(16, minmax(0, 1fr));
+    gap: 3px;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .df-sp12 .df-step {
+    appearance: none;
+    min-height: 28px;
+    height: 30px;
+    padding: 2px 1px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    font-family: inherit;
+    font-size: 10.5px;
+    line-height: 1;
+    color: oklch(0.16 0.02 70);
+    background-color: oklch(0.78 0.02 82);
+    background-image: url("/faders/touche-grise.webp");
+    background-size: 100% 100%;
+    border: 1px solid oklch(0.5 0.03 78);
+    border-radius: 3px;
+    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.55), 0 1px 1px oklch(0.15 0.03 52 / 0.25);
+    cursor: pointer;
+    position: relative;
+  }
+
+  .df-sp12 .df-step i {
+    display: block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: oklch(0.28 0.02 70);
+    box-shadow: inset 0 1px 1px oklch(0.08 0.02 70 / 0.85);
+  }
+
+  .df-sp12 .df-step[data-l="0"] i {
+    background: oklch(0.32 0.02 70);
+    box-shadow: inset 0 1px 1px oklch(0.1 0.02 70 / 0.9);
+  }
+
+  .df-sp12 .df-step:not([data-l="0"]) i {
+    background: oklch(0.78 0.19 55);
+    box-shadow: 0 0 7px oklch(0.88 0.18 75), 0 0 2px oklch(1 0.02 90), inset 0 0 2px oklch(1 0 0 / 0.65);
+  }
+
+  .df-sp12 .df-step[data-q="0"]:not([data-l="0"]) i {
+    opacity: 0.55;
+  }
+
+  .df-sp12 .df-step[data-q="3"]:not([data-l="0"]) i {
+    box-shadow: 0 0 10px oklch(0.9 0.18 75), 0 0 3px oklch(1 0.02 90), inset 0 0 2px oklch(1 0 0 / 0.8);
+  }
+
+  .df-sp12 .df-step[data-now] {
+    outline: 2px solid oklch(0.34 0.14 255);
+    outline-offset: -2px;
+    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.55), 0 0 0 1px oklch(0.95 0.02 85), 0 0 8px oklch(0.55 0.12 255 / 0.55);
+  }
+
+  @media (max-width: 860px) {
+    .df-sp12 {
+      height: auto;
+      min-height: 360px;
+      padding: 8px;
+    }
+
+    .df-sp12 .df-sp12-body {
+      grid-template-columns: 1fr;
+    }
+
+    .df-sp12 .df-sp12-left {
+      grid-template-rows: auto auto;
+    }
+
+    .df-sp12 .df-sp12-matrix {
+      min-height: 80px;
+    }
+
+    .df-sp12 .df-sp12-head {
+      flex-wrap: wrap;
+      padding: 4px 14px;
+    }
+
+    .df-sp12 .df-steps {
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+    }
+  }
+}
+@layer components {
+  .df-sp12 { width: 100%; }
+}

@@ -23,16 +23,17 @@ import * as Tone from "tone";
 import { SamplePad, type PadSource } from "./SamplePad";
 import { SuperSampler } from "./SuperSampler";
 import { emitDj } from "./djEvents";
+import { latencyHint } from "./latency";
 
-// Build the AudioContext tuned for the lowest practical action latency. The
-// "interactive" hint tells the browser to pick the smallest hardware buffer it
-// can sustain — unlike "balanced"/"playback", which trade responsiveness for
+// Build the AudioContext tuned for the lowest practical action latency: the
+// smallest buffer the sound card accepts, or the "interactive" one when the user
+// asks for the safe setting (lib/audio/latency.ts) — unlike "balanced"/"playback", which trade responsiveness for
 // power efficiency — so a cue, play, or pad-hit reaches the speakers in the
 // fewest milliseconds. Older engines that reject the options bag fall back to a
 // plain context.
 function lowLatencyContext(): AudioContext {
   try {
-    return new AudioContext({ latencyHint: "interactive" });
+    return new AudioContext({ latencyHint: latencyHint() });
   } catch {
     return new AudioContext();
   }
@@ -62,6 +63,7 @@ export class DJEngine {
   readonly dlRecorder: Recorder; // dedicated capture for WAV download
   readonly masterFx: FXRack; // FX bus on the full mix
   // a stage in series on the whole mix (before the safety limiter): straight through until a module (Sérénité) puts its own chain between the two
+  readonly hifiInsert: { input: GainNode; output: GainNode }; // the amplifier of the Hi-Fi view, last of all (lib/audio/hifi.ts)
   readonly masterInsert: { input: GainNode; output: GainNode };
   // the very end of the mix, after the master effects: the speakers, the meters and every recorder come after it (Studio module)
   readonly studioInsert: { input: GainNode; output: GainNode };
@@ -136,7 +138,11 @@ export class DJEngine {
     this.studioInsert = { input: studioIn, output: studioOut };
     this.masterFx.output.connect(studioIn);
     studioIn.connect(studioOut);
-    studioOut.connect(this.meterAnalyser);
+    const hifiIn = this.ctx.createGain(), hifiOut = this.ctx.createGain();
+    this.hifiInsert = { input: hifiIn, output: hifiOut };
+    studioOut.connect(hifiIn);
+    hifiIn.connect(hifiOut);
+    hifiOut.connect(this.meterAnalyser);
     this.meterAnalyser.connect(this.ctx.destination);
     this.bgStreamDest = this.ctx.createMediaStreamDestination();
     this.meterAnalyser.connect(this.bgStreamDest); // parallel tap, see field comment
@@ -165,7 +171,7 @@ export class DJEngine {
     );
     this.synthSeq.setSyncSource(() => this.masterDeck()?.bpm ?? null);
     this.sampler = new Sampler(this.ctx);
-    this.midi = new MidiManager(this.synth, this.sampler);
+    this.midi = new MidiManager(this.synth);
     this.soundFx = new SoundFX(this.ctx);
     this.synth.out.connect(this.gateOut("synth"));
     this.sampler.output.connect(this.gateOut("sampler")); // post-limiter sampler output

@@ -1,0 +1,409 @@
+@layer components {
+  .km-desk {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 10px;
+    min-width: 0;
+    box-sizing: border-box;
+    background: oklch(0.16 0.006 250);
+    color: var(--sk-ink);
+    border: 1px solid oklch(0.4 0.008 250);
+    border-radius: var(--sk-r);
+    font-family: "Helvetica Neue", Arial, sans-serif;
+    font-size: 13px;
+    line-height: 1.3;
+  }
+
+  .km-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .km-label {
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .km-busy {
+    font-size: 12px;
+    color: var(--sk-led);
+  }
+
+  .km-strip {
+    position: relative;
+    height: 112px;
+    box-sizing: border-box;
+    background: var(--sk-well);
+    border: 1px solid oklch(0.4 0.008 250);
+    border-radius: var(--sk-r);
+    overflow: hidden;
+  }
+
+  .km-piano {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 26px;
+    box-sizing: border-box;
+    background-color: oklch(0.96 0.02 90);
+    background-image: repeating-linear-gradient(
+      90deg,
+      oklch(0 0 0 / 0) 0 calc(100% / 73),
+      oklch(0.12 0.005 250) calc(100% / 73) calc(100% / 73 * 2),
+      oklch(0 0 0 / 0) calc(100% / 73 * 2) calc(100% / 73 * 3),
+      oklch(0.12 0.005 250) calc(100% / 73 * 3) calc(100% / 73 * 4),
+      oklch(0 0 0 / 0) calc(100% / 73 * 4) calc(100% / 73 * 5),
+      oklch(0 0 0 / 0) calc(100% / 73 * 5) calc(100% / 73 * 6),
+      oklch(0.12 0.005 250) calc(100% / 73 * 6) calc(100% / 73 * 7),
+      oklch(0 0 0 / 0) calc(100% / 73 * 7) calc(100% / 73 * 8),
+      oklch(0.12 0.005 250) calc(100% / 73 * 8) calc(100% / 73 * 9),
+      oklch(0 0 0 / 0) calc(100% / 73 * 9) calc(100% / 73 * 10),
+      oklch(0.12 0.005 250) calc(100% / 73 * 10) calc(100% / 73 * 11),
+      oklch(0 0 0 / 0) calc(100% / 73 * 11) calc(100% / 73 * 12)
+    );
+    background-size: 100% 60%;
+    background-repeat: no-repeat;
+    background-position: top left;
+    border-top: 1px solid oklch(0.08 0.005 250);
+  }
+
+  .km-spot:not(.hw-btn) {
+    position: absolute;
+    top: 0;
+    height: 84px;
+    min-width: 0;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 12px;
+    overflow: hidden;
+    text-align: left;
+    background: oklch(0.3 0.08 var(--h, 80));
+    color: oklch(0.98 0.005 90);
+    border: 0;
+    border-top: 4px solid oklch(0.75 0.15 var(--h, 80));
+    border-right: 1px solid oklch(0.08 0.005 250);
+    font-family: inherit;
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  .km-spot:not(.hw-btn):has(.km-spot-empty) {
+    background: oklch(0.22 0.005 250);
+    border-top-color: oklch(0.45 0.01 250);
+    outline: 1px dashed oklch(0.62 0.01 250);
+    outline-offset: -5px;
+    color: oklch(0.85 0.01 90);
+  }
+
+  .km-spot:not(.hw-btn)[aria-pressed="true"],
+  .km-spot:not(.hw-btn)[aria-selected="true"] {
+    box-shadow: inset 0 0 0 2px var(--sk-led);
+    color: oklch(1 0 90);
+  }
+
+  .km-spot-n {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: oklch(0.15 0.005 250);
+    color: oklch(0.96 0.01 90);
+    font-size: 12px;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .km-spot-song {
+    display: block;
+    min-width: 0;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .km-spot-sound {
+    display: block;
+    min-width: 0;
+    font-size: 12px;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .km-spot-range {
+    display: block;
+    min-width: 0;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .km-spot-key {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 0;
+    min-width: 0;
+  }
+
+  .km-spot-note {
+    font-size: 12px;
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+    line-height: 1.1;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  .km-edge {
+    position: absolute;
+    top: 0;
+    height: 84px;
+    width: 14px;
+    transform: translateX(-50%);
+    cursor: ew-resize;
+    z-index: 2;
+    background: oklch(0 0 0 / 0);
+    border: 0;
+    padding: 0;
+    touch-action: none;
+  }
+
+  .km-edge::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 4px;
+    height: 44px;
+    border-radius: 2px;
+    background: var(--sk-led);
+    transform: translate(-50%, -50%);
+    box-shadow: 0 0 6px oklch(0.86 0.14 80 / 0.5);
+  }
+
+  .km-cols {
+    display: grid;
+    grid-template-columns: minmax(200px, 280px) 1fr;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .km-songs,
+  .km-sounds {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  input.km-search,
+  .km-keep input {
+    width: 100%;
+    height: 36px;
+    box-sizing: border-box;
+    padding: 0 10px;
+    background: var(--sk-well);
+    color: var(--sk-ink);
+    border: 1px solid oklch(0.62 0.01 250);
+    border-radius: var(--sk-r);
+    font: inherit;
+    font-size: 13px;
+  }
+
+  input.km-search::placeholder,
+  .km-keep input::placeholder {
+    color: oklch(0.84 0.01 90);
+  }
+
+  .km-song-list {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    max-height: 250px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-right: 2px;
+    scrollbar-width: thin;
+    scrollbar-color: oklch(0.4 0.008 250) var(--sk-well);
+  }
+
+  .km-song:not(.hw-btn) {
+    flex: none;
+    width: 100%;
+    height: 32px;
+    box-sizing: border-box;
+    padding: 0 8px;
+    display: block;
+    line-height: 30px;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    background: oklch(0.2 0.006 250);
+    color: var(--sk-ink);
+    border: 1px solid oklch(0.4 0.008 250);
+    border-radius: var(--sk-r);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  .km-song:not(.hw-btn):hover {
+    background: oklch(0.24 0.008 250);
+  }
+
+  .km-sel {
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  .km-title {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 700;
+    color: oklch(0.85 0.01 90);
+  }
+
+  .km-banks,
+  .km-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .km-cuts {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    gap: 6px;
+    max-height: 220px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-right: 2px;
+    scrollbar-width: thin;
+    scrollbar-color: oklch(0.4 0.008 250) var(--sk-well);
+  }
+
+  .km-cut:not(.hw-btn) {
+    width: 100%;
+    height: 40px;
+    box-sizing: border-box;
+    padding: 0 8px;
+    display: block;
+    line-height: 36px;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    background: oklch(0.2 0.006 250);
+    color: var(--sk-ink);
+    border: 1px solid oklch(0.4 0.008 250);
+    border-top: 3px solid oklch(0.82 0.02 90);
+    border-radius: var(--sk-r);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  .km-cut:not(.hw-btn):hover {
+    background: oklch(0.24 0.008 250);
+  }
+
+  .km-bank:not(.hw-btn) {
+    width: auto;
+    height: 40px;
+    padding: 6px 10px;
+    box-sizing: border-box;
+    background: oklch(0.2 0.006 250);
+    color: var(--sk-ink);
+    border: 1px solid oklch(0.4 0.008 250);
+    border-radius: var(--sk-r);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.2;
+    cursor: pointer;
+  }
+
+  .km-bank:not(.hw-btn):hover {
+    background: oklch(0.24 0.008 250);
+  }
+
+  .km-tab:not(.hw-btn) {
+    height: 32px;
+    padding: 0 10px;
+    box-sizing: border-box;
+    background: oklch(0.2 0.006 250);
+    color: var(--sk-ink);
+    border: 1px solid oklch(0.4 0.008 250);
+    border-radius: var(--sk-r);
+    font: inherit;
+    font-size: 13px;
+    line-height: 30px;
+    cursor: pointer;
+  }
+
+  .km-tab:not(.hw-btn):hover {
+    background: oklch(0.24 0.008 250);
+  }
+
+  .km-keep {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .km-keep input {
+    flex: 1 1 160px;
+  }
+
+  .km-empty {
+    font-size: 13px;
+    color: oklch(0.85 0.01 90);
+  }
+
+  .km-song:not(.hw-btn)[aria-pressed="true"],
+  .km-song:not(.hw-btn)[aria-selected="true"],
+  .km-cut:not(.hw-btn)[aria-pressed="true"],
+  .km-cut:not(.hw-btn)[aria-selected="true"],
+  .km-bank:not(.hw-btn)[aria-pressed="true"],
+  .km-bank:not(.hw-btn)[aria-selected="true"],
+  .km-tab:not(.hw-btn)[aria-pressed="true"],
+  .km-tab:not(.hw-btn)[aria-selected="true"] {
+    box-shadow: inset 0 0 0 2px var(--sk-led);
+    color: oklch(1 0 90);
+  }
+
+  :where(.km-desk) :is(button, input, a, [tabindex]):not(.hw-btn):focus-visible {
+    outline: 2px solid oklch(0.86 0.14 220);
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 720px) {
+    .km-cols {
+      grid-template-columns: 1fr;
+    }
+  }
+}

@@ -1,4 +1,5 @@
 "use client";
+import { Glyph } from "./Icons";
 import { soloVolumes } from "@/lib/stemSolo";
 import { askText } from "@/lib/ask";
 import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -15,9 +16,12 @@ import { StemLanes } from "./StemLanes";
 import { StemLiveMeter } from "./StemLiveMeter";
 import { Waveform } from "./Waveform";
 import { FxSection } from "./FxSection";
+import dynamic from "next/dynamic";
+import { vstFxRackOf, type Lane } from "@/lib/audio/vstFxRack";
 import { DeckTransport } from "./DeckTransport";
 import { deckStep } from "@/lib/deckStep";
 import { DeckHotCues } from "./DeckHotCues";
+import { DeckStage } from "./DeckStage";
 import { DeckLoopPads } from "./DeckLoopPads";
 import { HoldButton } from "./HoldButton";
 import { saveFileToLibrary, enqueuePrep, getPrepState, subscribePrep } from "@/lib/stemPrep";
@@ -139,6 +143,8 @@ function saveStemTpls(arr: (StemTpl | null)[]) {
 // amber, the rest the deck colour — a classic VU look. Purely presentational;
 // the parent re-renders each animation frame (via `tick`) so it animates.
 
+const DeckFx = dynamic(() => import("./jam/DeckFx").then((m) => m.DeckFx), { ssr: false });
+
 export function DeckPanel({ engine, deck, side, color, tick, onLoaded, onSync, onSendToConverter, otherBpm, onStems, onLibraryChange, onClose, forceTrim, activeModules }: Props) {
   void tick;
   const fileRef = useRef<HTMLInputElement>(null);
@@ -148,6 +154,7 @@ export function DeckPanel({ engine, deck, side, color, tick, onLoaded, onSync, o
   // per-deck power switch — mutes this deck's final output while leaving
   // playback/EQ/FX running underneath (unlike PANIC, which resets everything).
   // Flipping it back on restores full volume.
+  const [fxLane, setFxLane] = useState<Lane | null>(null);
   const [deckOn, setDeckOn] = useState(true);
   function togglePower() {
     const next = !deckOn;
@@ -385,9 +392,9 @@ export function DeckPanel({ engine, deck, side, color, tick, onLoaded, onSync, o
   // is read-only (a cheap cache check) — preparation is launched on demand from
   // the library, never automatically on load, so it can't slow playback.
   useEffect(() => {
-    if (!deck.name || deck.stemReady) return;
+    if (!deck.name || deck.stemReady || loading) return; // a dropped file has no bytes to recognise before it is read
     let cancelled = false;
-    deck.probeStems().then(() => {
+    deck.probeStems(true).then(() => {
       if (cancelled) return;
       rerender();
       if (deck.stemCached) onStems?.(); // already on disk -> badge the library
@@ -396,7 +403,7 @@ export function DeckPanel({ engine, deck, side, color, tick, onLoaded, onSync, o
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deck.name, deck.stemModel]);
+  }, [deck.name, deck.stemModel, loading]);
   async function handleStems() {
     if (deck.stemStatus === "working") return;
 
@@ -642,7 +649,7 @@ export function DeckPanel({ engine, deck, side, color, tick, onLoaded, onSync, o
             title="Morceau précédent (le set envoyé sur ce deck, sinon les singles classés)"
             aria-label={`Morceau précédent sur le deck ${side}`}
           >
-            ◀
+            <Glyph k="left" />
           </button>
           <span className="min-w-0 flex-1 truncate text-[14px] font-bold" title={deck.name || undefined}>
             {stepNote ? <span className="whitespace-normal text-[11px] leading-tight text-warn">{stepNote}</span> : deck.name || "— vide —"}
@@ -655,7 +662,7 @@ export function DeckPanel({ engine, deck, side, color, tick, onLoaded, onSync, o
             title="Morceau suivant (le set envoyé sur ce deck, sinon les singles classés)"
             aria-label={`Morceau suivant sur le deck ${side}`}
           >
-            ▶
+            <Glyph k="right" />
           </button>
           <span className="shrink-0 font-mono text-[18px] font-bold" style={{ color }}>
             {deck.effectiveBPM || "--"} <span className="text-[11px] text-soft">BPM</span>
@@ -716,7 +723,7 @@ export function DeckPanel({ engine, deck, side, color, tick, onLoaded, onSync, o
                     ? "Réenregistrer : remplace les actions sur la partie du morceau jouée pendant l'enregistrement"
                     : "Enregistrer tout ce que tu fais sur ce morceau (volume, EQ, filtre, effets, stems, boucles…) pour le rejouer quand tu le relances"}
               >
-                ● REC{auto.recording ? ` ${auto.recordedCount}` : auto.take ? ` ${auto.take.events.length}` : ""}
+                <Glyph k="rec" /> REC{auto.recording ? ` ${auto.recordedCount}` : auto.take ? ` ${auto.take.events.length}` : ""}
               </button>
               {auto.take && !auto.recording && (
                 <>
@@ -884,6 +891,7 @@ export function DeckPanel({ engine, deck, side, color, tick, onLoaded, onSync, o
         onChange={rerender}
       />
       <DeckHotCues deck={deck} color={color} onChange={rerender} />
+      <DeckStage engine={engine} side={side} color={color} />
 
       {/* pitch + scratch — two halves directly under the SYNC / Auto-sync buttons */}
       <div className="flex flex-wrap items-stretch gap-3">
@@ -1013,6 +1021,8 @@ export function DeckPanel({ engine, deck, side, color, tick, onLoaded, onSync, o
       )}
       {deckOn && (
       <>
+      <DeckFx engine={engine} side={side} lane={fxLane} setLane={setFxLane} />
+
       {/* all-in-one FX unit — first tool, right under the channel strip */}
       {(activeModules?.fxpad !== false || rackOpen) && <div className="hw-recess p-3">
         <FxSection
@@ -1277,6 +1287,7 @@ export function DeckPanel({ engine, deck, side, color, tick, onLoaded, onSync, o
                         Syn
                       </button>
                     </div>
+                    <button type="button" className={`hw-btn w-full px-1 ${deck.engraved.has(i) ? "hw-btn-on" : ""}`} disabled={!deck.stemReady} title={deck.engraved.has(i) ? "Ce stem joue ta version gravée. Ouvre l'instrument pour la changer ou rendre l'original" : "Ouvre un instrument qui rejoue ce stem à sa place, avec son propre son"} onClick={() => window.dispatchEvent(new CustomEvent("djsynth:replace-stem", { detail: { side, stem: deck.stemNames[i] } }))}>Remplacer</button>
                     <div className="relative w-full">
                       <button
                         className={`hw-btn w-full px-2 ${(deck.stemReverbSend[i] ?? 0) > 0.01 ||
@@ -1296,7 +1307,7 @@ export function DeckPanel({ engine, deck, side, color, tick, onLoaded, onSync, o
                           setOpenSendMenu(openSendMenu === i ? null : i);
                         }}
                       >
-                        FX•
+                        {vstFxRackOf(engine).list(side, deck.stemNames[i] as Lane).length ? "Effets ●" : "Effets"}
                       </button>
                       {openSendMenu === i && (
                         <StemFxPanel
@@ -1306,6 +1317,7 @@ export function DeckPanel({ engine, deck, side, color, tick, onLoaded, onSync, o
                           color={color}
                           rerender={rerender}
                           onClose={() => setOpenSendMenu(null)}
+                          more={() => { setOpenSendMenu(null); setFxLane(deck.stemNames[i] as Lane); document.querySelector(`[aria-label="Effets de la platine ${side}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" }); }}
                         />
                       )}
                     </div>

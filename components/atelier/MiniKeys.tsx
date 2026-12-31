@@ -1,4 +1,5 @@
 "use client";
+import { Glyph } from "../Icons";
 import { useEffect, useRef, useState } from "react";
 import { HwKnob as Knob } from "../hw/HwKnob";
 import type { SampleKeys } from "@/lib/atelier/players";
@@ -253,7 +254,7 @@ export function MiniKeys({
           className="hw-btn px-2"
           onClick={() => handleConfigure({ root: Math.max(24, keys.root - 1) })}
         >
-          ◄
+          <Glyph k="left" />
         </button>
         <div className="text-[10px] text-neutral-400">
           {keys.zoneList().length > 0 ? `${keys.root - 60 > 0 ? "+" : ""}${keys.root - 60} dt` : midiName(keys.root)}
@@ -262,7 +263,7 @@ export function MiniKeys({
           className="hw-btn px-2"
           onClick={() => handleConfigure({ root: Math.min(96, keys.root + 1) })}
         >
-          ►
+          <Glyph k="right" />
         </button>
         <button
           className={`hw-btn px-2 ${keys.mono ? "hw-btn-on" : ""}`}

@@ -1,15 +1,15 @@
 // The Explorer: what the catalogue answers, how a link is read, and where the artists stand on the map.
-export type ExploreOp = "suggest" | "find" | "versions" | "artist" | "map" | "album" | "playlist" | "radio" | "spotify";
-export interface Song { id: string; title: string; artist: string; artistId?: string | null; album?: string | null; albumId?: string | null; duration: number; artwork: string | null; near?: number; kind?: Kind }
+export type ExploreOp = "suggest" | "find" | "versions" | "artist" | "map" | "album" | "playlist" | "radio" | "spotify" | "spotfind" | "videos";
+export interface Song { id: string; title: string; artist: string; artistId?: string | null; album?: string | null; albumId?: string | null; duration: number; artwork: string | null; near?: number; kind?: Kind; from?: "spotify" | "youtube" | "both" }
 export interface ArtistCard { id: string; name: string; art: string | null; fans?: string | null }
 export interface ListCard { id: string; kind: "album" | "playlist"; title: string; by: string; year?: string | null; type?: string | null; art: string | null }
-export interface Found { tracks: Song[]; artists: ArtistCard[]; albums: ListCard[]; playlists: ListCard[] }
+export interface Found { tracks: Song[]; artists: ArtistCard[]; albums: ListCard[]; playlists: ListCard[]; videos?: Song[] }
 export interface ArtistPage extends ArtistCard { about: string; tracks: Song[]; albums: ListCard[]; related: ArtistCard[] }
 export interface ListPage { id: string; title: string; by: string; year?: string | null; art: string | null; tracks: Song[]; missing?: string[] }
 export interface MapData { near: string[]; nodes: ArtistCard[]; links: [string, string][] }
 
 const SHAPE: Record<ExploreOp, RegExp> = {
-  suggest: /^[\s\S]{2,200}$/, find: /^[\s\S]{1,200}$/, versions: /^[\s\S]{1,200}$/, artist: /^[\w-]{10,60}$/, map: /^[\w-]{10,60}$/, album: /^[\w-]{10,80}$/, playlist: /^[\w-]{6,80}$/, radio: /^[\w-]{11}$/, spotify: /^(track|album|playlist)\/[A-Za-z0-9]{22}$/,
+  suggest: /^[\s\S]{2,200}$/, find: /^[\s\S]{1,200}$/, versions: /^[\s\S]{1,200}$/, spotfind: /^[\s\S]{1,200}$/, videos: /^[\s\S]{1,200}$/, artist: /^[\w-]{10,60}$/, map: /^[\w-]{10,60}$/, album: /^[\w-]{10,80}$/, playlist: /^[\w-]{6,80}$/, radio: /^[\w-]{11}$/, spotify: /^(track|album|playlist)\/[A-Za-z0-9]{22}$/,
 };
 export function validAsk(op: string | null, q: string | null): { op: ExploreOp; q: string } | null {
   const text = q?.trim() ?? "";
@@ -149,6 +149,14 @@ export const sortVersions = (ask: string, l: Song[]): Song[] => { const seen = n
 // how far two tempos are for a mix, in percent, half and double time included
 export function tempoGap(a: number, b: number): number { return a > 0 && b > 0 ? Math.min(...[0.5, 1, 2].map((k) => Math.abs((a * k) / b - 1))) * 100 : Infinity; }
 
+// The answers of spotDL and of Spotify in one list, one of each in turn: a song given by both comes once and says so
+export function mergeSongs(studio: readonly Song[], spotify: readonly Song[]): Song[] {
+  const key = (s: Song) => `${words(s.title.replace(/[([](feat|with).*?[)\]]/gi, ""))}|${words(s.artist.split(",")[0])}`, out = new Map<string, Song>(), ids = new Map<string, string>();
+  const add = (s: Song | undefined, from?: "spotify") => { if (!s) return; const k = ids.get(s.id) ?? key(s), had = out.get(k); if (!had) { out.set(k, from ? { ...s, from } : s); ids.set(s.id, k); } else if ((had.from === "spotify") !== (from === "spotify") && had.from !== "both") out.set(k, { ...had, from: "both" }); };
+  for (let i = 0; i < Math.max(studio.length, spotify.length); i++) { add(studio[i]); add(spotify[i], "spotify"); }
+  return [...out.values()];
+}
+
 export function selfTest(): void {
   const must = (ok: boolean, what: string) => { if (!ok) throw new Error(`explore: ${what}`); };
   const id = "4uLU6hMCjMI75M1A2tKUQC";
@@ -165,6 +173,8 @@ export function selfTest(): void {
   let min = 9; spots.forEach((a, i) => spots.slice(i + 1).forEach((b) => { min = Math.min(min, Math.hypot(a.x - b.x, a.y - b.y)); }));
   must(min > 0.28 && spots.every((s) => Math.hypot(s.x, s.y) <= 1), `nobody covers anybody (${min.toFixed(2)})`);
   const song = (id: string, title: string, artist: string): Song => ({ id, title, artist, duration: 300, artwork: null });
+  const both = mergeSongs([song("a", "One", "X"), song("b", "Two", "X")], [song("c", "Three", "X"), song("b9", "Two (feat. Y)", "X, Y"), song("a", "One", "X")]);
+  must(both.map((s) => s.id).join() === "a,c,b" && both[0].from === "both" && both[1].from === "spotify" && both[2].from === "both", `spotDL and Spotify in one list (${both.map((s) => s.id + s.from)})`);
   const mix = blend([[song("a", "Go", "Moby"), song("b", "Levels", "Avicii"), song("own", "Mine", "Me")], [song("c", "Strings", "Rhythim"), song("b2", "Levels (Extended)", "Avicii, X"), song("b3", "Levels [Live]", "Avicii")], ["1", "2", "3", "4"].map((i) => song("z" + i, "T" + i, "Zed"))], new Set(["own"]));
   must(mix[0].id === "b" && mix[0].near === 2 && mix.filter((s) => s.artist.startsWith("Avicii")).length === 1 && !mix.some((s) => s.id === "own") && mix.filter((s) => s.artist === "Zed").length === 3, "finds: shared first, one version, no more than three each, none already owned");
   const own = Array.from({ length: 40 }, (_, i) => ({ source: "youtube", url: `video${String(i).padStart(6, "0")}`, name: `T${i} — Artist ${i % 20}`, addedAt: 1, stars: i === 7 ? 5 : 0, plays: i === 7 ? 9 : 0 }));

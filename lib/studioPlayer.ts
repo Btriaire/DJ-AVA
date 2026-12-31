@@ -7,7 +7,9 @@ import {
   stripOf,
   type ChannelStrip,
 } from "./studioStrip";
-import { mixParts, type Stereo } from "./studioSong";
+import type { Stereo } from "./studioSong";
+import { addSound, LightSound, lightOf, playSound } from "./lightSound";
+import { FxChain, loadFx, tailOf, type FxClock, type Insert } from "./fxPlugs";
 
 export interface Part {
   id: string;
@@ -27,7 +29,9 @@ interface StripNodes {
   makeup?: GainNode;
   phase?: GainNode;
   pan?: StereoPannerNode;
+  auto?: GainNode; // the drawn volume, apart from the fader: one never erases the other
   gain: GainNode;
+  fx?: FxChain;
   revSend?: GainNode;
   delSend?: GainNode;
   all: AudioNode[];
@@ -102,7 +106,26 @@ function applyStripParams(nodes: StripNodes, strip: ChannelStrip, level: number,
   setP(nodes.pan?.pan, strip.pan);
   setP(nodes.revSend?.gain, strip.reverb);
   setP(nodes.delSend?.gain, strip.delay);
-  if (!strip.auto?.length) setP(nodes.gain.gain, level);
+  setP(nodes.gain.gain, level);
+}
+
+// a compressor makes the sound wait 6 ms even at rest: the notes played by hand go round it
+const cut = new WeakSet<StripNodes>();
+const AHEAD = 6; // seconds of a sound made of pieces that are handed to the context in advance
+function shortcut(n: StripNodes, idle: boolean): void {
+  if (idle) {
+    if (cut.has(n)) return;
+    if (n.high && n.comp) n.high.disconnect(n.comp);
+    if (n.comp && n.makeup) n.comp.disconnect(n.makeup);
+    if (n.high && n.makeup) n.high.connect(n.makeup);
+    cut.add(n);
+  } else {
+    if (!cut.has(n)) return;
+    if (n.high && n.makeup) n.high.disconnect(n.makeup);
+    if (n.high && n.comp) n.high.connect(n.comp);
+    if (n.comp && n.makeup) n.comp.connect(n.makeup);
+    cut.delete(n);
+  }
 }
 
 function createStripNodes(ctx: BaseAudioContext, out: AudioNode, aux: AuxBuses | null, part: Part, now: number): StripNodes {
@@ -142,8 +165,10 @@ function createStripNodes(ctx: BaseAudioContext, out: AudioNode, aux: AuxBuses |
 
   const comp = ctx.createDynamicsCompressor();
   const makeup = ctx.createGain();
+  const fx = new FxChain(ctx);
   const phase = ctx.createGain();
   const pan = ctx.createStereoPanner();
+  const auto = ctx.createGain();
   const gain = ctx.createGain();
 
   hpf.connect(low);
@@ -152,11 +177,13 @@ function createStripNodes(ctx: BaseAudioContext, out: AudioNode, aux: AuxBuses |
   high.connect(comp);
   comp.connect(makeup);
   makeup.connect(phase);
-  phase.connect(pan);
-  pan.connect(gain);
+  phase.connect(fx.input);
+  fx.output.connect(pan);
+  pan.connect(auto);
+  auto.connect(gain);
   gain.connect(out);
 
-  const all: AudioNode[] = [hpf, low, mid, high, comp, makeup, phase, pan, gain];
+  const all: AudioNode[] = [hpf, low, mid, high, comp, makeup, phase, pan, auto, gain];
   let revSend: GainNode | undefined;
   let delSend: GainNode | undefined;
   if (aux) {
@@ -173,24 +200,24 @@ function createStripNodes(ctx: BaseAudioContext, out: AudioNode, aux: AuxBuses |
     all.push(delSend);
   }
 
-  const nodes: StripNodes = { input: hpf, hpf, low, mid, high, comp, makeup, phase, pan, gain, revSend, delSend, all };
+  const nodes: StripNodes = { input: hpf, hpf, low, mid, high, comp, makeup, phase, fx, pan, auto, gain, revSend, delSend, all };
+  fx.set(s.inserts);
   applyStripParams(nodes, s, part.level, now, true);
   return nodes;
 }
 
-function scheduleAutomation(gain: GainNode, part: Part, at: number, when: number, until: number): void {
+function scheduleAutomation(gain: GainNode | undefined, part: Part, at: number, when: number, until: number): void {
   const auto = part.strip?.auto;
-  if (!auto?.length || typeof gain.gain.setValueAtTime !== "function") return;
+  if (!auto?.length || !gain) return;
   const end = Math.min(until, part.start + part.buf.duration);
   if (end <= at) return;
-  const startVal = part.level * evalAutomation(auto, at);
-  gain.gain.setValueAtTime(startVal, when);
+  gain.gain.setValueAtTime(evalAutomation(auto, at), when);
   for (const pt of auto) {
     if (pt.t > at && pt.t < end) {
-      gain.gain.linearRampToValueAtTime(part.level * pt.v, when + (pt.t - at));
+      gain.gain.linearRampToValueAtTime(evalAutomation(auto, pt.t), when + (pt.t - at));
     }
   }
-  gain.gain.linearRampToValueAtTime(part.level * evalAutomation(auto, end), when + (end - at));
+  gain.gain.linearRampToValueAtTime(evalAutomation(auto, end), when + (end - at));
 }
 
 export class StudioPlayer {
@@ -198,15 +225,57 @@ export class StudioPlayer {
   private strips = new Map<string, StripNodes>();
   private aux: AuxBuses | null = null;
   private live: { src: AudioBufferSourceNode; end: number; id: string }[] = [];
+  private wait: { id: string; sound: LightSound; to: AudioNode; a: number; b: number; when: number; done: number }[] = []; // the sounds made of pieces, still to be handed over: from a to b (seconds in the sound), a heard at when
   private from = 0; // place in the song, in seconds, at the time t0 of the context
   private t0 = 0;
   private next = 0; // context time of the next pass of the cycle
   private cycle: { a: number; b: number } | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
   private bpm = 120;
+  private clocks: FxClock[] = []; // where the beats are, for the effects that follow the tempo
+  private keys: { part: Part; nodes: StripNodes; aux: AuxBuses | null } | null = null; // the strip the instrument played by hand goes through
+  private seen = ""; // the track whose needles are read
+  readonly master: FxChain;
+  private grid: (() => { beat: number; phase: number }) | null = null; // where the beats really fall, in seconds; asked only when an effect needs it
   playing = false;
+  private jams: { loops: Map<string, { a: number; b: number; next: number }>; coming: { id: string; win: { a: number; b: number } | null; when: number }[]; back: number } | null = null; // the scenes: each part turns in its own place of the song
+  private out: AudioNode;
 
-  constructor(private ctx: AudioContext, private out: AudioNode) {}
+  constructor(private ctx: AudioContext, out: AudioNode) {
+    this.master = new FxChain(ctx);
+    this.master.output.connect(out);
+    this.out = this.master.input;
+  }
+
+  private tick(at: number, when: number): void {
+    if (this.master.empty && !this.parts.some((p) => p.strip?.inserts?.length)) return;
+    const g = this.grid?.() ?? { beat: 60 / this.bpm, phase: 0 }, c = { at: when, beat: (at - g.phase) / g.beat, bpm: 60 / g.beat };
+    this.clocks = [...this.clocks.slice(-3), c];
+    this.master.clock(c);
+    this.strips.forEach((n) => n.fx?.clock(c));
+    this.keys?.nodes.fx?.clock(c);
+  }
+
+  private late(): void { if (this.playing && !this.clocks.length) { const now = Math.max(this.t0, this.ctx.currentTime); this.tick(this.position(now), now); } } // the first effect comes while it plays
+  setGrid(g: () => { beat: number; phase: number }): void { this.grid = g; }
+  setMaster(list: Insert[]): void { this.master.set(list); this.late(); }
+
+  // the notes played by hand go through the console strip of their track
+  playInto(part: Omit<Part, "buf" | "start"> | null): AudioNode | null {
+    if (part && this.keys?.part.id === part.id) return this.keys.nodes.input;
+    this.keys?.nodes.fx?.close();
+    [...(this.keys?.nodes.all ?? []), ...(this.keys?.aux?.all ?? [])].forEach((n) => n.disconnect());
+    this.keys = null;
+    if (!part) return null;
+    const aux = createAuxBuses(this.ctx, this.out, this.bpm), p = { ...part, start: 0, buf: null as unknown as AudioBuffer };
+    this.keys = { part: p, aux, nodes: createStripNodes(this.ctx, this.out, aux, p, this.ctx.currentTime) };
+    shortcut(this.keys.nodes, stripOf(p.strip).comp <= 0.01);
+    return this.keys.nodes.input;
+  }
+
+  // the needles and the curve of the window that is open: "" for the whole mix, null when it closes
+  watch(id: string | null): void { this.seen = id ?? "-"; this.master.watch(id === ""); this.strips.forEach((n, k) => n.fx?.watch(k === id)); }
+  fxOf(id: string): FxChain | undefined { return id === "" ? this.master : this.strips.get(id)?.fx; }
 
   private ensureAux(): AuxBuses | null {
     if (!this.aux) this.aux = createAuxBuses(this.ctx, this.out, this.bpm);
@@ -223,17 +292,45 @@ export class StudioPlayer {
       if (!nodes) {
         nodes = createStripNodes(this.ctx, this.out, aux, p, when);
         this.strips.set(p.id, nodes);
+        for (const c of this.clocks) nodes.fx?.clock(c);
+        if (p.id === this.seen) nodes.fx?.watch(true);
       }
-      scheduleAutomation(nodes.gain, p, a, when + (a - at), b);
-      const src = this.ctx.createBufferSource();
-      src.buffer = p.buf;
-      src.connect(nodes.input);
-      src.start(when + a - at, a - p.start, b - a);
-      this.live.push({ src, end: when + b - at, id: p.id });
+      scheduleAutomation(nodes.auto, p, a, when + (a - at), b);
+      const light = lightOf(p.buf);
+      if (light) this.wait.push({ id: p.id, sound: light, to: nodes.input, a: a - p.start, b: b - p.start, when: when + a - at, done: a - p.start });
+      else for (const l of playSound(this.ctx, p.buf, nodes.input, when + a - at, a - p.start, b - a)) this.live.push({ ...l, id: p.id });
     }
+    this.feed();
   }
 
-  play(parts: Part[], at: number, cycle: { a: number; b: number } | null, bpm = 120): void {
+  // hundreds of notes and loops are not started all at once: each piece goes a few seconds before it is heard
+  private feed(): void {
+    const now = this.ctx.currentTime;
+    this.live = this.live.filter((l) => l.end > now);
+    for (const w of this.wait) {
+      const upto = Math.min(w.b, w.a + now + AHEAD - w.when), rate = w.sound.sampleRate;
+      if (upto <= w.done) continue;
+      const first = (at: number) => Math.max(at / rate, w.a), l = w.sound.pieces.filter((p) => first(p.at) >= w.done && first(p.at) < upto);
+      if (l.length) for (const x of playSound(this.ctx, new LightSound(l, w.sound.length, rate) as unknown as AudioBuffer, w.to, w.when, w.a, w.b - w.a)) this.live.push({ ...x, id: w.id });
+      w.done = upto;
+    }
+    this.wait = this.wait.filter((w) => w.done < w.b);
+    if (this.wait.length) this.run();
+  }
+
+  private run(): void {
+    this.timer ??= setInterval(() => {
+      const c = this.cycle, now = this.ctx.currentTime;
+      this.feed();
+      this.spin();
+      if (!c || this.next - now > 0.6) return;
+      this.tick(c.a, this.next);
+      this.put(c.a, this.next, c.b);
+      this.next += c.b - c.a;
+    }, 150);
+  }
+
+  play(parts: Part[], at: number, cycle: { a: number; b: number } | null, bpm = 120, silent = false): void {
     this.stop();
     void this.ctx.resume();
     this.bpm = bpm > 0 ? bpm : 120;
@@ -242,51 +339,89 @@ export class StudioPlayer {
     this.from = at;
     this.t0 = this.ctx.currentTime + 0.05;
     this.playing = true;
+    this.clocks = [];
+    this.tick(at, this.t0);
+    if (silent) return;
     this.put(at, this.t0, this.cycle ? this.cycle.b : Infinity);
     if (!this.cycle) return;
     this.next = this.t0 + this.cycle.b - at;
-    this.timer = setInterval(() => {
-      const c = this.cycle!, now = this.ctx.currentTime;
-      this.live = this.live.filter((l) => l.end > now);
-      if (this.next - now > 0.6) return;
-      this.put(c.a, this.next, c.b);
-      this.next += c.b - c.a;
-    }, 150);
+    this.run();
+  }
+
+  // the scenes: nothing plays until turn() says which part loops what, and when (seconds since the start)
+  jam(parts: Part[], bpm = 120): void {
+    const back = this.position();
+    this.play(parts, 0, null, bpm, true);
+    this.jams = { loops: new Map(), coming: [], back };
+    this.run();
+  }
+  get jamming(): boolean { return !!this.jams; }
+  jamTime(): number { return this.jams ? Math.max(0, this.ctx.currentTime - this.t0) : 0; }
+  turn(id: string, win: { a: number; b: number } | null, at: number): void {
+    const j = this.jams, when = Math.max(this.ctx.currentTime + 0.02, this.t0 + at);
+    if (!j) return;
+    j.coming = [...j.coming.filter((c) => c.id !== id || c.when < when - 0.001), { id, win, when }];
+    this.spin();
+  }
+  private spin(): void {
+    const j = this.jams, soon = this.ctx.currentTime + 0.6;
+    if (!j) return;
+    for (const c of j.coming.filter((x) => x.when < soon)) {
+      for (const l of this.live) if (l.id === c.id) { try { l.src.stop(c.when); } catch { /* not started */ } }
+      this.wait = this.wait.map((w) => (w.id === c.id ? { ...w, b: Math.min(w.b, w.a + c.when - w.when) } : w)).filter((w) => w.done < w.b);
+      if (c.win && c.win.b - c.win.a > 0.05) j.loops.set(c.id, { ...c.win, next: c.when }); else j.loops.delete(c.id);
+    }
+    j.coming = j.coming.filter((x) => x.when >= soon);
+    for (const [id, l] of j.loops) for (; l.next < soon; l.next += l.b - l.a) this.put(l.a, l.next, l.b, id);
   }
 
   level(id: string, v: number): void {
     const p = this.parts.find((x) => x.id === id);
     if (p) p.level = v;
-    const nodes = this.strips.get(id);
-    if (!nodes) return;
-    const mult = p?.strip?.auto?.length ? evalAutomation(p.strip.auto, this.position()) : 1;
-    nodes.gain.gain.setTargetAtTime(v * mult, this.ctx.currentTime, 0.015);
+    for (const n of [this.strips.get(id), this.keys?.part.id === id ? this.keys.nodes : null]) n?.gain.gain.setTargetAtTime(v, this.ctx.currentTime, 0.015);
   }
 
   setStrip(id: string, strip: ChannelStrip | undefined): void {
     const p = this.parts.find((x) => x.id === id);
+    const before = JSON.stringify(p?.strip?.auto ?? []);
     if (p) p.strip = strip;
-    const nodes = this.strips.get(id);
+    const nodes = this.strips.get(id), now = this.ctx.currentTime;
+    if (this.keys?.part.id === id) { applyStripParams(this.keys.nodes, stripOf(strip), this.keys.part.level, now); shortcut(this.keys.nodes, stripOf(strip).comp <= 0.01); this.keys.nodes.fx?.set(strip?.inserts); }
     if (!nodes || !p) return;
-    applyStripParams(nodes, stripOf(strip), p.level, this.ctx.currentTime, false);
+    applyStripParams(nodes, stripOf(strip), p.level, now, false);
+    nodes.fx?.set(strip?.inserts);
+    this.late();
+    if (!nodes.auto || JSON.stringify(strip?.auto ?? []) === before) return;
+    nodes.auto.gain.cancelScheduledValues(now); // the volume was drawn again while it plays
+    if (!strip?.auto?.length) { nodes.auto.gain.setTargetAtTime(1, now, 0.015); return; }
+    for (const [at, when, until] of this.passes(now)) { const a = Math.max(at, p.start); scheduleAutomation(nodes.auto, p, a, when + (a - at), until); }
   }
 
-  swap(id: string, buf: AudioBuffer): void { // another sound for one part: the others go on without a gap
-    const p = this.parts.find((x) => x.id === id), c = this.cycle;
+  swap(id: string, buf: AudioBuffer, start?: number): void { // another sound for one part, or another place: the others go on without a gap
+    const p = this.parts.find((x) => x.id === id);
     if (!p) return;
     p.buf = buf;
-    if (!this.playing) return;
-    const now = this.ctx.currentTime, when = Math.max(this.t0, now + 0.02);
+    p.start = start ?? p.start;
+    if (!this.playing || this.jams) return; // in the scenes, the next turn of the loop takes the new sound
+    const passes = this.passes(this.ctx.currentTime);
+    for (const { src } of this.live.filter((l) => l.id === id)) { try { src.stop(passes[0][1]); } catch { /* not started */ } }
+    this.live = this.live.filter((l) => l.id !== id);
+    this.wait = this.wait.filter((w) => w.id !== id);
+    for (const [at, when, until] of passes) this.put(at, when, until, id);
+  }
+
+  private passes(now: number): [number, number, number][] { // what is left to play from now, and the passes of the cycle already prepared: place, moment, end
+    const c = this.cycle, when = Math.max(this.t0, now + 0.02), out: [number, number, number][] = [];
     let at = this.position(now) + when - Math.max(this.t0, now);
     if (c && at >= c.b) at -= c.b - c.a;
-    for (const { src } of this.live.filter((l) => l.id === id)) { try { src.stop(when); } catch { /* not started */ } }
-    this.live = this.live.filter((l) => l.id !== id);
-    this.put(at, when, c ? c.b : Infinity, id);
-    if (c) for (let t = when + c.b - at; t < this.next - 0.001; t += c.b - c.a) this.put(c.a, t, c.b, id); // the passes already prepared
+    out.push([at, when, c ? c.b : Infinity]);
+    if (c) for (let t = when + c.b - at; t < this.next - 0.001; t += c.b - c.a) out.push([c.a, t, c.b]);
+    return out;
   }
 
   position(now = this.ctx.currentTime): number { // the clock moves between two readings: whoever compares gives the one it read
     if (!this.playing) return this.from;
+    if (this.jams) return this.jams.back;
     const t = this.from + Math.max(0, now - this.t0), c = this.cycle;
     return c && t >= c.b ? c.a + ((t - c.b) % (c.b - c.a)) : t;
   }
@@ -294,9 +429,11 @@ export class StudioPlayer {
   stop(): void {
     this.from = this.position();
     this.playing = false;
+    this.jams = null;
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     for (const { src } of this.live) { try { src.stop(); } catch { /* not started */ } src.disconnect(); }
+    this.strips.forEach((n) => n.fx?.close());
     this.strips.forEach((n) => n.all.forEach((node) => { try { node.disconnect(); } catch { /* ignore */ } }));
     this.strips.clear();
     if (this.aux) {
@@ -304,6 +441,7 @@ export class StudioPlayer {
       this.aux = null;
     }
     this.live = [];
+    this.wait = [];
   }
 }
 
@@ -313,56 +451,54 @@ export async function renderMixOffline(
   from: number,
   to: number,
   rate: number,
-  bpm = 120
+  bpm = 120,
+  o: { phase?: number; master?: Insert[]; tail?: boolean } = {} // tail: what rings after the end is kept, up to the last sound
 ): Promise<Stereo> {
-  const anyStrip = parts.some((p) => p.level > 0 && isStripActive(p.strip));
+  const onMaster = !!o.master?.some((x) => x.on), anyStrip = onMaster || parts.some((p) => p.level > 0 && isStripActive(p.strip));
   const dur = Math.max(0.05, to - from);
   const len = Math.max(1, Math.round(dur * rate));
 
   if (!anyStrip || typeof OfflineAudioContext === "undefined") {
-    const slices = parts
-      .filter((p) => p.level > 0)
-      .map((p) => {
-        const outL = new Float32Array(len);
-        const outR = new Float32Array(len);
-        const srcL = p.buf.getChannelData(0);
-        const srcR = p.buf.numberOfChannels > 1 ? p.buf.getChannelData(1) : srcL;
-        const off = Math.round((p.start - from) * rate);
-        for (let i = Math.max(0, off); i < Math.min(len, off + srcL.length); i++) {
-          outL[i] = srcL[i - off];
-          outR[i] = srcR[i - off];
-        }
-        return { data: [outL, outR] as Stereo, gain: p.level };
-      });
-    return slices.length ? mixParts(slices) : [new Float32Array(len), new Float32Array(len)];
+    const out: Stereo = [new Float32Array(len), new Float32Array(len)];
+    for (const p of parts) if (p.level > 0) addSound(p.buf, out, Math.round((from - p.start) * rate), p.level);
+    let top = 0;
+    for (const c of out) for (let i = 0; i < len; i++) { const v = Math.abs(c[i]); if (v > top) top = v; }
+    if (top > 0.98) for (const c of out) for (let i = 0; i < len; i++) c[i] *= 0.98 / top;
+    return out;
   }
 
-  const hasTail = parts.some((p) => p.level > 0 && ((p.strip?.reverb ?? 0) > 0.01 || (p.strip?.delay ?? 0) > 0.01));
-  const tailSamples = hasTail ? Math.round(1.5 * rate) : 0;
+  const rings = Math.max(0, ...parts.filter((p) => p.level > 0).map((p) => Math.max((p.strip?.reverb ?? 0) > 0.01 || (p.strip?.delay ?? 0) > 0.01 ? 2.5 : 0, tailOf(p.strip?.inserts)))) + tailOf(o.master);
+  const tailSamples = o.tail ? Math.round(rings * rate) : 0;
   const ctx = new OfflineAudioContext(2, len + tailSamples, rate);
-  const aux = createAuxBuses(ctx, ctx.destination, bpm);
+  if (onMaster || parts.some((p) => p.level > 0 && p.strip?.inserts?.length)) await loadFx(ctx);
+  const master = new FxChain(ctx), clock = { at: 0, beat: ((from - (o.phase ?? 0)) * bpm) / 60, bpm };
+  master.output.connect(ctx.destination);
+  master.clock(clock);
+  if (onMaster) { master.set(o.master); master.open(); }
+  const aux = createAuxBuses(ctx, master.input, bpm);
 
   for (const p of parts) {
     if (p.level <= 0) continue;
     const a = Math.max(from, p.start);
     const b = Math.min(to, p.start + p.buf.duration);
     if (b <= a) continue;
-    const nodes = createStripNodes(ctx, ctx.destination, aux, { ...p, strip: p.strip ?? DEFAULT_STRIP }, 0);
-    scheduleAutomation(nodes.gain, p, a, a - from, b);
-    const src = ctx.createBufferSource();
-    src.buffer = p.buf;
-    src.connect(nodes.input);
-    src.start(a - from, a - p.start, b - a);
+    const nodes = createStripNodes(ctx, master.input, aux, { ...p, strip: p.strip ?? DEFAULT_STRIP }, 0);
+    nodes.fx?.clock(clock);
+    if (p.strip?.inserts?.length) nodes.fx?.open();
+    scheduleAutomation(nodes.auto, p, a, a - from, b);
+    playSound(ctx, p.buf, nodes.input, a - from, a - p.start, b - a);
   }
 
   const rendered = await ctx.startRendering();
-  const L = rendered.getChannelData(0).slice(0, len);
-  const R = (rendered.numberOfChannels > 1 ? rendered.getChannelData(1) : rendered.getChannelData(0)).slice(0, len);
+  const all = [0, 1].map((k) => rendered.getChannelData(Math.min(k, rendered.numberOfChannels - 1)));
+  let n = len + tailSamples;
+  while (n > len && Math.abs(all[0][n - 1]) + Math.abs(all[1][n - 1]) < 2e-4) n--; // to the last sound
+  const [L, R] = all.map((c) => c.slice(0, n));
   let peak = 0;
-  for (let i = 0; i < len; i++) peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i]));
+  for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i]));
   if (peak > 0.99) {
     const sc = 0.99 / peak;
-    for (let i = 0; i < len; i++) {
+    for (let i = 0; i < n; i++) {
       L[i] *= sc;
       R[i] *= sc;
     }

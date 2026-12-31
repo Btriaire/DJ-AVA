@@ -54,6 +54,10 @@ export interface Playlist {
   mixPlan?: MixStep[]; // how to go from each song to the next (lib/mixPlan.ts), followed by the relay when dj.auto is not false
   dj?: DjOptions; // the DJ options this set was prepared with
   cover?: string; // the set's own picture (small JPEG data URL); the mosaic of its tracks when absent
+  shelf?: string; // where it is put away on the page of the sets (lib/setShelf.ts)
+  pinned?: boolean;
+  from?: string; // the collection it was made from: songs that join it later are offered
+  left?: string[]; // songs of that collection the DJ does not want here
   look?: SetLook; // its colour, its generated cover, its title on the cover (lib/setLook.ts)
 }
 
@@ -71,7 +75,11 @@ export function uid(): string {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 }
 
-export function loadLibrary(): LibraryData {
+// No set without a title: one that has just been named waits here, in memory, until its first title; it is never stored nor listed.
+let waiting: Playlist | null = null;
+export const filled = (d: LibraryData): LibraryData => (d.playlists.every((p) => p.trackIds?.length) ? d : { ...d, playlists: d.playlists.filter((p) => p.trackIds?.length) });
+
+export function loadLibrary(withWaiting = false): LibraryData { // withWaiting: for the page where the set is being filled
   if (typeof window === "undefined") return { tracks: [], playlists: [] };
   let tracks: LibTrack[] = [];
   let playlists: Playlist[] = [];
@@ -96,6 +104,8 @@ export function loadLibrary(): LibraryData {
   } catch {
     /* keep whatever we recovered from the main blob */
   }
+  playlists = playlists.filter((p) => p.trackIds?.length);
+  if (withWaiting && waiting && !playlists.some((p) => p.id === waiting!.id)) playlists.push(waiting);
   return { tracks, playlists };
 }
 
@@ -140,8 +150,20 @@ function keepShrunkPlaylists(next: Playlist[]) {
   }
 }
 
-export function saveLibrary(data: LibraryData): boolean {
+export const LIBRARY_EVENT = "djsynth:library"; // a background job wrote to the library: the views that keep a copy read it again
+// one song changed, on what is stored now: the views and the background jobs write to the same library
+export function patchTrack(id: string, patch: Partial<LibTrack>): boolean {
+  const lib = loadLibrary();
+  const ok = saveLibrary({ ...lib, tracks: lib.tracks.map((t) => (t.id === id ? { ...t, ...patch } : t)) });
+  if (ok) window.dispatchEvent(new Event(LIBRARY_EVENT));
+  return ok;
+}
+
+export function saveLibrary(all: LibraryData, withWaiting = false): boolean {
   if (typeof window === "undefined") return false;
+  if (withWaiting) waiting = all.playlists.findLast((p) => !p.trackIds?.length) ?? null;
+  else if (all.playlists.some((p) => p.id === waiting?.id && p.trackIds?.length)) waiting = null;
+  const data = filled(all);
   keepShrunkPlaylists(data.playlists);
   // 1. playlists first, in their own minuscule key — quota-safe.
   let plOk = true;

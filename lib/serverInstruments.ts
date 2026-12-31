@@ -108,6 +108,15 @@ export function readInstrument(id: string, root = instrumentsDir()): OwnBank {
 }
 
 const HEAR: Record<string, string> = { ".wav": "audio/wav", ".flac": "audio/flac", ".ogg": "audio/ogg", ".mp3": "audio/mpeg", ".m4a": "audio/mp4" };
+// the recorded drum machines: every sound two folders deep at most under « Boites a rythmes », as paths inside the instruments folder
+export const DRUMS_DIR = "Boites a rythmes";
+export function listDrums(root = instrumentsDir()): string[] {
+  const out: string[] = [];
+  const walk = (rel: string, deep: number) => { for (const e of readdirSync(join(root, rel), { withFileTypes: true })) { if (out.length >= 20000) return; if (e.name.startsWith(".")) continue; const p = `${rel}/${e.name}`; if (e.isDirectory()) { if (deep < 3) walk(p, deep + 1); } else if (e.isFile() && SOUNDS.test(e.name)) out.push(p); } };
+  if (existsSync(join(root, DRUMS_DIR))) walk(DRUMS_DIR, 0);
+  return out.sort();
+}
+
 export async function readSample(sample: string, root = instrumentsDir()): Promise<{ type: string; bytes: Buffer }> {
   const [, file, no] = /^(.*?)(?:#(\d+))?$/.exec(sample)!, inFont = no !== undefined && /\.sf2$/i.test(file), path = inside(root, inFont ? file : sample);
   if (!path || !(inFont || SOUNDS.test(path))) throw new Error("Son introuvable.");

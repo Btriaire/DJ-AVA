@@ -1,5 +1,6 @@
 "use client";
 
+import { Glyph } from "../Icons";
 import { useState, useEffect, useRef } from "react";
 import { downloadBlob } from "@/lib/atelier/download";
 import { listBank, getBankWav, removeFromBank, updateBankItem, type BankItem } from "@/lib/atelier/bank";
@@ -236,7 +237,7 @@ export function BankPanel({
                 title="Écouter"
                 style={{ ["--led" as string]: color }}
               >
-                ▶
+                <Glyph k="play" />
               </button>
               <button
                 className="hw-btn px-2"

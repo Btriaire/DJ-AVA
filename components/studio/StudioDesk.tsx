@@ -1,31 +1,33 @@
 "use client";
-// Under the playlist: Step Sequencer (with Euclidean grooves), Piano Roll, Logic Pro Console Mixer (EQ mini-curve, Pan, Comp, Bus Reverb/Delay, Dual VU + Stereo Out), and Smart Controls.
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+// Under the arrange window: the sound of the track, the mixer, the step sequencer, the piano roll, the instrument that plays the notes of the song.
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toBuffer } from "@/lib/studioClient";
 import { rootOf } from "@/lib/studioMelody";
 import { CHANNELS, cleanRack, PATTERNS, renderRack, type Kit, type Rack } from "@/lib/studioRack";
 import type { Stereo } from "@/lib/studioSong";
 import type { Roll } from "@/lib/studioRoll";
 import type { StemsReady } from "@/lib/studioStems";
-import { DEFAULT_STRIP, STRIP_PRESETS, stripOf, type AutoPreset, type ChannelStrip } from "@/lib/studioStrip";
+import type { Insert } from "@/lib/fxPlugs";
+import { VST_META } from "@/lib/vstPresets";
+import type { AutoPreset, ChannelStrip } from "@/lib/studioStrip";
 import { euclideanSteps } from "@/lib/studioTools";
 import { PianoRoll } from "./PianoRoll";
-import { EqCurveSvg, SmartControls } from "./SmartControls";
-import { StudioVstTrack } from "./StudioVstTrack";
-import type { Track } from "./StudioTimeline";
+import { StudioMixer } from "./StudioMixer";
+import TrackSound from "./TrackSound";
+import { topsOf } from "@/lib/lightSound";
+import { VST_GATE } from "@/lib/vstGate";
+import { StudioVstTrack, type LayerProps } from "./StudioVstTrack";
+import type { Track } from "./track";
 import { PatternKeys, useLoop, usePast, type Clock, type LoopOf, type PanelOf } from "./pattern";
 
 const SAVE = "djsynth.acerack.v1";
 const read = (): Rack => { try { return cleanRack(JSON.parse(localStorage.getItem(SAVE) ?? "null")); } catch { return cleanRack(null); } };
 
-export type Pattern = Pick<Track, "rack" | "roll">;
+export type Pattern = Pick<Track, "rack" | "roll" | "layer">;
 interface Props extends Omit<LoopOf, "clockRef"> {
   tracks: Track[];
   selectedId: string | null;
   onSelect: (id: string) => void;
-  bpm: number;
-  head: number;
-  cycle: { a: number; b: number } | null;
   songKey: string | null | undefined;
   stems: StemsReady[];
   sourceAt: number;
@@ -45,12 +47,19 @@ interface Props extends Omit<LoopOf, "clockRef"> {
   onTracks?: (next: Track[]) => void;
   onHush: (ids: string) => void;
   onLay: (name: string, hue: number, make: (beat: number, bars: number) => Stereo, of: Pattern, at: number | null) => string | null;
-  onAddVstTrack?: (name: string, stereo: Stereo) => void;
+  layer: Omit<LayerProps, "editing" | "busy" | "ready">;
   monoCheck?: boolean;
   onToggleMono?: () => void;
   onClubMaster?: () => void;
   onWidenMaster?: () => void;
   onBounceAll?: () => void;
+  master: Insert[];
+  plug: { id: string; uid: string } | null;
+  onInserts: (id: string, l: Insert[]) => void; // id "": the whole mix
+  onPlug: (id: string, uid: string) => void;
+  onPattern: (t: Track) => void;
+  tab: DeskTab;
+  onTab: (t: DeskTab) => void;
 }
 
 function RackPanel({ hz, busy, taken, on, setOn, linked, onFree, onLay, onSync, ...loop }: PanelOf<Rack> & { hz: number }) {
@@ -129,262 +138,16 @@ function RackPanel({ hz, busy, taken, on, setOn, linked, onFree, onLay, onSync, 
   );
 }
 
-const fmtPanShort = (p: number) => (Math.abs(p) < 0.03 ? "C" : p < 0 ? `L${Math.round(-p * 100)}` : `R${Math.round(p * 100)}`);
-
-function Mixer({
-  tracks,
-  selectedId,
-  onSelect,
-  onOpenSmart,
-  position,
-  heard,
-  onTrack,
-  onStrip,
-  onTracks,
-  monoCheck,
-  onToggleMono,
-  onClubMaster,
-  onWidenMaster,
-  onBounceAll,
-}: Pick<Props, "tracks" | "selectedId" | "onSelect" | "position" | "heard" | "onTrack" | "onStrip" | "onTracks" | "monoCheck" | "onToggleMono" | "onClubMaster" | "onWidenMaster" | "onBounceAll"> & { onOpenSmart: (id: string) => void }) {
-  const box = useRef<HTMLDivElement>(null), now = useRef({ tracks, position, heard });
-  useEffect(() => { now.current = { tracks, position, heard }; });
-  useEffect(() => { // live stereo L/R VU metering per strip + Stereo Out master bus
-    const id = setInterval(() => {
-      if (document.hidden || !box.current) return;
-      const { tracks: l, position: at, heard: lv } = now.current, t = at();
-      let masterL = 0;
-      let masterR = 0;
-      box.current.querySelectorAll<HTMLElement>("[data-vu-track]").forEach((stripEl, i) => {
-        const k = l[i];
-        if (!k) return;
-        const c0 = k.buf.getChannelData(0);
-        const c1 = k.buf.numberOfChannels > 1 ? k.buf.getChannelData(1) : c0;
-        const p = Math.floor((t - k.start) * k.buf.sampleRate);
-        let topL = 0;
-        let topR = 0;
-        for (let j = Math.max(0, p - 1200); j < Math.min(c0.length, p + 1200); j += 4) {
-          topL = Math.max(topL, Math.abs(c0[j]));
-          topR = Math.max(topR, Math.abs(c1[j]));
-        }
-        const gain = lv(k);
-        const pan = k.strip?.pan ?? 0;
-        const gL = gain * Math.min(1, 1 - pan);
-        const gR = gain * Math.min(1, 1 + pan);
-        const outL = topL * gL;
-        const outR = topR * gR;
-        masterL += outL;
-        masterR += outR;
-        const bars = stripEl.querySelectorAll<HTMLElement>(".lg-vu i");
-        if (bars[0]) bars[0].style.height = `${Math.min(100, Math.sqrt(outL) * 100).toFixed(0)}%`;
-        if (bars[1]) bars[1].style.height = `${Math.min(100, Math.sqrt(outR) * 100).toFixed(0)}%`;
-      });
-      const mBars = box.current.querySelectorAll<HTMLElement>("[data-vu-master] .lg-vu i");
-      if (mBars[0]) mBars[0].style.height = `${Math.min(100, Math.sqrt(Math.min(1.5, masterL)) * 100).toFixed(0)}%`;
-      if (mBars[1]) mBars[1].style.height = `${Math.min(100, Math.sqrt(Math.min(1.5, masterR)) * 100).toFixed(0)}%`;
-    }, 60);
-    return () => clearInterval(id);
-  }, []);
-
-  const hasStems = tracks.some((t) => t.stem);
-  const applyScene = (scene: "all" | "inst" | "vox" | "rhythm" | "break" | "reset") => {
-    const next = tracks.map((t) => {
-      if (scene === "reset") return { ...t, gain: 1, mute: false, solo: false, strip: undefined };
-      if (scene === "all") return { ...t, mute: false, solo: false };
-      if (scene === "inst") return { ...t, mute: t.id === "vocals", solo: false };
-      if (scene === "vox") return { ...t, mute: t.id !== "vocals", solo: false };
-      if (scene === "rhythm") return { ...t, mute: t.id !== "drums" && t.id !== "bass", solo: false };
-      return { ...t, mute: t.id === "drums", solo: false };
-    });
-    if (onTracks) onTracks(next);
-    else next.forEach((t) => onTrack(t.id, { gain: t.gain, mute: t.mute, solo: t.solo, strip: t.strip }));
-  };
-
-  return (
-    <div className="flex flex-col">
-      {tracks.length > 0 && (
-        <div className="lg-quickbar" role="group" aria-label="Scènes de mixage">
-          <span className="lg-qgroup">
-            <b>Scènes Console</b>
-            <button type="button" className="hw-btn" onClick={() => applyScene("all")}>Tout</button>
-            {hasStems && (
-              <>
-                <button type="button" className="hw-btn" onClick={() => applyScene("inst")}>Instrumental</button>
-                <button type="button" className="hw-btn" onClick={() => applyScene("vox")}>Acapella</button>
-                <button type="button" className="hw-btn" onClick={() => applyScene("rhythm")}>Batterie + Basse</button>
-                <button type="button" className="hw-btn" onClick={() => applyScene("break")}>Break sans batterie</button>
-              </>
-            )}
-            <button type="button" className="hw-btn" onClick={() => applyScene("reset")}>Reset Console</button>
-          </span>
-          <span className="lg-hints">Clique sur la courbe EQ d&apos;une tranche pour ouvrir ses Smart Controls</span>
-        </div>
-      )}
-      <div className="lg-mixer" ref={box}>
-        {tracks.map((t) => {
-          const st = stripOf(t.strip);
-          return (
-            <div
-              key={t.id}
-              data-vu-track=""
-              data-selected={selectedId === t.id || undefined}
-              className="lg-strip lg-strip-pro"
-              role="group"
-              aria-label={`Tranche ${t.name}`}
-              style={{ "--h": t.hue } as CSSProperties}
-              data-off={t.mute || undefined}
-              onClick={() => onSelect(t.id)}
-            >
-              <strong title={t.name}>{t.name}</strong>
-              <div className="flex items-center justify-center gap-1" role="group" aria-label={`Couleur de ${t.name}`} onClick={(e) => e.stopPropagation()}>
-                {[245, 145, 75, 300, 195, 22].map((hue) => (
-                  <button
-                    key={hue}
-                    type="button"
-                    aria-label={`Couleur ${hue}`}
-                    title="Changer la couleur de piste (style Logic Pro)"
-                    className="h-2.5 w-2.5 rounded-full transition-transform hover:scale-125"
-                    style={{
-                      background: `oklch(0.75 0.16 ${hue})`,
-                      outline: t.hue === hue ? "2px solid #fff" : "none",
-                      outlineOffset: 1,
-                    }}
-                    onClick={() => onTrack(t.id, { hue })}
-                  />
-                ))}
-              </div>
-              <select
-                className="prep-input w-full px-1 py-0.5 text-[10px]"
-                aria-label={`Preset de ${t.name}`}
-                value={st.preset ?? ""}
-                onClick={(e) => e.stopPropagation()}
-                onChange={(e) => {
-                  const p = STRIP_PRESETS.find((x) => x.id === e.target.value);
-                  if (p) onStrip(t.id, { ...DEFAULT_STRIP, ...p.patch, preset: p.id, auto: st.auto });
-                }}
-              >
-                <option value="">Preset…</option>
-                {STRIP_PRESETS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
-              </select>
-
-              <EqCurveSvg
-                strip={st}
-                mini
-                onClick={() => onOpenSmart(t.id)}
-              />
-
-              <label className="lg-strip-ctl" onClick={(e) => e.stopPropagation()}>
-                <span><b>Comp</b><i>{Math.round(st.comp * 100)}%</i></span>
-                <input type="range" min={0} max={1} step={0.05} value={st.comp} aria-label={`Compresseur ${t.name}`} onDoubleClick={() => onStrip(t.id, { comp: 0, preset: "" })} onChange={(e) => onStrip(t.id, { comp: +e.target.value, preset: "" })} />
-              </label>
-              <label className="lg-strip-ctl" onClick={(e) => e.stopPropagation()}>
-                <span><b>Rev</b><i>{Math.round(st.reverb * 100)}%</i></span>
-                <input type="range" min={0} max={1} step={0.05} value={st.reverb} aria-label={`Reverb ${t.name}`} onDoubleClick={() => onStrip(t.id, { reverb: 0, preset: "" })} onChange={(e) => onStrip(t.id, { reverb: +e.target.value, preset: "" })} />
-              </label>
-              <label className="lg-strip-ctl" onClick={(e) => e.stopPropagation()}>
-                <span><b>Dly</b><i>{Math.round(st.delay * 100)}%</i></span>
-                <input type="range" min={0} max={1} step={0.05} value={st.delay} aria-label={`Delay ${t.name}`} onDoubleClick={() => onStrip(t.id, { delay: 0, preset: "" })} onChange={(e) => onStrip(t.id, { delay: +e.target.value, preset: "" })} />
-              </label>
-              <label className="lg-strip-ctl" onClick={(e) => e.stopPropagation()}>
-                <span><b>Pan</b><i>{fmtPanShort(st.pan)}</i></span>
-                <input type="range" min={-1} max={1} step={0.05} value={st.pan} aria-label={`Panoramique ${t.name}`} onDoubleClick={() => onStrip(t.id, { pan: 0 })} onChange={(e) => onStrip(t.id, { pan: +e.target.value })} />
-              </label>
-
-              <div className="lg-fader" onClick={(e) => e.stopPropagation()}>
-                <div className="lg-vu-pair" aria-hidden="true">
-                  <div className="lg-vu"><i /></div>
-                  <div className="lg-vu"><i /></div>
-                </div>
-                <input type="range" min={0} max={1.5} step={0.01} value={t.gain} aria-label={`Fader ${t.name}`} aria-orientation="vertical" className="dj-fader-v" onChange={(e) => onTrack(t.id, { gain: +e.target.value })} onDoubleClick={() => onTrack(t.id, { gain: 1 })} />
-              </div>
-              <output>{t.gain > 0.001 ? `${(20 * Math.log10(t.gain)).toFixed(1)} dB` : "coupé"}</output>
-              <span className="lg-ms" onClick={(e) => e.stopPropagation()}>
-                <button type="button" className="hw-btn" aria-pressed={t.mute} aria-label={`Couper ${t.name}, table`} onClick={() => onTrack(t.id, { mute: !t.mute })}>M</button>
-                <button type="button" className="hw-btn" aria-pressed={t.solo} aria-label={`Isoler ${t.name}, table`} onClick={() => onTrack(t.id, { solo: !t.solo })}>S</button>
-                <button type="button" className="hw-btn" aria-pressed={st.phase} aria-label={`Phase ${t.name}`} title="Inverser la phase" onClick={() => onStrip(t.id, { phase: !st.phase })}>Ø</button>
-              </span>
-            </div>
-          );
-        })}
-
-        {/* Logic Pro Stereo Out Master Bus Strip (Interactive Pol Design) */}
-        <div className="lg-strip lg-strip-pro lg-master-strip" data-vu-master="" role="group" aria-label="Sortie Stéréo Master">
-          <strong>Stereo Out</strong>
-          <span className="text-[10px] text-neutral-400">Bus 1 · Reverb</span>
-          <span className="text-[10px] text-neutral-400">Bus 2 · Delay</span>
-          <div className="mt-1 flex w-full flex-col gap-1">
-            {onToggleMono && (
-              <button
-                type="button"
-                className={`hw-btn w-full py-1 text-[10px] font-bold ${monoCheck ? "hw-btn-on" : ""}`}
-                aria-pressed={monoCheck}
-                title="Écoute Mono pour vérifier la phase club"
-                onClick={onToggleMono}
-              >
-                {monoCheck ? "MONO ON" : "MONO"}
-              </button>
-            )}
-            {onWidenMaster && (
-              <button
-                type="button"
-                className="hw-btn w-full py-1 text-[10px] font-bold"
-                title="Élargir l'image stéréo du mix (+25%)"
-                onClick={onWidenMaster}
-              >
-                Stéréo +25%
-              </button>
-            )}
-            {onClubMaster && (
-              <button
-                type="button"
-                className="hw-btn w-full py-1 text-[10px] font-bold"
-                title="Appliquer le traitement Club Master (EQ + Limiter)"
-                onClick={onClubMaster}
-              >
-                Club Master
-              </button>
-            )}
-            {onBounceAll && (
-              <button
-                type="button"
-                className="hw-go w-full py-1 text-[10px] font-black"
-                title="Fusionner toutes les pistes (EQ, Comp, FX, Automation)"
-                onClick={onBounceAll}
-              >
-                Bounce
-              </button>
-            )}
-          </div>
-          <div className="lg-fader mt-auto">
-            <div className="lg-vu-pair" aria-hidden="true">
-              <div className="lg-vu"><i /></div>
-              <div className="lg-vu"><i /></div>
-            </div>
-          </div>
-          <output>{monoCheck ? "MONO" : "L / R"}</output>
-          <span className="text-[10px] font-bold text-led">MASTER</span>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-type Tab = "smart" | "mixer" | "rack" | "roll" | "vst";
-const TABS: [Tab, string][] = [
-  ["smart", "Smart Controls & EQ"],
-  ["mixer", "Console Logic"],
-  ["rack", "Séquenceur à pas"],
-  ["roll", "Piano roll"],
-  ["vst", "VST & MIDI"],
-];
+export type DeskTab = "smart" | "mixer" | "rack" | "roll" | "vst";
+export const DESK_TABS: [DeskTab, string][] = [["smart", "Son"], ["mixer", "Mixage"], ["rack", "Pas à pas"], ["roll", "Motif"], ["vst", "Notes du morceau"]];
+const thumbOf = (t: Track) => (t.layer ? `/module-thumbs/${VST_GATE[t.layer.vst]}.jpg` : t.kit ? "/module-thumbs/vstdrum.jpg" : undefined);
+const lookOf = (t: Track) => ({ thumb: thumbOf(t), instrument: t.layer ? VST_META[t.layer.vst].title.replace(/ ·.*$/, "") : t.roll ? "Notes" : t.rack ? "Séquenceur" : undefined });
+const scene = (l: Track[], s: "all" | "inst" | "vox" | "rhythm" | "break" | "reset"): Track[] => l.map((t) => ({ ...t, solo: false, mute: s === "inst" ? t.id === "vocals" : s === "vox" ? t.id !== "vocals" : s === "rhythm" ? t.id !== "drums" && t.id !== "bass" : s === "break" ? t.id === "drums" : false, ...(s === "reset" && { gain: 1, strip: undefined }) }));
 
 export function StudioDesk({
   tracks,
   selectedId,
   onSelect,
-  bpm,
-  head,
-  cycle,
   songKey,
   stems,
   sourceAt,
@@ -404,19 +167,26 @@ export function StudioDesk({
   onTracks,
   onHush,
   onLay,
-  onAddVstTrack,
+  layer,
   monoCheck,
   onToggleMono,
   onClubMaster,
   onWidenMaster,
   onBounceAll,
+  master,
+  plug,
+  onInserts,
+  onPlug,
+  onPattern,
   from,
+  tab,
+  onTab: setTab,
   ...p
 }: Props) {
-  const [tab, setTab] = useState<Tab>("smart"), [on, setOn] = useState({ rack: false, roll: false }), [laid, setLaid] = useState({ rack: { id: "", taken: null as { of: Rack } | null }, roll: { id: "", taken: null as { of: Roll } | null } }), [seen, setSeen] = useState(edit), clockRef = useRef<Clock>({ t0: 0, on: 0 });
+  const [on, setOn] = useState({ rack: false, roll: false }), [laid, setLaid] = useState({ rack: { id: "", taken: null as { of: Rack } | null }, roll: { id: "", taken: null as { of: Roll } | null } }), [seen, setSeen] = useState(edit), clockRef = useRef<Clock>({ t0: 0, on: 0 });
   if (edit !== seen) { // its panel opens on it
     setSeen(edit);
-    if (edit) { const k = edit.of.roll ? "roll" : "rack"; setTab(k); setLaid((l) => ({ ...l, [k]: { id: edit.id, taken: { of: edit.of[k] } } })); }
+    if (edit?.of.rack || edit?.of.roll) { const k = edit.of.roll ? "roll" : "rack"; setLaid((l) => ({ ...l, [k]: { id: edit.id, taken: { of: edit.of[k] } } })); }
   }
   const linkOf = (k: "rack" | "roll") => tracks.find((t) => t.id === laid[k].id && t[k]);
   const of = (k: "rack" | "roll") => {
@@ -437,64 +207,17 @@ export function StudioDesk({
   const activeTrack = tracks.find((t) => t.id === selectedId) ?? tracks[0] ?? null;
 
   return (
-    <section className="lg-desk" aria-label="Smart Controls, Console Logic, Séquenceur et Piano roll">
-      <div className="lg-win" role="group" aria-label="Panneau du bas">
-        {TABS.map(([k, l]) => (
-          <button
-            key={k}
-            type="button"
-            className="hw-btn"
-            aria-pressed={tab === k}
-            data-live={((k === "rack" || k === "roll") && on[k]) || undefined}
-            onClick={() => setTab(k)}
-          >
-            {l}
-          </button>
-        ))}
-      </div>
-      {tab === "smart" && (
-        <SmartControls
-          track={activeTrack}
-          bpm={bpm}
-          head={head}
-          cycle={cycle}
-          busy={busy}
-          onStrip={(patch) => { if (activeTrack) onStrip(activeTrack.id, patch); }}
-          onResetStrip={() => { if (activeTrack) onResetStrip(activeTrack.id); }}
-          onSplit={() => { if (activeTrack) onSplit(activeTrack.id); }}
-          onPitch={(st) => { if (activeTrack) onPitch(activeTrack.id, st); }}
-          onFlex={(sp) => { if (activeTrack) onFlex(activeTrack.id, sp); }}
-          onNormalize={() => { if (activeTrack) onNormalizeTrack(activeTrack.id); }}
-          onReverse={() => { if (activeTrack) onReverseTrack(activeTrack.id); }}
-          onAutoPreset={(kind) => { if (activeTrack) onAutoPreset(activeTrack.id, kind); }}
-        />
-      )}
-      {tab === "mixer" && (
-        <Mixer
-          tracks={tracks}
-          selectedId={activeTrack?.id ?? null}
-          onSelect={onSelect}
-          onOpenSmart={(id) => {
-            onSelect(id);
-            setTab("smart");
-          }}
-          position={p.position}
-          heard={heard}
-          onTrack={onTrack}
-          onStrip={onStrip}
-          onTracks={onTracks}
-          monoCheck={monoCheck}
-          onToggleMono={onToggleMono}
-          onClubMaster={onClubMaster}
-          onWidenMaster={onWidenMaster}
-          onBounceAll={onBounceAll}
-        />
-      )}
+    <section className="lg-desk" aria-label="Réglages, mixage, rythme et notes">
+      {tab === "smart" && <TrackSound track={activeTrack} look={activeTrack ? lookOf(activeTrack) : {}} busy={busy} plug={plug && plug.id === activeTrack?.id ? plug.uid : null}
+        onStrip={(patch) => activeTrack && onStrip(activeTrack.id, patch)} onReset={() => activeTrack && onResetStrip(activeTrack.id)} onInserts={(l) => activeTrack && onInserts(activeTrack.id, l)} onPlug={(uid) => activeTrack && onPlug(activeTrack.id, uid)}
+        onInstrument={() => { if (activeTrack?.layer) onPlug(activeTrack.id, "vst"); else if (activeTrack) onPattern(activeTrack); }} onSplit={() => activeTrack && onSplit(activeTrack.id)} onPitch={(st) => activeTrack && onPitch(activeTrack.id, st)} onFlex={(v) => activeTrack && onFlex(activeTrack.id, v)}
+        onNormalize={() => activeTrack && onNormalizeTrack(activeTrack.id)} onReverse={() => activeTrack && onReverseTrack(activeTrack.id)} onAuto={(k) => activeTrack && onAutoPreset(activeTrack.id, k)} />}
+      {tab === "mixer" && <StudioMixer tracks={tracks} selectedId={activeTrack?.id ?? null} onSelect={onSelect} onOpenSound={(id) => { onSelect(id); setTab("smart"); }} look={lookOf} onTrack={onTrack} onStrip={onStrip} hasStems={tracks.some((t) => t.stem)} onScene={(k) => onTracks?.(scene(tracks, k))}
+        levels={() => { const at = p.position(); return tracks.map((t): [number, number] => { const g = heard(t); if (!g) return [0, 0]; const [l, r] = topsOf(t.buf, Math.floor((at - t.start) * t.buf.sampleRate), 1600), pan = t.strip?.pan ?? 0; return [l * g * Math.min(1, 1 - pan), r * g * Math.min(1, 1 + pan)]; }); }}
+        {...{ master, plug, onInserts, onPlug }} onInstrument={(t) => (t.layer ? onPlug(t.id, "vst") : onPattern(t))} mono={!!monoCheck} onMono={() => onToggleMono?.()} onWiden={() => onWidenMaster?.()} onClub={() => onClubMaster?.()} onBounce={() => onBounceAll?.()} />}
       <div hidden={tab !== "rack"}><RackPanel {...of("rack")} clockRef={clockRef} taken={laid.rack.taken} hz={rootOf(songKey).hz / 2} /></div>
       <div hidden={tab !== "roll"}><PianoRoll {...of("roll")} clockRef={clockRef} taken={laid.roll.taken} songKey={songKey} stems={stems} sourceAt={sourceAt} first={first} shown={tab === "roll"} /></div>
-      {tab === "vst" && onAddVstTrack && (
-        <StudioVstTrack bpm={bpm} songKey={songKey} busy={busy} onAddVstTrack={onAddVstTrack} />
-      )}
+      {tab === "vst" && <StudioVstTrack {...layer} editing={activeTrack?.layer ? activeTrack : null} busy={busy} ready={stems.length > 0} />}
     </section>
   );
 }

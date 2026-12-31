@@ -1,7 +1,10 @@
 "use client";
 import { startPlayCount } from "@/lib/playCount";
+import { getMemLevel } from "@/lib/memoryGovernor";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useModules } from "@/components/useModules";
+import { drumVstOf } from "@/lib/audio/vstDrumCore";
+import { vstOf } from "@/lib/audio/vstCore";
 import { ModuleRack } from "@/components/ModuleRack";
 import { skinOf } from "@/lib/moduleCatalog";
 import { useIsClient } from "@/lib/useIsClient";
@@ -19,6 +22,7 @@ import { ConsolePanel } from "@/components/ConsolePanel";
 import { SettingsBackup } from "@/components/SettingsBackup";
 import { RhythmLinks, RhythmRunner } from "@/components/RhythmLinks";
 import { MediaLibrary } from "@/components/MediaLibrary";
+import { LIBRARY_EVENT } from "@/lib/library";
 import ModulePicker from "@/components/ModulePicker";
 import { BossFxPanel } from "@/components/BossFxPanel";
 import { LibraryPanel } from "@/components/LibraryPanel";
@@ -40,12 +44,17 @@ import { HoldButton } from "@/components/HoldButton";
 import { Splash } from "@/components/Splash";
 import { ShortcutHelp } from "@/components/ShortcutHelp";
 import { isEditableTarget } from "@/lib/uiHelpers";
+import { VST_GATE } from "@/lib/vstGate";
+import type { VstKind } from "@/lib/vstPresets";
+import { autoPrepare } from "@/lib/prepAll";
+import { subscribeStemHashes } from "@/lib/stemsShared";
 import type { AtelierMode } from "@/components/atelier/AtelierView";
 import {
   IconMixer,
   IconRadio,
   IconCompass,
   IconDisc,
+  IconHifi,
   IconPlay,
   IconPlaylist,
   IconMusic,
@@ -113,32 +122,11 @@ const SamplerPanel = dynamic(() => import("@/components/SamplerPanel").then((m) 
 const SoundFxPanel = dynamic(() => import("@/components/SoundFxPanel").then((m) => m.SoundFxPanel), { ssr: false });
 const Dx7LabPanel = dynamic(() => import("@/components/jam/Dx7LabPanel").then((m) => m.Dx7LabPanel), { ssr: false });
 const SolarLabPanel = dynamic(() => import("@/components/jam/SolarLabPanel").then((m) => m.SolarLabPanel), { ssr: false });
-const SerumVstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.SerumVstPanel), { ssr: false });
-const JunoVstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.JunoVstPanel), { ssr: false });
-const MoogVstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.MoogVstPanel), { ssr: false });
-const AlchemyVstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.AlchemyVstPanel), { ssr: false });
-const Tb303VstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.Tb303VstPanel), { ssr: false });
-const Fm8VstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.Fm8VstPanel), { ssr: false });
-const OrganVstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.OrganVstPanel), { ssr: false });
-const PluckVstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.PluckVstPanel), { ssr: false });
-const ProphetVstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.ProphetVstPanel), { ssr: false });
-const ObxaVstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.ObxaVstPanel), { ssr: false });
-const Cs80VstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.Cs80VstPanel), { ssr: false });
-const SolinaVstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.SolinaVstPanel), { ssr: false });
-const Arp2600VstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.Arp2600VstPanel), { ssr: false });
-const Stage73VstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.Stage73VstPanel), { ssr: false });
-const Ms20VstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.Ms20VstPanel), { ssr: false });
-const BuchlaVstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.BuchlaVstPanel), { ssr: false });
-const Jupiter8VstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.Jupiter8VstPanel), { ssr: false });
-const SynclavierVstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.SynclavierVstPanel), { ssr: false });
-const EmulatorVstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.EmulatorVstPanel), { ssr: false });
-const MellotronVstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.MellotronVstPanel), { ssr: false });
-const PigmentsVstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.PigmentsVstPanel), { ssr: false });
-const WavestationVstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.WavestationVstPanel), { ssr: false });
-const PpgWaveVstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.PpgWaveVstPanel), { ssr: false });
-const BasildonVstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.BasildonVstPanel), { ssr: false });
-const HansaVstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.HansaVstPanel), { ssr: false });
-const ViolatorVstPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.ViolatorVstPanel), { ssr: false });
+const VstSynthPanel = dynamic(() => import("@/components/jam/VstSynthPanel").then((m) => m.VstSynthPanel), { ssr: false });
+const VstFxPanel = dynamic(() => import("@/components/jam/VstFxPanel").then((m) => m.VstFxPanel), { ssr: false });
+const VstFeedPanel = dynamic(() => import("@/components/jam/VstFeedPanel").then((m) => m.VstFeedPanel), { ssr: false });
+const SongMachinePanel = dynamic(() => import("@/components/jam/SongMachinePanel").then((m) => m.SongMachinePanel), { ssr: false });
+const VstRemixPanel = dynamic(() => import("@/components/jam/VstRemixPanel").then((m) => m.VstRemixPanel), { ssr: false });
 const DrumVstPanel = dynamic(() => import("@/components/jam/VstDrumPanel").then((m) => m.DrumVstPanel), { ssr: false });
 const VoiceLabPanel = dynamic(() => import("@/components/jam/VoiceLabPanel").then((m) => m.VoiceLabPanel), { ssr: false });
 const RadioView = dynamic(() => import("@/components/radio/RadioView"), { ssr: false });
@@ -149,6 +137,7 @@ const PlatineView = dynamic(() => import("@/components/PlatineView").then((m) =>
 const YouTubeDeck = dynamic(() => import("@/components/YouTubeDeck").then((m) => m.YouTubeDeck), { ssr: false });
 const Mp3Converter = dynamic(() => import("@/components/Mp3Converter").then((m) => m.Mp3Converter), { ssr: false });
 const StemsMidiConverter = dynamic(() => import("@/components/StemsMidiConverter").then((m) => m.StemsMidiConverter), { ssr: false });
+const HifiView = dynamic(() => import("@/components/hifi/HifiView").then((m) => m.HifiView), { ssr: false });
 const StemPrepPanel = dynamic(() => import("@/components/StemPrepPanel").then((m) => m.StemPrepPanel), { ssr: false });
 
 // the pages of the app, in the order of the tabs
@@ -158,6 +147,7 @@ const VIEWS = [
   ["radio", "Radio-AVA", IconRadio, "Radio-AVA : donne tes artistes préférés, elle cherche sur YouTube, analyse les BPM et compose des sets qui s'enchaînent"],
   ["platine", "Platines", IconDisc, "Deux platines vinyles qui tournent : crossfade, Autofade et Autoplay pour un mix live simple"],
   ["playlist", "Sets", IconPlaylist, "Sets en 4 étapes : choisir, ajouter des titres, régler le mix, lancer"],
+  ["hifi", "Hi-Fi", IconHifi, "Hi-Fi : une chaîne des années 80 qui joue un set, titre après titre, avec ampli, égaliseur et surround"],
   ["preparation", "Préparation", IconMusic, "Préparation : recherche YouTube, morceaux à jouer plus tard, stems, BPM, thèmes et listes"],
   ["atelier", "AVA Studio", IconWaveform, "AVA Music Studio : studio multipiste façon Logic Pro, morceaux & stems et cellules sauvées"],
 ] as const;
@@ -211,9 +201,11 @@ export default function Home() {
   const [launchTick, setLaunchTick] = useState(0);
   const [atelierSeen, setAtelierSeen] = useState(false); // the Atelier stays mounted (hidden) once opened, so its session survives tab switches
   const [atelierMode, setAtelierMode] = useState<AtelierMode>("ace");
+  const [studioKey, setStudioKey] = useState<string | null>(null); // the machine open over AVA Studio
   const [atelierModeSignal, setAtelierModeSignal] = useState<{ mode: AtelierMode; seq: number } | null>(null);
   const [engineGen, setEngineGen] = useState(0); // bumps on each new engine: remounts the Atelier on fresh audio objects
   const [oneClick, setOneClick] = useState(false);
+  const [hifiSeen, setHifiSeen] = useState(false); // the stereo keeps its amplifier in the sound while its set plays
   const [explorerSeen, setExplorerSeen] = useState(false), [exploreAsk, setExploreAsk] = useState({ q: "", n: 0 }); // the Explorer keeps its pages too
   const [openMenu, setOpenMenu] = useState<"config" | "modules" | "help" | null>(null);
   const headerMenusRef = useRef<HTMLDivElement | null>(null);
@@ -349,7 +341,24 @@ export default function Home() {
   const [normFlash, setNormFlash] = useState(false);
 
   // --- Optional modules: all hidden by default, added on-the-fly ---------------
-  const layout = useModules({ view, setView, deckClosed, setDeckClosed }), { modules, rack } = layout;
+  const layout = useModules({ view, setView, onStudio: (key) => { setStudioKey(key); setView("atelier"); setAtelierSeen(true); setAtelierMode("ace"); setAtelierModeSignal((s) => ({ mode: "ace", seq: (s?.seq ?? 0) + 1 })); }, deckClosed, setDeckClosed }), { modules, rack } = layout;
+  // « Remplacer » on a stem of a deck: opens the instrument made for it, already playing in its place
+  useEffect(() => {
+    const take = (e: Event) => {
+      const { side, stem } = (e as CustomEvent<{ side: "A" | "B"; stem: string }>).detail, eng = engineRef.current; if (!eng) return;
+      const vst: VstKind = stem === "bass" ? "moog" : stem === "piano" ? "stage73" : stem === "guitar" ? "gtrelec" : "juno", key = stem === "drums" ? "vstdrum" : VST_GATE[vst];
+      if (!modules[key]) layout.toggle(key); layout.go(key);
+      setTimeout(() => { // the module is open now: it may make a sound
+        if (stem === "drums") { const m = drumVstOf(eng); m.setSync(side); m.setFollow(true); m.setMix(1); return; }
+        const v = vstOf(eng, vst); v.setSync(side); if (stem === "vocals") v.setStem("vocals", "talk"); else v.setStem(stem === "other" ? "melody" : stem as "bass" | "guitar" | "piano", "notes", 1);
+      }, 120);
+    };
+    window.addEventListener("djsynth:replace-stem", take); return () => window.removeEventListener("djsynth:replace-stem", take);
+  });
+  useEffect(() => { // a synthesizer that receives the sounds of a song opens by itself
+    const open = (e: Event) => { const { key, go } = (e as CustomEvent<{ key: string; go: boolean }>).detail; if (!modules[key]) layout.toggle(key); if (go) layout.go(key); };
+    window.addEventListener("djsynth:open-module", open); return () => window.removeEventListener("djsynth:open-module", open);
+  });
   // Stable callback so the memoized MediaLibrary isn't re-rendered (and its rows
   // remounted) by the 60fps `tick` loop — remounting mid-click was cancelling
   // real mouse clicks on the delete / send-to-deck buttons.
@@ -364,10 +373,14 @@ export default function Home() {
   // MediaLibrary reloads its in-memory copy from localStorage.
   const [libRefresh, setLibRefresh] = useState(0);
   const bumpLib = useCallback(() => setLibRefresh((n) => n + 1), []);
+  useEffect(() => { window.addEventListener(LIBRARY_EVENT, bumpLib); return () => window.removeEventListener(LIBRARY_EVENT, bumpLib); }, [bumpLib]);
+  // songs put aside prepare themselves in every view, if it was asked in the Préparation
+  useEffect(() => { void autoPrepare(); return subscribeStemHashes(() => void autoPrepare()); }, [libRefresh]);
 
   const goView = useCallback((next: (typeof VIEWS)[number][0], opts?: { atelierMode?: AtelierMode }) => {
     setView(next);
     setOpenMenu(null);
+    if (next === "hifi") setHifiSeen(true);
     if (next === "atelier") {
       setAtelierSeen(true);
       if (opts?.atelierMode) {
@@ -524,6 +537,7 @@ export default function Home() {
       engineRef.current = next;
       setEngine(next);
       setEngineGen((g) => g + 1);
+      void import("@/lib/audio/midiPlay").then((m) => { m.midiPlay(next); next.midi.resume(); });
       attachBackgroundAudio(next); // fresh engine = fresh MediaStream, re-attach
       setCrossfade(0.5);
       setMaster(next.getMaster());
@@ -634,9 +648,22 @@ export default function Home() {
       // for whoever wants to close one deliberately.
       attachBackgroundAudio(eng);
       startPlayCount(() => [eng.deckA, eng.deckB]);
+      void import("@/lib/audio/midiPlay").then((m) => { m.midiPlay(eng); eng.midi.resume(); }); // the MIDI keyboard of last time
     }
     engineRef.current.resume();
   }
+
+  useEffect(() => { // the stems being computed make room for the song that plays (lib/stemsPace.ts)
+    if (!ready) return;
+    let was = false;
+    const say = () => {
+      const e = engineRef.current, playing = !!e?.deckA.playing || !!e?.deckB.playing;
+      if (playing || was) void fetch(`/api/stems/pace?playing=${playing ? 1 : 0}&level=${getMemLevel()}`, { method: "POST" }).catch(() => undefined);
+      was = playing;
+    };
+    const id = setInterval(say, 5000);
+    return () => clearInterval(id);
+  }, [ready]);
 
   useEffect(() => {
     if (!ready) return;
@@ -873,32 +900,11 @@ export default function Home() {
     soundfx: modules.soundfx && <SoundFxPanel engine={engine} />,
     dx7: modules.dx7 && <Dx7LabPanel key={`dx7-${resetKey}`} engine={engine} />,
     solar42: modules.solar42 && <SolarLabPanel key={`solar42-${resetKey}`} engine={engine} />,
-    vstserum: modules.vstserum && <SerumVstPanel key={`vstserum-${resetKey}`} engine={engine} />,
-    vstjuno: modules.vstjuno && <JunoVstPanel key={`vstjuno-${resetKey}`} engine={engine} />,
-    vstmoog: modules.vstmoog && <MoogVstPanel key={`vstmoog-${resetKey}`} engine={engine} />,
-    vstalchemy: modules.vstalchemy && <AlchemyVstPanel key={`vstalchemy-${resetKey}`} engine={engine} />,
-    vsttb303: modules.vsttb303 && <Tb303VstPanel key={`vsttb303-${resetKey}`} engine={engine} />,
-    vstfm8: modules.vstfm8 && <Fm8VstPanel key={`vstfm8-${resetKey}`} engine={engine} />,
-    vstorgan: modules.vstorgan && <OrganVstPanel key={`vstorgan-${resetKey}`} engine={engine} />,
-    vstpluck: modules.vstpluck && <PluckVstPanel key={`vstpluck-${resetKey}`} engine={engine} />,
-    vstprophet: modules.vstprophet && <ProphetVstPanel key={`vstprophet-${resetKey}`} engine={engine} />,
-    vstobxa: modules.vstobxa && <ObxaVstPanel key={`vstobxa-${resetKey}`} engine={engine} />,
-    vstcs80: modules.vstcs80 && <Cs80VstPanel key={`vstcs80-${resetKey}`} engine={engine} />,
-    vstsolina: modules.vstsolina && <SolinaVstPanel key={`vstsolina-${resetKey}`} engine={engine} />,
-    vstarp: modules.vstarp && <Arp2600VstPanel key={`vstarp-${resetKey}`} engine={engine} />,
-    vstpiano: modules.vstpiano && <Stage73VstPanel key={`vstpiano-${resetKey}`} engine={engine} />,
-    vstms20: modules.vstms20 && <Ms20VstPanel key={`vstms20-${resetKey}`} engine={engine} />,
-    vstbuchla: modules.vstbuchla && <BuchlaVstPanel key={`vstbuchla-${resetKey}`} engine={engine} />,
-    vstjup8: modules.vstjup8 && <Jupiter8VstPanel key={`vstjup8-${resetKey}`} engine={engine} />,
-    vstsync: modules.vstsync && <SynclavierVstPanel key={`vstsync-${resetKey}`} engine={engine} />,
-    vstemu: modules.vstemu && <EmulatorVstPanel key={`vstemu-${resetKey}`} engine={engine} />,
-    vstmello: modules.vstmello && <MellotronVstPanel key={`vstmello-${resetKey}`} engine={engine} />,
-    vstpigments: modules.vstpigments && <PigmentsVstPanel key={`vstpigments-${resetKey}`} engine={engine} />,
-    vstwave: modules.vstwave && <WavestationVstPanel key={`vstwave-${resetKey}`} engine={engine} />,
-    vstppg: modules.vstppg && <PpgWaveVstPanel key={`vstppg-${resetKey}`} engine={engine} />,
-    vstbasildon: modules.vstbasildon && <BasildonVstPanel key={`vstbasildon-${resetKey}`} engine={engine} />,
-    vsthansa: modules.vsthansa && <HansaVstPanel key={`vsthansa-${resetKey}`} engine={engine} />,
-    vstviolator: modules.vstviolator && <ViolatorVstPanel key={`vstviolator-${resetKey}`} engine={engine} />,
+    ...Object.fromEntries((Object.entries(VST_GATE) as [VstKind, string][]).map(([vst, id]) => [id, modules[id as keyof typeof modules] && <VstSynthPanel key={`${id}-${resetKey}`} engine={engine} vst={vst} />])),
+    vstfeed: modules.vstfeed && <VstFeedPanel key={`vstfeed-${resetKey}`} engine={engine} onLibraryChange={bumpLib} />,
+    vstfx: modules.vstfx && <VstFxPanel key={`vstfx-${resetKey}`} engine={engine} />,
+    vstplay: modules.vstplay && <SongMachinePanel key={`vstplay-${resetKey}`} engine={engine} />,
+    vstremix: modules.vstremix && <VstRemixPanel key={`vstremix-${resetKey}`} engine={engine} />,
     vstdrum: modules.vstdrum && <DrumVstPanel key={`vstdrum-${resetKey}`} engine={engine} />,
     voicelab: modules.voicelab && <VoiceLabPanel key={`voicelab-${resetKey}`} engine={engine} />,
   };
@@ -976,13 +982,13 @@ export default function Home() {
             </button>
           )}
 
-          {ready && view !== "radio" && (
+          {ready && (
             <button onClick={() => setOneClick(true)} className="hw-btn hw-btn-on inline-flex items-center gap-1.5 px-2.5" title="One click : choisir une ambiance et lancer un set entier">
               <IconPlay className="w-3.5 h-3.5" />
               <span>One click</span>
             </button>
           )}
-          {ready && view !== "platine" && (
+          {ready && view !== "platine" && view !== "console" && ( /* the Console has its own, beside the decks */
             <button
               onClick={() => setShowLibrary(true)}
               className="hw-btn inline-flex items-center gap-1.5 px-2.5"
@@ -1244,12 +1250,12 @@ export default function Home() {
           </div>
         </div>
       ) : (
-        engine && (<>{explorerSeen && (<div hidden={view !== "explorer"}><ExploreView key={engineGen} engine={engine} active={view === "explorer"} asked={exploreAsk} onLibrary={bumpLib} onOpenSet={(id) => launchSet("open", id)} /></div>)}{atelierSeen && (<div hidden={view !== "atelier"}><AtelierView onLibrary={bumpLib} key={engineGen} engine={engine} active={view === "atelier"} modeSignal={atelierModeSignal} onModeChange={setAtelierMode} /></div>)}<div hidden={view !== "playlist"}><MediaLibrary key={engineGen} engine={engine} onLoaded={bumpTick} stemRefresh={stemRefresh} libRefresh={libRefresh} launchTick={launchTick} splitLayout /></div>{view === "platine" ? (
+        engine && (<>{explorerSeen && (<div hidden={view !== "explorer"}><ExploreView key={engineGen} engine={engine} active={view === "explorer"} asked={exploreAsk} onLibrary={bumpLib} onOpenSet={(id) => launchSet("open", id)} /></div>)}{atelierSeen && (<div hidden={view !== "atelier"}><AtelierView onLibrary={bumpLib} key={engineGen} engine={engine} active={view === "atelier"} machine={studioKey ? rackNodes[studioKey as keyof typeof rackNodes] : null} onMachine={(k) => { if (studioKey && modules[studioKey]) layout.toggle(studioKey); setStudioKey(null); if (k) setTimeout(() => window.dispatchEvent(new CustomEvent("djsynth:open-module", { detail: { key: k, go: true } })), 0); }} modeSignal={atelierModeSignal} onModeChange={setAtelierMode} /></div>)}{hifiSeen && <HifiView key={`h${engineGen}`} engine={engine} active={view === "hifi"} onOpenSets={() => setView("playlist")} />}<div hidden={view !== "playlist"}><MediaLibrary key={engineGen} engine={engine} onLoaded={bumpTick} stemRefresh={stemRefresh} libRefresh={libRefresh} launchTick={launchTick} splitLayout /></div>{view === "platine" ? (
           <PlatineView engine={engine} />
         ) : view === "radio" ? (
           <RadioView onLaunchSet={launchSet} onOpenSets={() => setView("playlist")} />
-        ) : view === "atelier" || view === "explorer" ? null : view === "preparation" ? (
-          <PrepView onLaunchSet={launchSet} />
+        ) : view === "atelier" || view === "explorer" || view === "hifi" ? null : view === "preparation" ? (
+          <PrepView onLaunchSet={launchSet} engine={engine} />
         ) : view === "playlist" ? null : (
           <div className="flex flex-col lg:flex-row items-start gap-4">
             {/* Left Sidebar Library Dock (Option 3) */}

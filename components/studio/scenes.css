@@ -1,0 +1,403 @@
+.sc-shell {
+  --h: 220;
+  background: var(--sk-front);
+  color: var(--sk-ink);
+  border-radius: 14px;
+  padding: 12px;
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.sc-shell * {
+  box-sizing: border-box;
+}
+
+.sc-shell button {
+  font: inherit;
+}
+
+.sc-shell button:focus-visible {
+  outline: 2px solid var(--sk-led);
+  outline-offset: 2px;
+}
+
+.sc-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--sk-line);
+  border-radius: 12px;
+  background: var(--sk-front);
+  margin-bottom: 10px;
+}
+
+.sc-stop {
+  --h: 27;
+  width: 56px;
+  height: 56px;
+  flex: none;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid oklch(0.62 0.18 var(--h));
+  background: oklch(0.38 0.15 var(--h));
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.sc-stop:hover {
+  border-color: var(--sk-led);
+}
+
+.sc-stop-ico {
+  width: 18px;
+  height: 18px;
+  border-radius: 2px;
+  background: var(--sk-ink);
+  display: block;
+}
+
+.sc-rec {
+  --h: 27;
+  width: 56px;
+  height: 56px;
+  flex: none;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--sk-line);
+  background: var(--sk-front);
+  color: var(--sk-ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.sc-rec:hover {
+  border-color: var(--sk-led);
+}
+
+.sc-rec-lamp {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--sk-line);
+  border: 1px solid var(--sk-line);
+}
+
+.sc-rec[aria-pressed="true"] {
+  border-color: oklch(0.55 0.18 var(--h));
+}
+
+.sc-rec[aria-pressed="true"] .sc-rec-lamp {
+  background: oklch(0.62 0.22 var(--h));
+  border-color: oklch(0.75 0.16 var(--h));
+  box-shadow: 0 0 0 3px oklch(0.32 0.1 var(--h));
+}
+
+.sc-rec-txt {
+  font-size: 12px;
+  line-height: 1;
+}
+
+.sc-shift {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sc-shift-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sk-ink);
+}
+
+.sc-seg {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--sk-line);
+  border-radius: 9px;
+  background: var(--sk-front);
+}
+
+.sc-seg-btn {
+  border: 0;
+  border-radius: 7px;
+  background: var(--sk-front);
+  color: var(--sk-ink);
+  padding: 6px 8px;
+  min-height: 32px;
+  cursor: pointer;
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+.sc-seg-btn:hover {
+  outline: 1px solid var(--sk-led);
+  outline-offset: -1px;
+}
+
+.sc-seg-btn[aria-pressed="true"] {
+  background: var(--sk-led);
+  color: var(--sk-front);
+  font-weight: 600;
+}
+
+.sc-phase {
+  flex: 0 1 160px;
+  width: 160px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--sk-line);
+  overflow: hidden;
+}
+
+.sc-phase-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--sk-led);
+  transition: width 80ms linear;
+}
+
+.sc-write {
+  margin-left: auto;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--sk-line);
+  background: var(--sk-front);
+  color: var(--sk-ink);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sc-write:hover:not(:disabled) {
+  border-color: var(--sk-led);
+}
+
+.sc-write:disabled {
+  border-style: dashed;
+  cursor: not-allowed;
+}
+
+.sc-empty-msg {
+  margin: 0;
+  padding: 14px 4px;
+  font-size: 13px;
+  color: var(--sk-ink);
+}
+
+.sc-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 2px 4px;
+}
+
+.sc-grid {
+  display: grid;
+  gap: 6px;
+  align-items: stretch;
+  min-width: 100%;
+}
+
+.sc-corner,
+.sc-track {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--sk-front);
+  box-shadow: 6px 0 0 var(--sk-front);
+}
+
+.sc-corner {
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  border: 1px solid var(--sk-line);
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sk-ink);
+}
+
+.sc-track {
+  min-height: 56px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  border: 1px solid var(--sk-line);
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sk-ink);
+}
+
+.sc-color {
+  width: 5px;
+  height: 34px;
+  flex: none;
+  border-radius: 3px;
+  background: oklch(0.72 0.14 var(--h));
+}
+
+.sc-thumb {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  display: block;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid var(--sk-line);
+}
+
+.sc-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sc-scene {
+  min-height: 56px;
+  min-width: 92px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--sk-line);
+  border-radius: 8px;
+  background: var(--sk-front);
+  color: var(--sk-ink);
+  cursor: pointer;
+  text-align: left;
+}
+
+.sc-scene:hover {
+  border-color: var(--sk-led);
+}
+
+.sc-tri {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  color: var(--sk-led);
+}
+
+.sc-scene-lbl {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.sc-scene-bars {
+  margin-left: auto;
+  flex: none;
+  font-size: 12px;
+  color: var(--sk-ink);
+  white-space: nowrap;
+}
+
+.sc-pad {
+  min-width: 92px;
+  height: 56px;
+  padding: 6px;
+  border-radius: 6px;
+  border: 1px solid oklch(0.42 0.08 var(--h));
+  background: oklch(0.32 0.06 var(--h));
+  color: oklch(0.72 0.14 var(--h));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.sc-pad:not(:disabled):hover {
+  border-color: var(--sk-led);
+}
+
+.sc-pad:disabled {
+  cursor: default;
+}
+
+.sc-empty {
+  background: none;
+  border: 1px dashed var(--sk-line);
+  color: var(--sk-soft);
+}
+
+.sc-play {
+  background: oklch(0.72 0.14 var(--h));
+  border-color: oklch(0.82 0.12 var(--h));
+  color: oklch(0.2 0.02 var(--h));
+}
+
+.sc-wait {
+  box-shadow: inset 0 0 0 2px var(--sk-led);
+  animation: sc-blink 1s steps(2, start) infinite;
+}
+
+@keyframes sc-blink {
+  0%,
+  49% {
+    box-shadow: inset 0 0 0 2px var(--sk-led);
+  }
+  50%,
+  100% {
+    box-shadow: none;
+  }
+}
+
+.sc-wave {
+  width: 100%;
+  height: 28px;
+  display: block;
+}
+
+.sc-foot {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  width: 168px;
+  margin-top: 6px;
+}
+
+.sc-hush {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--sk-line);
+  background: var(--sk-front);
+  color: var(--sk-ink);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sc-hush:hover {
+  border-color: var(--sk-led);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-wait {
+    animation: none;
+  }
+
+  .sc-phase-fill {
+    transition: none;
+  }
+}
+.sc-scene { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; justify-items: start; gap: 2px 6px; } .sc-scene .sc-scene-bars { grid-column: 2; margin: 0; }

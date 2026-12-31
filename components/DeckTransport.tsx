@@ -1,4 +1,5 @@
 "use client";
+import { Glyph } from "./Icons";
 import { Deck } from "@/lib/audio/Deck";
 
 
@@ -14,14 +15,14 @@ export function DeckTransport({ deck, color, side, stepping, onStep, onSync, aut
             onClick={() => { onStep(-1); onChange(); }}
             title={`Single précédent (morceaux classés sur le Deck ${side})`}
           >
-            ⏮
+            <Glyph k="prev" />
           </button>
           <button
             className="hw-btn px-2.5"
             onClick={() => { onStep(1); onChange(); }}
             title="Single suivant"
           >
-            ⏭
+            <Glyph k="next" />
           </button>
           <button
             className="hw-btn px-2.5"
@@ -41,7 +42,7 @@ export function DeckTransport({ deck, color, side, stepping, onStep, onSync, aut
             className={`hw-btn flex-1 min-w-[120px] h-12 px-2.5 ${deck.playing ? "hw-transport-play" : ""}`}
             onClick={() => { deck.toggle(); onChange(); }}
           >
-            {deck.playing ? "❚❚ PAUSE" : "▶ PLAY"}
+            {deck.playing ? <><Glyph k="pause" /> PAUSE</> : <><Glyph k="play" /> PLAY</>}
           </button>
           <button
             className="hw-btn px-2.5"

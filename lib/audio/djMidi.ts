@@ -5,7 +5,21 @@ import { perEngine } from "./perEngine";
 import { moduleOpen } from "./moduleGate";
 import { scratch } from "./scratch";
 import { copilot } from "./copilot";
+import { SFX_LIST } from "./SoundFX";
+import { DECK_FX, FX_META, type FxName } from "./fxTypes";
 import { TECHNIQUES } from "../scratchMath";
+
+// what a key or a pad does to a deck as long as it is held
+export const STEMS = [["drums", "batterie"], ["bass", "basse"], ["vocals", "voix"], ["other", "synthés"], ["guitar", "guitare"], ["piano", "piano"]] as const;
+const cuts = new WeakMap<Deck, Map<string, number>>(); // the level each cut stem comes back to
+export function holdFx(d: Deck, id: string, down: boolean): void {
+  const cut = STEMS.find(([s]) => s === id)?.[0];
+  if (!cut) { const m = FX_META.get(id as FxName); if (m) d.fxRack.setWet(m.id, down ? (m.trigger ? 1 : 0.85) : 0); return; }
+  const was = cuts.get(d) ?? new Map<string, number>(); cuts.set(d, was);
+  if (down && d.stemReady && !d.stemsActive) d.setStemsActive(true);
+  const i = d.stemIndex(cut); if (i < 0) return;
+  if (down) { if (!was.has(cut)) was.set(cut, d.stemVol[i]); d.setStemVol(i, 0); } else { const v = was.get(cut); was.delete(cut); if (v !== undefined) d.setStemVol(i, v); }
+}
 
 export type Kind = "button" | "fader" | "wheel";
 export interface Action { id: string; name: string; group: string; kind: Kind }
@@ -14,6 +28,12 @@ export const ACTIONS: Action[] = [
   { id: "xf", name: "Crossfader", group: "Mixeur", kind: "fader" }, { id: "master", name: "Volume général", group: "Mixeur", kind: "fader" },
   { id: "cpmix", name: "Copilote : mixer vers l'autre deck", group: "Mixeur", kind: "button" }, { id: "cpgo", name: "Copilote : lancer l'autre deck", group: "Mixeur", kind: "button" },
   ...(["A", "B"] as const).flatMap((s) => DECK.map(([id, name, kind]) => ({ id: `${s}.${id}`, name, group: `Deck ${s}`, kind }))),
+  ...(["A", "B"] as const).flatMap((s) => [
+    ...DECK_FX.map((id): Action => ({ id: `${s}.fx.${id}`, name: FX_META.get(id)!.label, group: `Effets ${s}`, kind: "button" })),
+    ...STEMS.map(([id, name]): Action => ({ id: `${s}.cut.${id}`, name: `Couper : ${name}`, group: `Effets ${s}`, kind: "button" })),
+  ]),
+  ...SFX_LIST.map((x): Action => ({ id: `sfx.${x.id}`, name: x.label, group: "Sons d'effet", kind: "button" })),
+  ...([["seq", "Séquence : lancer, arrêter"], ["next", "Son suivant"], ["prev", "Son précédent"], ["hold", "Tenir les notes"], ["stop", "Tout arrêter"]] as const).map(([id, name]): Action => ({ id: `vst.${id}`, name, group: "VST", kind: "button" })),
   { id: "scdeck", name: "Changer de deck", group: "Scratch", kind: "button" },
   ...TECHNIQUES.filter((t) => t.page !== "expert").map((t): Action => ({ id: `sc.${t.id}`, name: t.name, group: "Scratch", kind: "button" })),
 ];
@@ -34,6 +54,7 @@ const middle = (v: number) => (Math.abs(v - 0.5) < 0.012 ? 0 : v * 2 - 1);
 
 export class DjMidi {
   map: Record<string, string> = {}; // control -> action
+  vst: ((what: string) => void) | null = null; // the instrument in front (midiPlay.ts)
   learning: string | null = null;
   guided = false; // one control after the other
   last = ""; // the last control touched
@@ -75,12 +96,11 @@ export class DjMidi {
 
   // true: the message was for the decks, the synth and the sampler must not play it
   receive(data: ArrayLike<number>): boolean {
-    if (!moduleOpen("djmidi")) return false;
     const t = readMidi(data);
     if (!t) return false;
     const again = t.key === this.last;
     this.last = t.key;
-    if (this.learning) {
+    if (this.learning && moduleOpen("djmidi")) {
       const a = ACTIONS.find((x) => x.id === this.learning), press = t.down || (!t.key.startsWith("note") && a?.kind !== "button");
       if (!press || (this.guided && again && this.map[t.key])) return true; // a fader sends many messages: only a new control goes on
       this.forget(this.learning);
@@ -110,7 +130,10 @@ export class DjMidi {
     if (id === "cpmix" || id === "cpgo") { if (down) { const c = copilot(e); if (c.armed) c.cancel(); else c.arm(id === "cpmix"); } return; }
     if (id === "scdeck") { if (down) scratch(e).put({ side: scratch(e).side === "A" ? "B" : "A" }); return; }
     if (id.startsWith("sc.")) { const s = scratch(e), t = id.slice(3); if (down) s.press(t); else if (s.active === t) s.release(); return; }
+    if (id.startsWith("sfx.")) { const x = SFX_LIST.find((s) => s.id === id.slice(4)); if (x && down) e.soundFx.trigger(x.id, 0.35 + 0.65 * v); return; }
+    if (id.startsWith("vst.")) { if (down) this.vst?.(id.slice(4)); return; }
     const side = id[0] as "A" | "B", d = side === "A" ? e.deckA : e.deckB, what = id.slice(2);
+    if (/^(fx|cut)\./.test(what)) return holdFx(d, what.replace(/^\w+\./, ""), down);
     if (what === "volume") return d.setVolume(v);
     if (what === "pitch") return d.setPitch(Math.round(middle(v) * 80) / 10);
     if (what === "low" || what === "mid" || what === "high") return d.setEQ(what, eqDbOf(v));

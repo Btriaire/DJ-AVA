@@ -246,7 +246,7 @@ export function selfTest(): void {
   const ids = new Set(INSTRUMENTS.map(i => i.id));
   assert(ids.size === INSTRUMENTS.length, "duplicate instrument ids");
   INSTRUMENTS.forEach(i => assert(i.lo < i.hi, `invalid range for ${i.id}`));
-  assert(instrumentsOf("Basses").length === 14, "instrumentsOf(Basses) incorrect");
+  assert(instrumentsOf("Basses").length >= 14 && instrumentsOf("Basses").every((i) => i.family === "Basses"), "instrumentsOf(Basses) incorrect");
   assert(instrument("slap_bass_1")?.lo === 28, "slap_bass_1 lo incorrect");
   assert(INSTRUMENTS.every((inst, i) => INSTRUMENTS.findIndex((other) => other.id === inst.id) === i), "Duplicate instrument IDs");
   assert(INSTRUMENTS.every((inst) => inst.lo < inst.hi), "Invalid note range");

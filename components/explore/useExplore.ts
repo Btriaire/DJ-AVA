@@ -1,9 +1,10 @@
 "use client";
 // What the Explorer remembers and plays: the pages visited, the excerpt being heard, the tempos learnt on the way, the basket.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { blend, pickSeeds, sortVersions, type ArtistPage, type ExploreOp, type Found, type ListPage, type MapData, type Song } from "@/lib/explore";
+import { blend, mergeSongs, pickSeeds, sortVersions, type ArtistPage, type ExploreOp, type Found, type ListPage, type MapData, type Song } from "@/lib/explore";
 import { loadLibrary } from "@/lib/library";
 import { peaksOf } from "@/lib/wavePeaks";
+import { readSrcs, SRC_STORE, type Srcs } from "@/lib/srcs";
 
 export type Fact = { bpm: number; camelot: string } | "busy" | "none";
 export type Page =
@@ -33,8 +34,19 @@ async function askMix(q: string): Promise<ListPage> {
   return { id: q, title: "Trouvailles", by: `D'après ${lists.length} titre${lists.length > 1 ? "s" : ""}`, art: tracks[0]?.artwork ?? null, tracks };
 }
 
+const chosen = (): Srcs => readSrcs(typeof localStorage === "undefined" ? null : localStorage.getItem(SRC_STORE));
+const NONE: Found = { tracks: [], artists: [], albums: [], playlists: [] };
+// The sources that are on answer side by side; `show` is called at each answer, the quickest first. YouTube's videos stay apart, below.
+async function askFind(q: string, show: (f: Found) => void): Promise<void> {
+  const on = chosen(); let studio = NONE, spot: Song[] = [], videos: Song[] | undefined;
+  const put = () => show({ ...studio, tracks: mergeSongs(studio.tracks, spot), videos });
+  const jobs = [on.spotdl && ask<Found>("find", q).then((f) => { studio = f; put(); }), on.spotify && ask<ListPage>("spotfind", q).then((f) => { spot = f.tracks; put(); }), on.youtube && ask<ListPage>("videos", q).then((f) => { videos = f.tracks; put(); })].filter((x) => !!x);
+  const got = await Promise.allSettled(jobs);
+  if (got.every((g) => g.status === "rejected")) throw (got[0] as PromiseRejectedResult).reason;
+}
+
 async function askVersions(q: string): Promise<ListPage> {
-  const tracks = sortVersions(q, (await ask<{ tracks: Song[] }>("versions", q)).tracks);
+  const video = chosen().youtube, tracks = sortVersions(q, (await ask<{ tracks: Song[] }>("versions", q)).tracks.filter((t) => video || t.from !== "youtube"));
   return { id: q, title: q.split("\t").at(-1)!, by: q.split("\t").at(-2) ?? "", art: tracks[0]?.artwork ?? null, tracks };
 }
 
@@ -64,9 +76,23 @@ export function usePages() {
     const my = ++turn.current;
     setBusy(title); setError(null);
     try {
+      if (op === "find") {
+        let at = -1;
+        await askFind(q, (data) => {
+          if (my !== turn.current) return;
+          const page: Page = { op, q, title, data };
+          if (at < 0) {
+            const next = [...live.current.pages.slice(0, live.current.at + 1), page].slice(-40);
+            at = next.length - 1; setPages(next); setAt(at); live.current = { pages: next, at };
+            setKeep((k) => ({ ...k, recent: [{ op, q, title }, ...k.recent.filter((r) => !(r.op === op && r.q === q))].slice(0, 12) })); window.scrollTo({ top: 0 });
+          } else setPages((l) => l.map((p, i) => (i === at ? page : p)));
+        });
+        if (my === turn.current) setBusy(null);
+        return;
+      }
       const data = op === "mix" ? await askMix(q) : op === "versions" ? await askVersions(q) : await ask<Page["data"]>(op, q);
       if (my !== turn.current) return;
-      const name = op === "artist" ? (data as ArtistPage).name : op === "find" || op === "radio" || op === "mix" || op === "versions" ? title : (data as ListPage).title;
+      const name = op === "artist" ? (data as ArtistPage).name : op === "radio" || op === "mix" || op === "versions" ? title : (data as ListPage).title;
       const next = [...live.current.pages.slice(0, live.current.at + 1), { op, q, title: name, data } as Page].slice(-40);
       setPages(next); setAt(next.length - 1); setBusy(null);
       setKeep((k) => ({ ...k, recent: [{ op, q, title: name }, ...k.recent.filter((r) => !(r.op === op && r.q === q))].slice(0, 12) }));

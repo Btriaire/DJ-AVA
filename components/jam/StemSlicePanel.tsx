@@ -43,7 +43,7 @@ export function StemSlicePanel({ engine, role }: { engine: DJEngine; role: Slice
         <LevelPicker label="Niveau de boucle" names={PHRASE_NAMES} index={m.fracIdx} onChange={(i) => { m.setFrac(i); bump(); }} />
         <RepeatSwitch label="Boucle verrouillée" on={m.latch} color={C} onChange={(v) => { m.setLatch(v); bump(); }} />
         <JamSwap m={m} what={NEW_SOUND[role]} onChange={bump} />
-        <div className="flex items-center gap-1.5" title="Durée prise par un pad ● Live : les derniers temps joués de ce stem">
+        <div className="flex items-center gap-1.5" title="Durée prise par un pad Live : les derniers temps joués de ce stem">
           <span className="hw-cap">Live</span>
           {LIVE_BEATS.map((n) => (
             <button

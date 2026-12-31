@@ -1,4 +1,5 @@
 "use client";
+import { Glyph } from "../Icons";
 import { useEffect, useRef, useState } from "react";
 import { BpmChip, Cover, Icon, KeyChip, fmtDur } from "../prep/parts";
 import { curateRadioItem, reorderRadioItems, type RadioItem, type RadioState } from "@/lib/radio";
@@ -288,7 +289,7 @@ export function RunPanel({ state, onCancel, onRegenerate, onMore, canExtend, onA
                     <span>Clavier : ← Jeter · → Garder · Espace Écouter</span>
                     {unreviewed.length > 1 && (
                       <button type="button" className="hw-flat text-xs" onClick={() => setSwipeIdx((s) => (s + 1) % unreviewed.length)}>
-                        Passer ▸
+                        Passer <Glyph k="right" />
                       </button>
                     )}
                   </div>

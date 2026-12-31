@@ -1,5 +1,6 @@
 "use client";
 
+import { Glyph } from "../Icons";
 import { useEffect, useRef, useState } from "react";
 import { HwKnob as Knob } from "../hw/HwKnob";
 import { WaveEditor } from "./WaveEditor";
@@ -235,7 +236,7 @@ export function StemZoom({
             onClick={() => (playing ? onStop() : onPlay(ctl.part ? { a: ctl.part.a, b: ctl.part.b } : null, ctl.part ? ctl.part.loop : false, solo))}
             disabled={isDisabled}
           >
-            {playing ? "■ Stop" : "Jouer la partie"}
+            {playing ? <><Glyph k="stop" /> Stop</> : "Jouer la partie"}
           </button>
           <button
             className={`hw-btn px-2 ${solo ? "hw-btn-on" : ""}`}

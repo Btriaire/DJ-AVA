@@ -30,7 +30,7 @@ export interface DjOptions {
   loudness: boolean; // bring the incoming song to the volume of the outgoing one
   keyFix: boolean; // transpose the incoming song by up to a semitone when the keys clash
   tails: boolean; // brake the outgoing song on hard cuts
-  endOfSet: "loop" | "stop"; // at the end of the set: start again, or finish with an outro
+  endOfSet: "loop" | "again" | "stop"; // at the end of the set: go on with songs of the library (its old name is kept in the stored sets), start the set again, or finish with an outro
   style?: "club" | "classical"; // classical: long soft blends, never beat-matched
   stems?: "off" | "smooth" | "punchy"; // use the stems of the songs that have them ready (see lib/stemMix.ts)
   force?: 1 | 2 | 3 | 4 | 5; // how much the DJ does (lib/djForce.ts); 3 when missing

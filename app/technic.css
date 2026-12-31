@@ -42,6 +42,7 @@ body { font-family: var(--font-sans); }
 .hw-recess, .hw-group { background: var(--sk-group); border: 1px solid var(--sk-line); border-radius: var(--sk-r); }
 .hw-strip { border-bottom: 1px solid var(--sk-line); }
 /* a name plate: brushed aluminium, engraved black lettering */
+.page-title { margin: 0; font: 700 20px/1.25 var(--sk-font); letter-spacing: 0; color: inherit; } /* the name of a page, the same everywhere */
 .hw-plate { color: var(--sk-bar-ink); background: var(--sk-bar); border-bottom: 1px solid var(--sk-rim); }
 /* black glass: displays, lists, what is dug into the face */
 .hw-screen, .hw-well, .hw-lcd { background: var(--sk-well); border: 1px solid var(--sk-rim); border-radius: var(--sk-r); box-shadow: inset 0 1px 4px oklch(0 0 0 / 0.7), 0 1px 0 oklch(1 0 0 / 0.08); }
@@ -79,6 +80,7 @@ body { font-family: var(--font-sans); }
   min-height: var(--sk-h); font-size: 13px; font-weight: 700; color: var(--sk-on); -webkit-text-fill-color: var(--sk-on);
   background: linear-gradient(color-mix(in oklab, var(--led) 84%, white), var(--led)); border: 1px solid var(--sk-rim); border-radius: var(--sk-r); box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.5); cursor: pointer;
 }
+.hw-btn.hw-go[aria-pressed="true"] { color: var(--sk-ink); -webkit-text-fill-color: currentColor; } /* lit, its face is dark: so the words are white */
 /* on or off: a key with its lamp in front of the words */
 .hw-switch { display: inline-flex; align-items: center; gap: 8px; padding: 0 10px; text-align: left; } .hw-switch::before { flex: none; width: 14px; height: 3px; background: oklch(0.46 var(--tone)); border-radius: 1px; content: ""; } .hw-switch[aria-checked="true"]::before { background: var(--led); }
 /* a lamp */

@@ -2,14 +2,14 @@
 import { useEffect, useState } from "react";
 import { setModulesOpen } from "@/lib/audio/moduleGate";
 import { loadTemplates, newTemplate, saveTemplates, type DisplayTemplate, type TemplateView } from "@/lib/displayTemplates";
-import { MODULES, OPEN_AT_FIRST, RACK, cleanRack, type RackState } from "@/lib/moduleCatalog";
+import { MODULES, OPEN_AT_FIRST, RACK, cleanRack, moduleDef, type RackState } from "@/lib/moduleCatalog";
 import { useRack } from "./useRack";
 
 type Open = Record<string, boolean>;
 type Closed = { A: boolean; B: boolean };
-export type View = "console" | "radio" | "platine" | "playlist" | "preparation" | "atelier" | "explorer";
+export type View = "console" | "radio" | "platine" | "hifi" | "playlist" | "preparation" | "atelier" | "explorer";
 const KEY = "djsynth.modules.v1";
-const full = (o: Open): Open => Object.fromEntries(MODULES.map((m) => [m.key, o[m.key] ?? OPEN_AT_FIRST.includes(m.key)]));
+const full = (o: Open): Open => Object.fromEntries(MODULES.map((m) => [m.key, m.place !== "studio" && (o[m.key] ?? OPEN_AT_FIRST.includes(m.key))])); // the instruments of the studio start closed
 
 function load(): Open {
   try {
@@ -27,7 +27,7 @@ function load(): Open {
 }
 
 // which modules are open, how they are arranged, and the layouts to go back to
-export function useModules({ view, setView, deckClosed, setDeckClosed }: { view: View; setView: (v: View) => void; deckClosed: Closed; setDeckClosed: (c: Closed) => void }) {
+export function useModules({ view, setView, onStudio, deckClosed, setDeckClosed }: { view: View; setView: (v: View) => void; onStudio: (key: string) => void; deckClosed: Closed; setDeckClosed: (c: Closed) => void }) {
   const [modules, setModules] = useState<Open>(load), rack = useRack();
   const [mine, setMine] = useState<DisplayTemplate[]>(loadTemplates);
   const [before, setBefore] = useState<{ modules: Open; rack: RackState; deckClosed: Closed } | null>(null); // what the last layout replaced
@@ -40,7 +40,7 @@ export function useModules({ view, setView, deckClosed, setDeckClosed }: { view:
       if (!modules[id]) rack.put((r) => ({ focus: id, folded: r.folded.filter((k) => k !== id) })); // a module just opened is never hidden
       setModules({ ...modules, [id]: !modules[id] });
     },
-    go: (id: string) => { setView("console"); rack.goTo(id); },
+    go: (id: string) => { if (moduleDef(id)?.place === "studio") return onStudio(id); setView("console"); rack.goTo(id); },
     apply: (open: readonly string[]) => {
       const first = open.filter((k) => RACK.includes(k));
       remember();

@@ -2,7 +2,7 @@
 // Logic Pro-style "Nouvelle Piste" sheet for AVA Music Studio:
 // 5 distinct track types: Instrument VST/MIDI, Drummer, Piste Audio, Stem de Platine (Deck A/B), and Micro/Voix.
 import { useState, type ReactNode } from "react";
-import { ALL_VSTS, PATTERN_PRESETS, VST_META, type PatternPresetId, type VstKind } from "@/lib/vstPresets";
+import { ALL_VSTS } from "@/lib/vstPresets";
 import { PATTERNS } from "@/lib/studioRack";
 
 export type StudioTrackKind = "audio" | "stem" | "vst" | "drums" | "mic";
@@ -18,7 +18,7 @@ export interface StudioTrackWizardProps {
   busy: boolean;
   onClose: () => void;
   onCreateDrummer: (patternName: string, bars: number) => void;
-  onCreateVst: (vst: VstKind, patternId: PatternPresetId, bars: number) => void;
+  onOpenVst: () => void;
   onImportFile: (file: File) => void;
   onCaptureDeck: (side: "A" | "B", stem?: DeckStemName) => void;
   onStartMic: () => void;
@@ -87,7 +87,7 @@ function IconMic() {
 }
 
 const TRACK_CARDS: { kind: StudioTrackKind; title: string; subtitle: string; color: string; icon: () => ReactNode }[] = [
-  { kind: "vst", title: "Instrument VST", subtitle: "16 synthés au tempo", color: "#38bdf8", icon: IconVst },
+  { kind: "vst", title: "Instrument VST", subtitle: `${ALL_VSTS.length} instruments, avec le morceau`, color: "#38bdf8", icon: IconVst },
   { kind: "drums", title: "Drummer", subtitle: "Groove 808 / 909 / Brut", color: "#f97316", icon: IconDrummer },
   { kind: "audio", title: "Piste Audio", subtitle: "Fichier WAV/MP3 ou Deck", color: "#34d399", icon: IconAudio },
   { kind: "stem", title: "Stem de Platine", subtitle: "Voix, Basse, Drums Deck", color: "#a78bfa", icon: IconStem },
@@ -104,14 +104,12 @@ export function StudioTrackWizard({
   busy,
   onClose,
   onCreateDrummer,
-  onCreateVst,
+  onOpenVst,
   onImportFile,
   onCaptureDeck,
   onStartMic,
 }: StudioTrackWizardProps) {
   const [kind, setKind] = useState<StudioTrackKind>("vst");
-  const [vst, setVst] = useState<VstKind>("prophet");
-  const [patternId, setPatternId] = useState<PatternPresetId>("house");
   const [drumStyle, setDrumStyle] = useState<string>(DRUM_CHOICES[1] ?? "House");
   const [bars, setBars] = useState<number>(4);
   const [deckSide, setDeckSide] = useState<"A" | "B">(hasDeckA ? "A" : "B");
@@ -166,42 +164,8 @@ export function StudioTrackWizard({
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/10 bg-black/35 p-3">
         {kind === "vst" && (
           <>
-            <div className="flex flex-wrap items-center gap-2">
-              <select
-                className="prep-input px-2 py-1.5 text-xs font-bold"
-                value={vst}
-                aria-label="Synthé VST"
-                onChange={(e) => setVst(e.target.value as VstKind)}
-              >
-                {ALL_VSTS.map((k) => (
-                  <option key={k} value={k}>
-                    {VST_META[k].title} ({VST_META[k].era})
-                  </option>
-                ))}
-              </select>
-              <div className="hw-seg" role="group" aria-label="Motif VST">
-                {(Object.keys(PATTERN_PRESETS) as PatternPresetId[]).map((pid) => (
-                  <button key={pid} type="button" aria-pressed={patternId === pid} onClick={() => setPatternId(pid)}>
-                    {PATTERN_PRESETS[pid].label.split(" ")[0]}
-                  </button>
-                ))}
-              </div>
-              <div className="hw-seg" role="group" aria-label="Durée en mesures">
-                {[2, 4, 8, 16].map((b) => (
-                  <button key={b} type="button" aria-pressed={bars === b} onClick={() => setBars(b)}>
-                    {b} mes.
-                  </button>
-                ))}
-              </div>
-            </div>
-            <button
-              type="button"
-              className="hw-go px-4 py-1.5 text-xs font-black"
-              disabled={busy}
-              onClick={() => { onCreateVst(vst, patternId, bars); onClose(); }}
-            >
-              + Créer Piste VST
-            </button>
+            <p className="text-xs">Choisis un instrument et un son : il joue avec le morceau, sur ses accords, sa mélodie, sa basse ou sa voix.</p>
+            <button type="button" className="hw-go px-4 py-1.5 text-xs font-black" disabled={busy} onClick={() => { onOpenVst(); onClose(); }}>Choisir l&apos;instrument</button>
           </>
         )}
 

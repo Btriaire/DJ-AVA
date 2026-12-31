@@ -1,0 +1,842 @@
+/* The disc shelf and the windows of the effect racks. */
+.hf-room {
+  --hf-wood: oklch(0.5 0.1 48);
+  --hf-amber: oklch(0.82 0.16 75);
+  --hf-cream: oklch(0.94 0.02 90);
+  --hf-ink: oklch(0.16 0.012 70);
+  --hf-ink-soft: oklch(0.33 0.012 70);
+
+  .hf-store {
+    --h: 214px;
+    position: relative;
+    padding: 12px;
+    border-radius: 16px;
+    background:
+      linear-gradient(180deg,
+        oklch(0.14 0.012 55 / 0.55) 0%,
+        oklch(0.1 0.012 55 / 0.78) 46%,
+        oklch(0.05 0.008 60 / 0.96) 100%),
+      url(/faders/bois.webp) 0 0 / 640px 256px,
+      var(--hf-wood);
+    background-blend-mode: normal, multiply, normal;
+    box-shadow:
+      inset 0 16px 30px oklch(0 0 0 / 0.68),
+      inset 0 2px 0 oklch(1 0 0 / 0.14),
+      inset 0 -10px 20px oklch(0 0 0 / 0.48),
+      inset 10px 0 18px oklch(0 0 0 / 0.32),
+      inset -10px 0 18px oklch(0 0 0 / 0.32),
+      0 18px 42px oklch(0 0 0 / 0.5);
+  }
+
+  .hf-store .hf-row {
+    list-style: none;
+    margin: 0;
+    padding: 0 0 10px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    row-gap: 14px;
+    background:
+      repeating-linear-gradient(180deg,
+        oklch(1 0 0 / 0) 0 calc(var(--h) + 4px),
+        oklch(0.62 0.1 50 / 0.85) calc(var(--h) + 4px) calc(var(--h) + 6px),
+        oklch(0.46 0.095 47) calc(var(--h) + 6px) calc(var(--h) + 12px),
+        oklch(0.2 0.04 45) calc(var(--h) + 12px) calc(var(--h) + 14px));
+    background-position: 0 -4px;
+  }
+
+  .hf-store[data-kind="cd"] {
+    --h: 214px;
+
+    & .hf-row > li:not(.hf-last):not(.hf-gap) {
+      position: relative;
+      flex: 0 0 34px;
+      width: 34px;
+      height: var(--h);
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+    }
+
+    & .hf-spine {
+      position: relative;
+      display: block;
+      width: 100%;
+      height: 200px;
+      margin: 0;
+      padding: 34px 3px 44px;
+      border: 0;
+      border-radius: 2px 3px 3px 2px;
+      appearance: none;
+      cursor: pointer;
+      writing-mode: vertical-rl;
+      text-orientation: mixed;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-align: start;
+      font-family: inherit;
+      font-size: 13px;
+      line-height: 26px;
+      color: oklch(1 0 0);
+      text-shadow: 0 1px 2px oklch(0 0 0 / 0.6);
+      background:
+        linear-gradient(90deg,
+          oklch(1 0 0 / 0.62) 0 2px,
+          oklch(1 0 0 / 0.16) 2px 6px,
+          oklch(1 0 0 / 0.03) 6px 13px,
+          oklch(0 0 0 / 0.1) 13px 23px,
+          oklch(0 0 0 / 0.42) calc(100% - 3px),
+          oklch(0 0 0 / 0.72) 100%),
+        var(--c, oklch(0.34 0.05 55));
+      box-shadow:
+        0 3px 6px oklch(0 0 0 / 0.55),
+        0 1px 2px oklch(0 0 0 / 0.5),
+        inset 0 1px 0 oklch(1 0 0 / 0.35),
+        inset 0 -1px 0 oklch(0 0 0 / 0.65),
+        inset 0 0 0 1px oklch(1 0 0 / 0.07);
+      transition: transform 160ms ease, box-shadow 160ms ease;
+
+      & b {
+        font-weight: 700;
+        color: oklch(1 0 0);
+      }
+
+      & span {
+        color: oklch(0.88 0.012 88);
+      }
+
+      & i {
+        position: absolute;
+        top: 5px;
+        left: 50%;
+        transform: translateX(-50%);
+        writing-mode: horizontal-tb;
+        display: grid;
+        place-items: center;
+        width: 22px;
+        height: 18px;
+        border-radius: 2px;
+        background: oklch(0.97 0.005 90);
+        color: oklch(0.17 0.01 70);
+        font-style: normal;
+        font-weight: 700;
+        font-size: 11px;
+        line-height: 1;
+        letter-spacing: 0;
+        text-shadow: none;
+        box-shadow:
+          0 1px 2px oklch(0 0 0 / 0.55),
+          inset 0 -1px 0 oklch(0 0 0 / 0.12);
+      }
+
+      &::after {
+        content: "";
+        position: absolute;
+        left: 50%;
+        bottom: 7px;
+        transform: translateX(-50%);
+        width: 26px;
+        height: 26px;
+        border-radius: 2px;
+        background:
+          var(--art, none) center / cover no-repeat,
+          var(--c, oklch(0.34 0.05 55));
+        box-shadow:
+          0 1px 3px oklch(0 0 0 / 0.6),
+          inset 0 0 0 1px oklch(1 0 0 / 0.28),
+          inset 0 1px 4px oklch(1 0 0 / 0.18);
+      }
+    }
+
+    & .hf-spine:hover,
+    & .hf-spine:focus-visible {
+      transform: translateY(-10px);
+      z-index: 3;
+      box-shadow:
+        0 12px 20px oklch(0 0 0 / 0.6),
+        0 4px 8px oklch(0 0 0 / 0.5),
+        inset 0 1px 0 oklch(1 0 0 / 0.5),
+        inset 0 -1px 0 oklch(0 0 0 / 0.65),
+        inset 0 0 0 1px oklch(1 0 0 / 0.14);
+    }
+
+    & .hf-spine:focus-visible {
+      outline: 2px solid var(--hf-amber);
+      outline-offset: 2px;
+    }
+
+    & .hf-row > li[data-next] .hf-spine {
+      transform: translateY(-10px);
+      box-shadow:
+        inset 0 3px 0 0 var(--hf-amber),
+        0 12px 20px oklch(0 0 0 / 0.55),
+        0 3px 6px oklch(0 0 0 / 0.45),
+        inset 0 -1px 0 oklch(0 0 0 / 0.65),
+        inset 0 0 0 1px oklch(1 0 0 / 0.12);
+    }
+
+    & .hf-gap {
+      position: relative;
+      flex: 0 0 34px;
+      width: 34px;
+      height: var(--h);
+
+      &::before {
+        content: "";
+        position: absolute;
+        inset: auto 0 0 0;
+        height: 200px;
+        border-radius: 2px;
+        background: linear-gradient(180deg, oklch(0.11 0.005 60), oklch(0.02 0 0));
+        box-shadow:
+          inset 0 12px 18px oklch(0 0 0 / 0.95),
+          inset 0 -8px 14px oklch(0 0 0 / 0.85),
+          inset 4px 0 10px oklch(0 0 0 / 0.85),
+          inset -4px 0 10px oklch(0 0 0 / 0.85),
+          0 1px 0 oklch(1 0 0 / 0.08);
+      }
+
+      & span {
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        width: 100%;
+        height: 200px;
+        display: block;
+        writing-mode: vertical-rl;
+        text-align: center;
+        line-height: 34px;
+        font-size: 11px;
+        letter-spacing: 0.06em;
+        color: oklch(0.8 0.01 85);
+        text-shadow: 0 1px 2px oklch(0 0 0 / 0.85);
+      }
+    }
+  }
+
+  .hf-store[data-kind="k7"] {
+    --h: 46px;
+
+    & .hf-row > li:not(.hf-last):not(.hf-gap) {
+      position: relative;
+      flex: 1 1 270px;
+      max-width: 340px;
+      min-width: 0;
+      height: var(--h);
+      display: flex;
+      align-items: flex-end;
+    }
+
+    & .hf-spine {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      height: 40px;
+      margin: 0;
+      padding: 0 12px 0 0;
+      border: 0;
+      border-radius: 5px;
+      appearance: none;
+      cursor: pointer;
+      writing-mode: horizontal-tb;
+      text-align: left;
+      font-family: inherit;
+      overflow: hidden;
+      background:
+        linear-gradient(180deg,
+          oklch(1 0 0 / 0.9) 0 1px,
+          oklch(1 0 0 / 0.32) 1px 40%,
+          oklch(0 0 0 / 0.06) 62%,
+          oklch(0 0 0 / 0.16) 90%,
+          oklch(1 0 0 / 0.4) 90% 100%),
+        linear-gradient(90deg,
+          oklch(1 0 0 / 0.55) 0 2px,
+          oklch(1 0 0 / 0.06) 2px 24px,
+          oklch(0 0 0 / 0.1) 100%),
+        var(--hf-cream);
+      box-shadow:
+        0 2px 5px oklch(0 0 0 / 0.55),
+        inset 0 0 0 1px oklch(0 0 0 / 0.32),
+        inset 0 1px 0 oklch(1 0 0 / 0.9);
+      transition: transform 160ms ease, box-shadow 160ms ease;
+
+      &::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        pointer-events: none;
+        background: linear-gradient(104deg,
+          oklch(1 0 0 / 0) 24%,
+          oklch(1 0 0 / 0.42) 36%,
+          oklch(1 0 0 / 0.1) 44%,
+          oklch(1 0 0 / 0) 60%);
+      }
+
+      & i {
+        flex: 0 0 34px;
+        align-self: stretch;
+        display: grid;
+        place-items: center;
+        writing-mode: horizontal-tb;
+        background: var(--c, oklch(0.34 0.05 55));
+        color: oklch(1 0 0);
+        font-style: normal;
+        font-weight: 700;
+        font-size: 11px;
+        line-height: 1;
+        text-shadow: 0 1px 1px oklch(0 0 0 / 0.5);
+        box-shadow:
+          inset -1px 0 0 oklch(0 0 0 / 0.4),
+          inset 0 1px 0 oklch(1 0 0 / 0.28),
+          inset 0 -1px 0 oklch(0 0 0 / 0.35);
+      }
+
+      & b {
+        flex: 1 1 auto;
+        min-width: 0;
+        font-size: 13px;
+        font-weight: 700;
+        line-height: 20px;
+        color: var(--hf-ink);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      & span {
+        flex: 0 1 auto;
+        min-width: 0;
+        max-width: 38%;
+        font-size: 11.5px;
+        line-height: 16px;
+        color: var(--hf-ink-soft);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        text-align: right;
+      }
+    }
+
+    & .hf-spine:hover,
+    & .hf-spine:focus-visible {
+      transform: translateX(8px);
+      z-index: 3;
+      box-shadow:
+        4px 6px 12px oklch(0 0 0 / 0.6),
+        0 1px 0 oklch(0 0 0 / 0.4),
+        inset 0 0 0 1px oklch(0 0 0 / 0.32),
+        inset 0 1px 0 oklch(1 0 0 / 0.95);
+    }
+
+    & .hf-spine:focus-visible {
+      outline: 2px solid var(--hf-amber);
+      outline-offset: 2px;
+    }
+
+    & .hf-row > li[data-next] .hf-spine {
+      transform: translateX(6px);
+      box-shadow:
+        inset 0 2px 0 var(--hf-amber),
+        3px 5px 10px oklch(0 0 0 / 0.55),
+        inset 0 0 0 1px oklch(0 0 0 / 0.32),
+        inset 0 1px 0 oklch(1 0 0 / 0.95);
+    }
+
+    & .hf-gap {
+      position: relative;
+      flex: 1 1 270px;
+      max-width: 340px;
+      min-width: 0;
+      height: 40px;
+      align-self: flex-end;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 5px;
+      background: linear-gradient(180deg, oklch(0.13 0.006 60), oklch(0.03 0 0));
+      box-shadow:
+        inset 0 6px 12px oklch(0 0 0 / 0.9),
+        inset 0 -4px 10px oklch(0 0 0 / 0.8),
+        inset 4px 0 8px oklch(0 0 0 / 0.8),
+        inset -4px 0 8px oklch(0 0 0 / 0.8),
+        0 1px 0 oklch(1 0 0 / 0.1);
+
+      & span {
+        font-size: 11px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: oklch(0.8 0.01 85);
+        text-shadow: 0 1px 2px oklch(0 0 0 / 0.85);
+      }
+    }
+  }
+
+  .hf-heard {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid oklch(0 0 0 / 0.55);
+    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.09);
+
+    & h4 {
+      margin: 0 0 8px;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.4;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: oklch(0.8 0.012 85);
+      text-shadow: 0 1px 2px oklch(0 0 0 / 0.7);
+    }
+
+    & .hf-row {
+      padding-bottom: 0;
+      background: none;
+      row-gap: 12px;
+    }
+
+    & .hf-spine {
+      filter: saturate(0.5) brightness(0.96);
+    }
+
+    & .hf-spine:hover,
+    & .hf-spine:focus-visible {
+      filter: saturate(0.85) brightness(1.04);
+    }
+  }
+
+  .hf-last {
+    list-style: none;
+    flex: 0 0 auto;
+    align-self: center;
+    padding: 0 16px;
+    font-size: 13px;
+    line-height: 1.5;
+    white-space: nowrap;
+    color: oklch(0.86 0.01 85);
+    text-shadow: 0 1px 2px oklch(0 0 0 / 0.7);
+  }
+
+  .hf-vit {
+    position: relative;
+    width: 220px;
+    height: 96px;
+    display: flex;
+    justify-content: space-evenly;
+    align-items: flex-end;
+    padding: 0 8px 8px;
+    border-radius: 8px;
+    overflow: hidden;
+    isolation: isolate;
+    background:
+      radial-gradient(130% 150% at 50% -20%,
+        oklch(0.17 0.008 60 / 0.9),
+        oklch(0.03 0.004 60) 62%,
+        oklch(0.01 0 0) 100%),
+      oklch(0.03 0 0);
+    box-shadow:
+      inset 0 14px 24px oklch(0 0 0 / 0.95),
+      inset 0 -8px 16px oklch(0 0 0 / 0.9),
+      inset 10px 0 18px oklch(0 0 0 / 0.85),
+      inset -10px 0 18px oklch(0 0 0 / 0.85),
+      0 1px 0 oklch(1 0 0 / 0.12),
+      0 12px 26px oklch(0 0 0 / 0.5);
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 6;
+      pointer-events: none;
+      border-radius: inherit;
+      background:
+        linear-gradient(116deg,
+          oklch(1 0 0 / 0.16) 0 14%,
+          oklch(1 0 0 / 0.02) 14% 24%,
+          oklch(1 0 0 / 0.1) 24% 27%,
+          oklch(1 0 0 / 0) 27% 100%),
+        linear-gradient(180deg,
+          oklch(1 0 0 / 0.16) 0 2px,
+          oklch(1 0 0 / 0) 2px 100%);
+      mix-blend-mode: screen;
+    }
+
+    & .hf-tube {
+      position: relative;
+      display: block;
+      flex: 0 0 34px;
+      width: 34px;
+      height: 78px;
+      border-radius: 17px 17px 10px 10px / 26px 26px 8px 8px;
+      overflow: hidden;
+      background:
+        linear-gradient(100deg,
+          oklch(1 0 0 / 0.5) 0 3px,
+          oklch(1 0 0 / 0.08) 3px 9px,
+          oklch(1 0 0 / 0) 9px 58%,
+          oklch(1 0 0 / 0.22) 58% 66%,
+          oklch(1 0 0 / 0.04) 66% 100%),
+        linear-gradient(180deg,
+          oklch(0.7 0.015 90 / 0.3),
+          oklch(0.4 0.012 85 / 0.5) 55%,
+          oklch(0.55 0.015 90 / 0.36) 100%);
+      box-shadow:
+        inset 0 0 12px oklch(0 0 0 / 0.4),
+        inset 4px 0 8px oklch(1 0 0 / 0.28),
+        inset -4px 0 8px oklch(1 0 0 / 0.16),
+        0 5px 10px oklch(0 0 0 / 0.65);
+      transition: box-shadow 200ms ease;
+
+      &::before {
+        content: "";
+        position: absolute;
+        left: 7px;
+        top: 22px;
+        width: 8px;
+        height: 32px;
+        border-radius: 2px;
+        background: linear-gradient(180deg,
+          oklch(0.78 0.006 90 / 0.9),
+          oklch(0.46 0.006 88 / 0.9));
+        box-shadow:
+          inset 0 0 0 1px oklch(0 0 0 / 0.28),
+          1px 0 4px oklch(0 0 0 / 0.35);
+        opacity: 0.8;
+      }
+
+      &::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 10px;
+        background: linear-gradient(180deg, oklch(0.3 0.006 80), oklch(0.09 0 0));
+        box-shadow:
+          inset 0 1px 0 oklch(1 0 0 / 0.28),
+          0 -3px 6px oklch(0 0 0 / 0.6);
+      }
+
+      & b {
+        position: absolute;
+        left: 50%;
+        top: 44px;
+        width: 13px;
+        height: 22px;
+        transform: translateX(-50%);
+        border-radius: 50% 50% 40% 40% / 45% 45% 55% 55%;
+        background: radial-gradient(circle at 50% 38%,
+          oklch(0.72 0.02 85),
+          oklch(0.48 0.012 80) 62%,
+          oklch(0.32 0.01 75));
+        box-shadow: inset 0 0 0 1px oklch(0 0 0 / 0.35);
+        transition: opacity 200ms ease, box-shadow 200ms ease, background 200ms ease;
+      }
+    }
+
+    & .hf-bob {
+      position: relative;
+      flex: 0 0 84px;
+      width: 84px;
+      height: 84px;
+      margin-bottom: -6px;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle at 50% 29%, oklch(0.13 0.004 60) 0 6px, oklch(0 0 0 / 0) 6.5px),
+        radial-gradient(circle at 33% 62%, oklch(0.13 0.004 60) 0 6px, oklch(0 0 0 / 0) 6.5px),
+        radial-gradient(circle at 67% 62%, oklch(0.13 0.004 60) 0 6px, oklch(0 0 0 / 0) 6.5px),
+        radial-gradient(circle at 50% 50%,
+          oklch(0 0 0 / 0) 0 26px,
+          oklch(0.44 0.085 55) 26px 35px,
+          oklch(0.3 0.06 50) 35px 37px,
+          oklch(0 0 0 / 0) 37px),
+        conic-gradient(from 18deg,
+          oklch(0.9 0.006 90),
+          oklch(0.74 0.006 88) 18%,
+          oklch(0.88 0.006 90) 38%,
+          oklch(0.72 0.006 86) 58%,
+          oklch(0.9 0.006 90) 78%,
+          oklch(0.86 0.006 90)),
+        radial-gradient(circle at 50% 50%, oklch(0.92 0.005 90), oklch(0.62 0.006 86));
+      box-shadow:
+        inset 0 0 0 1px oklch(0 0 0 / 0.4),
+        inset 0 2px 6px oklch(1 0 0 / 0.3),
+        0 5px 12px oklch(0 0 0 / 0.65);
+      animation: hf-spin 2.4s linear infinite;
+      animation-play-state: paused;
+    }
+
+    & .hf-led {
+      display: flex;
+      flex-direction: column-reverse;
+      gap: 2px;
+      align-items: center;
+      justify-content: flex-start;
+      flex: 0 0 32px;
+      width: 32px;
+      height: 78px;
+      padding: 5px 3px;
+      border-radius: 4px;
+      background: linear-gradient(90deg,
+        oklch(0.12 0 0),
+        oklch(0.34 0.006 85) 32%,
+        oklch(0.24 0.005 85) 60%,
+        oklch(0.09 0 0));
+      box-shadow:
+        inset 0 0 8px oklch(0 0 0 / 0.9),
+        inset 0 1px 0 oklch(1 0 0 / 0.22),
+        0 5px 10px oklch(0 0 0 / 0.65);
+
+      & b { flex: none; width: 24px; height: 5px; border-radius: 1px; background: oklch(0.25 0.03 145); }
+      & b:nth-child(n + 8) { background: oklch(0.27 0.05 45); }
+      & b[data-on="true"] { background: oklch(0.85 0.2 145); box-shadow: 0 0 5px oklch(0.8 0.2 145 / 0.8); }
+      & b[data-on="true"]:nth-child(n + 8) { background: oklch(0.72 0.2 40); box-shadow: 0 0 5px oklch(0.7 0.2 40 / 0.8); }
+    }
+
+    &[data-on="true"] {
+      & .hf-tube {
+        box-shadow:
+          inset 0 0 12px oklch(0 0 0 / 0.3),
+          inset 4px 0 8px oklch(1 0 0 / 0.34),
+          inset -4px 0 8px oklch(1 0 0 / 0.2),
+          0 5px 10px oklch(0 0 0 / 0.65),
+          0 0 calc(16px + 18px * var(--v, 0)) oklch(0.82 0.16 75 / calc(0.14 + 0.5 * var(--v, 0)));
+      }
+
+      & .hf-tube b {
+        background: radial-gradient(circle at 50% 40%,
+          oklch(0.95 0.12 85),
+          oklch(0.76 0.17 60) 55%,
+          oklch(0.54 0.14 48) 100%);
+        opacity: calc(0.45 + 0.55 * var(--v, 0));
+        box-shadow:
+          0 0 10px oklch(0.82 0.16 75 / calc(0.35 + 0.6 * var(--v, 0))),
+          0 0 24px oklch(0.8 0.16 68 / calc(0.2 + 0.55 * var(--v, 0))),
+          inset 0 0 0 1px oklch(1 0 0 / 0.2);
+      }
+
+      & .hf-bob {
+        animation-play-state: running;
+      }
+
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hf-store .hf-spine,
+    .hf-vit .hf-tube,
+    .hf-vit .hf-tube b,
+    .hf-vit .hf-led b {
+      transition: none;
+    }
+
+    .hf-vit .hf-bob { animation: none; }
+  }
+}
+.hf-room {
+  /* choosing the front, the loudspeakers, the racks */
+  .hf-setup { display: grid; gap: 10px; padding: 12px; border-radius: 6px; background: oklch(0 0 0 / 0.35); box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.08); }
+  .hf-setup > p { margin: 0; font-size: 13px; color: var(--wall-soft); }
+  .hf-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 8px; }
+  .hf-opt {
+    display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 2px 10px; align-items: center; min-height: 52px; padding: 6px 10px 6px 6px; border: 0; border-radius: 4px; text-align: start; cursor: pointer; color: oklch(0.95 0.005 90);
+    background: linear-gradient(180deg, oklch(0.3 0.006 70), oklch(0.23 0.006 70)); box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.16), 0 2px 5px oklch(0 0 0 / 0.5);
+    & > i { grid-row: 1 / 3; align-self: stretch; border-radius: 3px; background: var(--front, none) 0 0 / 300px 100%, var(--base); box-shadow: inset 0 0 0 1px oklch(0 0 0 / 0.6), inset 0 1px 0 oklch(1 0 0 / 0.4); }
+    & > b { font-size: 13px; } & > span { font-size: 11px; line-height: 1.25; color: oklch(0.86 0.01 90); }
+    &:not(:has(> span)) > b { grid-row: 1 / 3; }
+    &[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--ambre), 0 2px 5px oklch(0 0 0 / 0.5); }
+    &:hover { filter: brightness(1.15); }
+  }
+
+  .hf-store .hf-spine > b { margin-inline-end: 9px; }
+  /* the next disc is turned to show its cover */
+  .hf-store[data-kind="cd"] .hf-row > li[data-next="true"]:not(.hf-last):not(.hf-gap) { flex-basis: 212px; width: 212px; padding-inline: 6px; }
+  .hf-store[data-kind="cd"] li[data-next] .hf-spine {
+    display: grid; align-content: end; padding: 0 12px 10px 22px; writing-mode: horizontal-tb; white-space: normal;
+    background: linear-gradient(90deg, oklch(0.12 0 0) 0 11px, oklch(1 0 0 / 0.3) 11px 12px, transparent 12px), linear-gradient(118deg, oklch(1 0 0 / 0.26) 0 26%, transparent 26.4%), linear-gradient(180deg, transparent 45%, oklch(0 0 0 / 0.82) 74%), var(--art, linear-gradient(transparent, transparent)) center / cover, var(--c);
+    &::after { display: none; } & > i { left: auto; right: 8px; transform: none; }
+    & > b, & > span { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.35; } & > b { font-size: 15px; }
+  }
+  .hf-shead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; & h3 { margin: 0; } & > div { display: flex; gap: 6px; } }
+  /* an effect rack */
+  .hf-fx .hf-front { display: grid; grid-template-columns: 184px 140px minmax(0, 1fr) 62px; align-items: center; gap: 14px 18px; padding: 10px 20px 16px; }
+  .hf-prog { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .hf-lcd { grid-column: 1 / -1; padding: 6px 8px; border-radius: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 12px/1.2 ui-monospace, "SF Mono", Menlo, monospace; color: var(--on); background: var(--vfd); box-shadow: inset 0 0 0 1px oklch(0 0 0), inset 0 4px 10px oklch(0 0 0 / 0.8), 0 1px 0 oklch(1 0 0 / 0.16); }
+  .hf-pots { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 4px; }
+  .hf-pots .hf-knobbox { width: 62px; align-content: start; }
+  .hf-key > i { color: var(--key-ink, var(--ink)); }
+  .hf-key svg { width: 14px; height: 14px; }
+  .hf-amp .hf-keys, .hf-curves { gap: 10px 3px; }
+  .hf-amp .hf-tones { gap: 10px 4px; flex-wrap: nowrap; }
+  .hf-amp .hf-keys > .hf-key { padding-inline: 0; min-width: 46px; & > i { min-width: 46px; } }
+  .hf-amp .hf-keys > .hf-key > span { letter-spacing: 0; }
+  .hf-curves > .hf-key { min-width: 46px; & > i { min-width: 46px; } }
+  .hf-box > header > em { white-space: nowrap; }
+  .hf-opt:disabled { cursor: default; filter: saturate(0.3); }
+  .hf-fx .hf-keys { grid-area: auto; display: grid; gap: 6px; }
+  .hf-fx .hf-vit { width: 184px; }
+  .hf-vit > svg { align-self: center; width: 100%; height: 72px; fill: none; & > path { stroke: var(--on); stroke-width: 2; filter: drop-shadow(0 0 3px var(--on)); } }
+  .hf-vit[data-show="ondes"] { background: linear-gradient(oklch(0.4 0.05 150 / 0.35) 1px, transparent 1px) 0 0 / 100% 16px, linear-gradient(90deg, oklch(0.4 0.05 150 / 0.35) 1px, transparent 1px) 0 0 / 16px 100%, oklch(0.09 0.015 160); }
+  .hf-opt > .hf-light { justify-self: center; align-self: center; width: 12px; height: 12px; border-radius: 50%; background: oklch(0.36 0.03 145); }
+  .hf-opt[aria-pressed="true"] > .hf-light { background: var(--vert); box-shadow: 0 0 9px var(--vert); }
+  .hf-opt > .hf-pic { background: oklch(0.14 0.005 60) center / 84% no-repeat; }
+
+  /* the loudspeakers: the picture is the frame, a second copy cut to the cone is what moves */
+  .hf-drv { position: relative; z-index: 1; display: block; flex: none; aspect-ratio: 1; background: center / contain no-repeat; }
+  .hf-drv > b { position: absolute; inset: 0; display: block; background: center / contain no-repeat; clip-path: circle(41% at 50% 50%); will-change: transform; }
+  .hf-tweeter { width: 40%; } .hf-tweeter > b { clip-path: circle(17% at 50% 50%); }
+  .hf-medium { width: 52%; } .hf-woofer { width: 86%; }
+  .hf-corne { width: 76%; aspect-ratio: 200 / 110; }
+  .hf-corne > b { clip-path: inset(9% 6% round 12px); filter: brightness(1.35); mix-blend-mode: screen; opacity: 0; }
+  .hf-event { width: 60%; aspect-ratio: 5 / 1; border-radius: 40px; background: linear-gradient(180deg, oklch(0.02 0 0), oklch(0.12 0 0)); box-shadow: inset 0 3px 6px oklch(0 0 0), 0 1px 0 oklch(1 0 0 / 0.16); }
+  .hf-event > b { clip-path: none; border-radius: 40px; background: radial-gradient(closest-side, oklch(0.4 0.01 80 / 0.7), transparent); opacity: 0; }
+  .hf-speaker > .hf-baffle { justify-content: center; gap: 2.5%; padding: 9% 0 12%; --body: var(--wood) 0 0 / 640px 256px, oklch(0.5 0.1 48); --plate: linear-gradient(180deg, oklch(0.13 0.008 60), oklch(0.07 0.006 60)); background: linear-gradient(180deg, transparent 30%, oklch(0 0 0 / 0.45)), var(--body); }
+  .hf-speaker > .hf-baffle::before { background: var(--plate); }
+  .hf-speaker > .hf-baffle > em { position: absolute; bottom: 2.4%; margin: 0; }
+  .hf-speaker[data-box="studio"] .hf-baffle { --plate: linear-gradient(180deg, oklch(0.47 0.11 245), oklch(0.36 0.1 248)); }
+  .hf-speaker[data-box="proche"] .hf-baffle { aspect-ratio: 5 / 8; --body: linear-gradient(oklch(0.2 0.004 80), oklch(0.2 0.004 80)), oklch(0.2 0.004 80); --plate: linear-gradient(180deg, oklch(0.17 0.004 80), oklch(0.12 0.004 80)); }
+  .hf-speaker[data-box="colonne"] { max-width: 118px; }
+  .hf-speaker[data-box="colonne"] .hf-baffle { aspect-ratio: 5 / 22; gap: 1.2%; --body: linear-gradient(90deg, oklch(0.62 0.004 90), oklch(0.93 0.004 90) 22%, oklch(0.74 0.004 90) 60%, oklch(0.5 0.004 90)), oklch(0.8 0 0); & .hf-medium { width: 78%; } & .hf-tweeter { width: 52%; } }
+  .hf-speaker[data-box="pavillon"] .hf-baffle { aspect-ratio: 5 / 10; --plate: linear-gradient(180deg, oklch(0.33 0.05 55), oklch(0.2 0.04 50)); & .hf-woofer { width: 80%; } }
+  .hf-speaker[data-box="neon"] .hf-baffle { aspect-ratio: 5 / 9.5; --body: linear-gradient(125deg, oklch(0.12 0.004 240) 0 30%, oklch(0.4 0.01 230) 31% 33%, oklch(0.08 0.004 240) 34%), oklch(0.1 0 0); & .hf-woofer, & .hf-medium { border-radius: 50%; box-shadow: 0 0 0 2px oklch(0.86 0.13 195), 0 0 14px oklch(0.8 0.14 195 / 0.7); } & .hf-medium { width: 46%; } & .hf-woofer { width: 78%; } }
+  .hf-speaker[data-box="panneau"] .hf-baffle { aspect-ratio: 5 / 11; --body: linear-gradient(90deg, oklch(0.2 0.004 80), oklch(0.36 0.005 80) 40%, oklch(0.16 0.004 80)), oklch(0.2 0 0); --plate: linear-gradient(180deg, oklch(0.24 0.03 70), oklch(0.15 0.02 65)); }
+  .hf-membrane { width: 82%; height: 88%; aspect-ratio: auto; border-radius: 3px; background: radial-gradient(oklch(0.05 0 0) 0.9px, oklch(0.66 0.06 80) 1.3px) 0 0 / 5px 5px; box-shadow: inset 0 0 20px oklch(0 0 0 / 0.7); }
+  .hf-membrane > b { clip-path: none; background: repeating-linear-gradient(90deg, transparent 0 11%, oklch(0.95 0.06 85 / 0.5) 14%, transparent 17% 24%), radial-gradient(60% 50% at 50% 50%, oklch(0.94 0.08 85 / 0.55), transparent); opacity: 0.2; }
+
+  @container (max-width: 819px) { .hf-fx .hf-front { grid-template-columns: minmax(0, 1fr); } .hf-vit { width: 100%; } }
+}
+/* the fronts screwed to a rack show their screws */
+:is(.hf-room[data-face="noir"], .hf-room[data-face="titane"], .hf-room[data-face="studio"]) .hf-box > header { padding-inline: 34px; background: url(/hifi/vis.webp) 11px 50% / 14px no-repeat, url(/hifi/vis.webp) right 11px top 50% / 14px no-repeat; }
+
+/* the room: loudspeakers on their stands that follow the eye, lamps on the wall, light behind the glass, the headphone socket */
+.hf-room {
+  .hf-stage {
+    isolation: isolate;
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset: -20px 0 26px;
+      z-index: -1;
+      pointer-events: none;
+      background:
+        radial-gradient(ellipse 46% 38% at 12% 6%,
+          oklch(0.86 0.14 70 / 0.16) 0%,
+          oklch(0.86 0.14 70 / 0.08) 40%,
+          oklch(0.86 0.14 70 / 0) 72%),
+        radial-gradient(ellipse 46% 38% at 88% 6%,
+          oklch(0.86 0.14 70 / 0.16) 0%,
+          oklch(0.86 0.14 70 / 0.08) 40%,
+          oklch(0.86 0.14 70 / 0) 72%),
+        radial-gradient(ellipse 54% 60% at 50% 58%,
+          oklch(0.13 0.012 50 / 0.40) 0%,
+          oklch(0.13 0.012 50 / 0.19) 46%,
+          oklch(0.13 0.012 50 / 0) 78%);
+    }
+
+    .hf-speaker {
+      position: sticky;
+      bottom: 14px;
+      align-self: end;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      --hf-out: 16px;
+
+      &:first-child {
+        --hf-out: -16px;
+      }
+
+      &::before {
+        content: "";
+        position: absolute;
+        z-index: -1;
+        inset: 12% 6% 2% 6%;
+        border-radius: 42% 42% 24% 24% / 34% 34% 18% 18%;
+        background: oklch(0.12 0.012 52 / 0.60);
+        filter: blur(18px);
+        transform: translate(var(--hf-out), 14px);
+        pointer-events: none;
+      }
+
+      &::after {
+        content: "";
+        flex: none;
+        width: 72%;
+        height: 74px;
+        margin-top: -1px;
+        background:
+          url(/hifi/pied.webp) top center / 100% auto no-repeat,
+          linear-gradient(90deg,
+            transparent 0 calc(30% - 4.5px),
+            oklch(0.17 0.008 55) calc(30% - 4.5px),
+            oklch(0.30 0.012 55) calc(30% - 1px),
+            oklch(0.15 0.008 55) calc(30% + 3.5px),
+            oklch(0.12 0.008 55) calc(30% + 4.5px),
+            transparent calc(30% + 4.5px),
+            transparent calc(70% - 4.5px),
+            oklch(0.17 0.008 55) calc(70% - 4.5px),
+            oklch(0.30 0.012 55) calc(70% - 1px),
+            oklch(0.15 0.008 55) calc(70% + 3.5px),
+            oklch(0.12 0.008 55) calc(70% + 4.5px),
+            transparent calc(70% + 4.5px))
+            0 0 / 100% 100% no-repeat,
+          linear-gradient(180deg,
+            oklch(0.26 0.010 55) 0%,
+            oklch(0.13 0.008 55) 100%)
+            bottom center / 100% 8px no-repeat;
+      }
+    }
+
+    .hf-vus {
+      &[data-on="true"] {
+        .hf-vu {
+          box-shadow:
+            0 0 22px oklch(0.86 0.14 70 / 0.28),
+            inset 0 0 18px oklch(0.15 0.012 52 / 0.44),
+            inset 0 1px 8px oklch(0.09 0.008 55 / 0.55);
+
+          > svg > line:last-of-type {
+            filter: drop-shadow(2px 2px 1px oklch(0.12 0.010 55 / 0.75));
+          }
+        }
+      }
+    }
+
+    .hf-vfd {
+      &[data-on="true"] {
+        box-shadow:
+          0 0 12px color-mix(in oklch, var(--on) 38%, transparent),
+          0 0 30px color-mix(in oklch, var(--on) 20%, transparent);
+      }
+    }
+
+    .hf-phones {
+      display: grid;
+      justify-items: center;
+      gap: 5px;
+
+      > i {
+        width: 38px;
+        height: 38px;
+        background: url(/hifi/prise.webp) center / contain no-repeat;
+        filter: drop-shadow(0 1px 2px oklch(0.10 0.008 55 / 0.45));
+      }
+
+      > span {
+        font: 600 10px/1.25 "Helvetica Neue", Helvetica, Arial, sans-serif;
+        letter-spacing: .05em;
+        color: var(--ink);
+      }
+    }
+  }
+
+  @container (max-width: 1080px) {
+    .hf-stage::before {
+      display: none;
+    }
+  }
+}

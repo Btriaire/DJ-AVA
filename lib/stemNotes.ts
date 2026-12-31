@@ -7,11 +7,15 @@ import { NOTES_REV } from "@/lib/stemNotesPure";
 import { stemPath } from "@/lib/stems";
 import type { StemModel, StemOpts } from "@/lib/stems";
 
+export type StemNote = [number, number, number, number]; // start, end, pitch, how sure; from rev 11 a fifth: how loud (lib/vstSeq.ts loudOf)
 export interface StemNotes {
   version: 1;
-  other?: [number, number, number, number][];
-  bass?: [number, number, number, number][];
-  drums?: number[][]; // time, strength, class (0 kick, 1 snare, 2 hat) — class from rev 2
+  other?: StemNote[];
+  guitar?: StemNote[]; // each on its own, only once the MIDI conversion asked for it
+  piano?: StemNote[];
+  bass?: StemNote[];
+  vocals?: StemNote[];
+  drums?: number[][]; // time, strength, family (0 kick, 1 snare, 2 hat), from rev 10 which of the eight drums (DRUM_CHANNELS)
   rev?: number; // 2: cleaned notes (no split held notes), classified drums, tuning
   tuning?: number; // semitones from A440, -0.5..0.5
 }
@@ -24,14 +28,16 @@ export async function analyseStemNotes(
   model: StemModel,
   opts?: StemOpts,
   force = false,
-  first = false // someone is waiting for it
+  first = false, // someone is waiting for it
+  parts = false // guitar and piano each on their own, when the song has six stems
 ): Promise<StemNotes | null> {
   const vocalsPath = stemPath(hash, model, "vocals", opts);
   const cachePath = join(dirname(vocalsPath), CACHE_FILE);
 
   // Check cache first
   const cached = readStemNotes(hash, model, opts);
-  if (cached?.rev === NOTES_REV && !force) return cached;
+  const apart = !parts || !!cached?.guitar || !existsSync(stemPath(hash, model, "guitar", opts));
+  if (cached?.rev === NOTES_REV && !force && apart) return cached;
 
   // Check if Python script exists
   const python = process.env.NOTES_PYTHON || join(homedir(), ".djsynth-midi/bin/python");
@@ -41,7 +47,7 @@ export async function analyseStemNotes(
   const stemsDir = dirname(stemPath(hash, model, "vocals", opts));
 
   try {
-    const args = [script, stemsDir];
+    const args = [script, stemsDir, ...(parts ? ["parts"] : [])];
 
     const result = await heavy(`notes ${stemsDir}`, () => new Promise<string>((resolve, reject) => {
       const child = spawn("nice", ["-n", "19", python, ...args], { timeout: TIMEOUT_MS });
@@ -70,6 +76,17 @@ export async function analyseStemNotes(
   } catch {
     return cached; // an older reading is better than none
   }
+}
+
+// a few seconds of one stem read again, more or less severely (sense -2..2)
+export async function readPassage(hash: string, model: StemModel, opts: StemOpts, stem: string, from: number, to: number, sense: number): Promise<number[][]> {
+  const python = process.env.NOTES_PYTHON || join(homedir(), ".djsynth-midi/bin/python"), dir = dirname(stemPath(hash, model, "vocals", opts));
+  if (!existsSync(python)) throw new Error("le lecteur de notes n'est pas installé");
+  return heavy(`passage ${dir} ${stem} ${from} ${to} ${sense}`, () => new Promise<number[][]>((resolve, reject) => {
+    const child = spawn(python, [join(process.cwd(), "scripts", "midi_notes.py"), dir, "passage", stem, String(from), String(to), String(sense)], { timeout: 120_000 });
+    let out = ""; child.stdout.on("data", (c) => (out += c)); child.stderr.on("data", () => {});
+    child.on("error", reject); child.on("close", (code) => { try { if (code) throw new Error(); resolve(JSON.parse(out) as number[][]); } catch { reject(new Error("ce passage n'a pas pu être relu")); } });
+  }), true);
 }
 
 export function readStemNotes(

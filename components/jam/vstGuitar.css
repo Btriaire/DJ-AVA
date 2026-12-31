@@ -1,0 +1,17 @@
+/* The guitars: a dark stage, the instrument across it, an amplifier in black leather under it */
+@layer components {
+.vf:is([data-vst="gtrelec"], [data-vst="gtrfolk"], [data-vst="gtrbass"]) { --ink: oklch(0.95 0.01 85); --kb: url("/faders/bouton-noir.webp"); --k: 56px; --pt: oklch(0.96 0.01 85); --sheet: url("/faders/selecteur-noir.webp"); }
+.gt { background: oklch(0.16 0.006 60); }
+.gt-stand { padding: 14px 0 6px; overflow: hidden; background: radial-gradient(60% 120% at 40% 0, oklch(0.42 0.03 60), oklch(0.2 0.012 50) 70%, oklch(0.13 0.006 50)); } .gt-stand svg { display: block; inline-size: 100%; } .gt-play { cursor: pointer; touch-action: none; }
+.gt-stand [data-string][data-on] line:nth-child(2) { animation: gt-shake 60ms linear infinite alternate; } @keyframes gt-shake { from { translate: 0 -1.3px; } to { translate: 0 1.3px; } } @media (prefers-reduced-motion: reduce) { .gt-stand [data-string] line { animation: none !important; } }
+.gt-rack { display: flex; gap: 6px; padding: 8px 12px; overflow-x: auto; background: oklch(0.12 0.005 60); } .gt-rack button { flex: 1 0 124px; padding: 6px 6px 5px; color: oklch(0.92 0.01 85); background: oklch(0.21 0.008 60); border: 1px solid oklch(0.36 0.01 60); border-radius: 4px; cursor: pointer; } .gt-rack svg { display: block; inline-size: 100%; } .gt-rack b { display: block; padding-block-start: 4px; font-size: 12px; font-weight: 600; }
+.gt-rack button[aria-pressed="true"] { background: oklch(0.32 0.03 75); border-color: oklch(0.85 0.15 85); box-shadow: inset 0 0 0 1px oklch(0.85 0.15 85); } .gt-rack button:focus-visible { outline: 2px solid oklch(0.85 0.15 85); outline-offset: 2px; }
+.gt-amp { padding: 14px; background: url("/faders/tolex.webp") 0 0 / 200px, oklch(0.36 0.006 60); background-blend-mode: multiply; }
+.gt-panel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 14px 20px 12px; border-radius: 4px; background: linear-gradient(oklch(0.33 0.008 60), oklch(0.24 0.006 60)); box-shadow: inset 0 0 0 2px oklch(0.75 0.09 85), 0 3px 8px oklch(0 0 0 / 0.6); }
+.gt-name b { display: block; font-size: 25px; font-weight: 800; letter-spacing: 0.06em; } .gt-name span { font-size: 11px; font-weight: 700; letter-spacing: 0.12em; }
+.gt-cloth { display: grid; gap: 14px; margin-block-start: 12px; padding: 18px 20px; border-radius: 4px; background: radial-gradient(circle at 50% 55%, transparent 30%, oklch(0 0 0 / 0.45)), repeating-linear-gradient(45deg, oklch(0.23 0.012 70) 0 2px, oklch(0.17 0.01 70) 2px 4px); box-shadow: inset 0 0 0 2px oklch(0.6 0.05 85), inset 0 6px 16px oklch(0 0 0 / 0.7); }
+.gt-lcd { display: flex; align-items: center; justify-content: center; gap: 10px; } .gt-lcd > div { min-inline-size: min(420px, 60%); padding: 8px 14px; text-align: center; color: oklch(0.88 0.15 85); background: oklch(0.13 0.02 70); border-radius: 3px; box-shadow: inset 0 2px 7px oklch(0 0 0 / 0.9), 0 0 0 1px oklch(0.5 0.02 70); } .gt-lcd b { display: block; font-size: 20px; } .gt-lcd span { font-size: 13px; }
+.gt-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-around; gap: 16px 26px; }
+.vf[data-wide] .gt-stand { padding: 6px 0 0; } .vf[data-wide] .gt-stand svg { max-block-size: 240px; }
+.vf[data-wide] .gt-amp { padding: 8px 12px; } .vf[data-wide] .gt-cloth { gap: 6px; margin-block-start: 8px; padding: 10px 18px; }
+}

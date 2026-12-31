@@ -1,0 +1,9 @@
+/* the « Effets VST » module: one strip per instrument of the song, like the console of the studio */
+.vfx-deck .lg-slot { min-block-size: 32px; } .vfx-deck .lg-slot .go { block-size: 32px; } .vfx-deck select.lg-slot { cursor: pointer; }
+.vx-chordbar { display: grid; gap: 8px; padding: 10px; } .vx-chordbar .hw-pad { touch-action: none; }
+.vx-kinds { display: flex; flex-wrap: wrap; gap: 6px; } .vx-kinds .hw-btn { display: flex; gap: 8px; padding: 0 12px; } .vx-kinds em { font-style: normal; font-variant-numeric: tabular-nums; color: var(--sk-led); }
+.vx-chordbar { padding: 8px 10px; }
+/* the effects of a deck */
+.vfx-deck { display: grid; gap: 9px; padding: 11px; } .vfx-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; } .vfx-head .hw-btn { margin-inline-start: auto; }
+.vfx-lanes, .vfx-chains { display: flex; flex-wrap: wrap; gap: 6px; } .vfx-lanes .hw-btn { flex: 1 1 84px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-block-size: 38px; padding: 0 9px; font-size: 13px; font-weight: 700; }
+.vfx-lanes i { flex: none; inline-size: 9px; block-size: 9px; border-radius: 50%; background: oklch(0.32 0.02 145); box-shadow: inset 0 1px 2px oklch(0 0 0 / 0.7); } .vfx-lanes [data-fx] i { background: oklch(0.84 0.2 145); box-shadow: 0 0 7px oklch(0.84 0.2 145 / 0.8); } .vfx-lanes em { font-style: normal; }

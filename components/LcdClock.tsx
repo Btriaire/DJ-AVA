@@ -1,4 +1,5 @@
 "use client";
+import { Glyph } from "./Icons";
 import { useEffect, useRef, useState } from "react";
 import { useFrameLoop } from "./frameLoop";
 
@@ -87,7 +88,7 @@ export function LcdClock() {
           className={`hw-btn px-2 ${running ? "hw-btn-on" : ""}`}
           title={running ? "Pause" : "Démarrer le chrono"}
         >
-          {running ? "❚❚" : "▶"}
+          {running ? <Glyph k="pause" /> : <Glyph k="play" />}
         </button>
         <button
           onClick={raz}

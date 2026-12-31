@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { voiceNotes } from "@/lib/audio/jamVoiceNotes";
 import { toBuffer } from "@/lib/studioClient";
 import { cleanRoll, HIGH, hzOf, invent, layRoll, LOW, renderRoll, scaleOf, tone, toRoll, twiceRoll, VOICES, type Roll, type RollNote, type RollVoice } from "@/lib/studioRoll";
-import type { StemsReady } from "@/lib/studioStems";
+import { stemList, type StemsReady } from "@/lib/studioStems";
 import { PIANO_CODES, useHeldKeys } from "../heldKeys";
 import { keyLabel } from "../jam/jamKeys";
 import { NAMES } from "../jam/MiniKeys";
@@ -137,8 +137,7 @@ export function PianoRoll({ songKey, stems, sourceAt, first, shown, busy, taken,
     if (!s) return;
     setWait(true); setSay("Je lis les notes du morceau…");
     try {
-      const get = async (more: string) => (await (await fetch(`/api/stems/${list}?hash=${s.hash}&model=${s.model}${s.qs}${more}`)).json())[list];
-      const d = (await get("&read=1")) ?? (await get("")); // read once and for all when they never were
+      const d = await stemList(s, list);
       const step = d.hop * 4, l = toRoll(sung ? voiceNotes(d.contour, step).map((n) => [n.k0 * step, n.k1 * step, n.midi, 0.9]) : d[what] ?? [], at + sourceAt, beat, roll.bars, what !== "other"); // the contour keeps one point in four
       if (!l.length) return setSay("Rien n'est joué à cet endroit : place la tête de lecture, ou choisis un passage, plus loin.");
       go(l, sung ? "lead" : what === "bass" ? "bass" : "keys", d.tuning ? { tune: Math.round(d.tuning * 100) } : {}, at);

@@ -32,10 +32,14 @@ export function setPrepModel(m: PrepModel): void {
   }
   subscribers.forEach((cb) => cb());
 }
+// what the server holds in the quality of the Préparation, whoever asked for it (lib/stemsShared.ts fills it)
+let served: Record<string, PrepModel> = {};
+export function setServed(m: Record<string, PrepModel>): void { served = m; }
+export const isServed = (hash: string): boolean => hash in served;
 // the model a prepared song was made with (by its stems hash): 4-track entries from before keep working
 export function prepModelOf(hash: string | undefined): PrepModel {
-  const r = hash ? state.ready.find((x) => x.hash === hash) : undefined;
-  return r?.model === "htdemucs_6s" ? "htdemucs_6s" : r?.model === "htdemucs_ft" ? "htdemucs_ft" : "htdemucs";
+  const m = hash ? state.ready.find((x) => x.hash === hash)?.model ?? served[hash] : undefined;
+  return m === "htdemucs_6s" || m === "htdemucs_ft" ? m : "htdemucs";
 }
 // several hashes asked to the server in one call per model (their stems live in different cache folders)
 export function hashesByModel(hashes: string[]): [PrepModel, string[]][] {
@@ -358,6 +362,11 @@ export function enqueuePrep(tracks: LibTrack[]): number {
   }
 
   return newJobs.length;
+}
+
+export function hurryPrep(trackId: string): void { // its separation is the next one
+  const first = state.jobs.filter((j) => j.trackId === trackId && j.status === "queued");
+  if (first.length) saveState({ ...state, jobs: [...state.jobs.filter((j) => j.status !== "queued"), ...first, ...state.jobs.filter((j) => j.status === "queued" && j.trackId !== trackId)] });
 }
 
 export function cancelPrep(trackId: string): void {

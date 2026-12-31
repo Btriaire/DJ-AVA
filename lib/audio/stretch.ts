@@ -4,7 +4,8 @@ export async function stretchBuffer(
   ctx: BaseAudioContext,
   input: AudioBuffer,
   factor: number,
-  isCancelled: () => boolean
+  isCancelled: () => boolean,
+  semitones = 0
 ): Promise<AudioBuffer | null> {
   if (!Number.isFinite(factor) || factor < 0.25 || factor > 4) {
     throw new RangeError("facteur d'étirement hors limites");
@@ -16,7 +17,7 @@ export async function stretchBuffer(
 
   const st = new SoundTouch();
   st.tempo = 1 / factor;
-  st.pitch = 1;
+  st.pitchSemitones = semitones;
 
   const PAD = Math.round(input.sampleRate * 0.5);
   const total = input.length + PAD;

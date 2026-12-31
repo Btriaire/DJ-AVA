@@ -339,7 +339,7 @@ export function StemSamplePadPanel({ engine }: { engine: DJEngine }) {
         >
           Rafraîchir
         </button>
-        <div className="flex items-center gap-2" title="Sur un pad vide, ● Live prend les dernières mesures jouées de ce stem (seul) et en fait une boucle calée sur la grille">
+        <div className="flex items-center gap-2" title="Sur un pad vide, Live prend les dernières mesures jouées de ce stem (seul) et en fait une boucle calée sur la grille">
           <span className="hw-cap">Live</span>
           {LIVE_BARS.map((n) => (
             <button
@@ -417,7 +417,7 @@ export function StemSamplePadPanel({ engine }: { engine: DJEngine }) {
                  
                   title="Met d'autres boucles et coups de ce stem sur ses pads (ce qui joue continue)"
                 >
-                  ↻ {m.pageOf(row.stem)}/{m.pagesOf(row.stem)}
+                  Page {m.pageOf(row.stem)}/{m.pagesOf(row.stem)}
                 </button>
               )}
             </div>

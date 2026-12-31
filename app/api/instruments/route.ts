@@ -2,7 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { execFile } from "node:child_process";
 import { isLocalRequest } from "@/lib/ramOptimizer";
-import { importFile, instrumentsDir, KONTRA_APP, listInstruments, readInstrument, readSample } from "@/lib/serverInstruments";
+import { importFile, instrumentsDir, KONTRA_APP, listDrums, listInstruments, readInstrument, readSample } from "@/lib/serverInstruments";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,6 +17,7 @@ export async function GET(req: NextRequest) {
   const q = req.nextUrl.searchParams, id = q.get("id"), sample = q.get("s");
   try {
     if (sample) { const s = await readSample(sample); return new NextResponse(new Uint8Array(s.bytes), { headers: { "Content-Type": s.type, "Cache-Control": "no-store" } }); }
+    if (q.has("drums")) return NextResponse.json({ paths: listDrums() });
     return NextResponse.json(id ? readInstrument(id) : await listInstruments());
   } catch (e) { return failed(e); }
 }

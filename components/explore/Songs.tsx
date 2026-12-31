@@ -53,6 +53,7 @@ export function Songs({ songs, facts, heard, inBasket, inLibrary, playing, askDe
               <div className="xp-name"><b title={s.title}>{s.title}</b><span>{s.artistId ? <button type="button" onClick={() => act.artist(s)}>{s.artist}</button> : s.artist}{s.album && <> · {s.albumId ? <button type="button" onClick={() => act.album(s)}>{s.album}</button> : s.album}</>}</span>{h === "error" && <em>Extrait introuvable</em>}</div>
               {(s.near ?? 0) > 1 && <span className="xp-tag" title="Il revient autour de plusieurs de tes titres">Proche de {s.near}</span>}
               {s.kind && <span className="xp-tag">{KINDS.find(([k]) => k === s.kind)![1]}</span>}
+              {s.from && s.from !== "youtube" && <span className="xp-tag" title={s.from === "both" ? "Donné par spotDL et par Spotify" : "Donné par la recherche de Spotify"}>Spotify</span>}
               {inLibrary.has(s.id) && <span className="xp-tag">Chez moi</span>}
               <span className="xp-fact" data-busy={f === "busy" ? "" : undefined}>{k ? <><b>{k.bpm.toFixed(0)}</b> BPM</> : f === "busy" ? "…" : ""}</span>
               <span className="xp-key" title={fit?.label} data-level={fit?.level}>{k?.camelot}</span>

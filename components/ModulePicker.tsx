@@ -1,10 +1,10 @@
 "use client";
 import { memo, useEffect, useRef, useState, type CSSProperties } from "react";
-import { GROUPS, MODULES, SETUPS, findModules, stemsRequirement, type ModuleDef } from "@/lib/moduleCatalog";
+import { GROUPS, MODULES, PICKED, SETUPS, findModules, stemsRequirement, type ModuleDef } from "@/lib/moduleCatalog";
 import type { ModuleLayout } from "./useModules";
 import "./moduleRack.css";
 
-const WHERE = { rack: "", deck: "Sur chaque deck", mixer: "Dans le mixer" };
+const WHERE = { rack: "", deck: "Sur chaque deck", mixer: "Dans le mixer", studio: "AVA Studio" };
 
 // The chooser: ready-made layouts on top, then every module sorted by what one wants to do
 export default memo(function ModulePicker({ layout, onClose }: { layout: ModuleLayout; onClose: () => void }) {
@@ -13,7 +13,7 @@ export default memo(function ModulePicker({ layout, onClose }: { layout: ModuleL
   const box = useRef<HTMLDialogElement>(null), listBox = useRef<HTMLDivElement>(null);
   const [q, setQ] = useState(""), [pick, setPick] = useState("tous"), [name, setName] = useState("");
   useEffect(() => { const d = box.current; d?.showModal(); return () => d?.close(); }, []);
-  const count = (f: (m: ModuleDef) => boolean) => MODULES.filter(f).length, on = (m: ModuleDef) => !!active[m.key];
+  const count = (f: (m: ModuleDef) => boolean) => PICKED.filter(f).length, on = (m: ModuleDef) => !!active[m.key];
   const filter = (m: ModuleDef) => pick === "tous" || (pick === "favoris" ? favs.includes(m.key) : pick === "ouverts" ? on(m) : pick === "stems" ? stemsRequirement(m.key) === "required" : m.group === pick);
   const found = findModules(q).filter((m) => q.trim() || filter(m)); // a search looks everywhere
   const sections = q.trim() ? [{ id: "q", label: `${found.length} résultat${found.length > 1 ? "s" : ""}`, hint: "", accent: "oklch(0.95 0.008 260)", mods: found }] : GROUPS.map((g) => ({ ...g, mods: found.filter((m) => m.group === g.id) })).filter((g) => g.mods.length);
@@ -37,7 +37,7 @@ export default memo(function ModulePicker({ layout, onClose }: { layout: ModuleL
         </form>
       </div>
       <div className="mp-groups" role="group" aria-label="Trier les modules">
-        {side("tous", "Tous", String(MODULES.length))}
+        {side("tous", "Tous", String(PICKED.length))}
         {side("ouverts", "Ouverts", String(count(on)))}
         {side("favoris", "Favoris", String(favs.length))}
         {side("stems", "Nécessite Stems", String(count((m) => stemsRequirement(m.key) === "required")), "oklch(0.80 0.16 55)")}

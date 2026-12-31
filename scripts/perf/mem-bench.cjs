@@ -24,7 +24,7 @@ const under = (root) => { const t = table(), out = new Set([root]); for (let n =
   const gc = async () => { for (let i = 0; i < 3; i++) { await cdp.send("HeapProfiler.collectGarbage"); await p.waitForTimeout(250); } };
   await p.goto(`http://localhost:${PORT}/`); await see("page ouverte");
   await p.getByRole("button", { name: /Démarrer l.audio/i }).first().click(); await p.waitForTimeout(1500); await see("audio démarré");
-  for (const v of ["Explorer", "Radio-AVA", "Platines", "Sets", "Préparation", "Atelier", "Console"]) { await p.getByRole("button", { name: v, exact: true }).first().click(); await p.waitForTimeout(900); await see("vue " + v); }
+  for (const v of ["Explorer", "Radio-AVA", "Platines", "Sets", "Préparation", "AVA Studio", "Console"]) { await p.getByRole("button", { name: v, exact: true }).first().click(); await p.waitForTimeout(900); await see("vue " + v); }
   await gc(); await see("après ramasse-miettes");
   await p.evaluate(() => { for (const x of document.querySelectorAll("section,div")) { const k = Object.keys(x).find((y) => y.startsWith("__reactFiber")); let f = x[k]; while (f) { if (f.memoizedProps?.engine?.deckA) { window.E = f.memoizedProps.engine; return; } f = f.return; } } });
   for (const [i, [id, hash, model]] of songs.slice(0, 2).entries()) {

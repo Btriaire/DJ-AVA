@@ -1,7 +1,8 @@
 // What the screen of ACE Music Studio asks the server, and the sounds it prepares itself.
 import { HEADERS } from "@/lib/musicGenClient";
 import { encodeWav } from "@/lib/soundBank";
-import { mixParts, type Song, type Stereo } from "@/lib/studioSong";
+import { addSound } from "@/lib/lightSound";
+import type { Song, Stereo } from "@/lib/studioSong";
 
 const json = async <T,>(r: Response): Promise<T> => { const d = await r.json(); if (!r.ok) throw new Error(d.error ?? "Le studio ne répond pas."); return d as T; };
 export const songList = () => fetch("/api/studio", { headers: HEADERS }).then((r) => json<{ songs: Song[]; encoder: boolean }>(r));
@@ -23,10 +24,10 @@ export const toBuffer = (ctx: BaseAudioContext, s: Stereo): AudioBuffer => { con
 export const wavOf = (s: Stereo, rate: number) => new Blob([encodeWav(s, rate)], { type: "audio/wav" });
 // tracks between two places, as one sound
 export function mixdown(parts: { buf: AudioBuffer; start: number; gain: number }[], from: number, to: number, rate: number): Stereo {
-  const s = mixParts(parts.map(({ buf, start, gain }) => {
-    const skip = Math.max(0, Math.round((from - start) * rate)), room = Math.max(0, Math.round((to - Math.max(from, start)) * rate));
-    return { data: stereo(buf).map((c) => c.subarray(skip, skip + room)) as Stereo, gain, at: Math.max(0, Math.round((start - from) * rate)) };
-  }).filter((p) => p.data[0].length));
-  const n = Math.round((to - from) * rate);
-  return s.map((c) => { if (c.length >= n) return c.subarray(0, n); const out = new Float32Array(n); out.set(c); return out; }) as Stereo;
+  const n = Math.max(0, Math.round((to - from) * rate)), out: Stereo = [new Float32Array(n), new Float32Array(n)];
+  for (const { buf, start, gain } of parts) if (gain) addSound(buf, out, Math.round((from - start) * rate), gain); // one track after the other in the same room
+  let top = 0;
+  for (const c of out) for (let i = 0; i < n; i++) { const v = Math.abs(c[i]); if (v > top) top = v; }
+  if (top > 0.98) for (const c of out) for (let i = 0; i < n; i++) c[i] *= 0.98 / top;
+  return out;
 }

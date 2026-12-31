@@ -1,0 +1,455 @@
+@layer components {
+.mk-desk {
+  --z0: var(--sk-led);
+  --z1: var(--sk-warn);
+  --z2: var(--sk-ok);
+  --pad: var(--sk-warn);
+  --bg: transparent;
+  --card: var(--sk-group);
+  --line: var(--sk-line);
+  --ink: var(--sk-ink);
+  --dim: var(--sk-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 13px/1.4 var(--sk-font);
+}
+
+.mk-desk,
+.mk-desk * {
+  box-sizing: border-box;
+}
+
+.mk-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.mk-bar {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.mk-lcd {
+  flex: 1 1 260px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: var(--sk-r);
+  background: var(--sk-well);
+  border: 1px solid var(--sk-rim);
+  box-shadow: inset 0 1px 4px oklch(0 0 0 / 0.7);
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-size: 12px;
+}
+
+.mk-lcd-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--sk-led);
+}
+
+.mk-lcd-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  color: var(--sk-soft);
+  min-height: 1em;
+}
+
+.mk-tag {
+  flex: none;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 1px 6px;
+  border-radius: var(--sk-r);
+  border: 1px solid var(--sk-line);
+  color: var(--sk-ink);
+}
+
+.mk-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mk-options {
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.mk-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mk-group-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--dim);
+}
+
+.mk-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mk-instrument {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mk-strip {
+  position: relative;
+  height: 26px;
+  border-radius: var(--sk-r);
+  background: var(--sk-well);
+  border: 1px solid var(--line);
+}
+
+.mk-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 0 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--sk-on);
+}
+
+.mk-band[data-zone="0"] {
+  background: var(--z0);
+}
+
+.mk-band[data-zone="1"] {
+  background: var(--z1);
+}
+
+.mk-band[data-zone="2"] {
+  background: var(--z2);
+}
+
+.mk-band-name {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mk-handle {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 14px;
+  margin-left: -7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+  background: oklch(0.93 0.003 250);
+  border: 1px solid var(--sk-rim);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+  cursor: ew-resize;
+  touch-action: none;
+  z-index: 3;
+}
+
+.mk-handle:focus-visible {
+  outline: 2px solid var(--sk-focus);
+  outline-offset: 2px;
+}
+
+.mk-handle-grip {
+  width: 2px;
+  height: 12px;
+  border-radius: 1px;
+  background: oklch(0.35 0 0);
+}
+
+.mk-keys {
+  position: relative;
+  height: 150px;
+  border-radius: var(--sk-r);
+  overflow: hidden;
+  background: var(--sk-rim);
+  touch-action: none;
+  user-select: none;
+  cursor: pointer;
+}
+
+.mk-whites {
+  display: flex;
+  height: 100%;
+}
+
+.mk-key {
+  position: relative;
+}
+
+.mk-key[data-zone="0"] {
+  --zc: var(--z0);
+}
+
+.mk-key[data-zone="1"] {
+  --zc: var(--z1);
+}
+
+.mk-key[data-zone="2"] {
+  --zc: var(--z2);
+}
+
+.mk-white {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  background: url("/faders/clavier-blanc.webp") center / 100% 100%;
+  border-right: 1px solid var(--sk-rim);
+  border-bottom: 1px solid var(--sk-rim);
+  border-radius: 0 0 4px 4px;
+}
+
+.mk-black {
+  position: absolute;
+  top: 0;
+  height: 62%;
+  background: url("/faders/clavier-noir.webp") center / 100% 100%;
+  border-radius: 0 0 3px 3px;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.6);
+  z-index: 2;
+}
+
+.mk-key.on {
+  background-color: var(--zc);
+  background-blend-mode: multiply;
+}
+
+.mk-white.on {
+  box-shadow: inset 0 -6px 14px rgba(0, 0, 0, 0.18);
+}
+
+.mk-black.on {
+  box-shadow: 0 0 10px var(--zc);
+}
+
+.mk-name {
+  position: absolute;
+  left: 50%;
+  bottom: 4px;
+  transform: translateX(-50%);
+  writing-mode: vertical-rl;
+  font-size: 11px;
+  line-height: 1;
+  color: oklch(0.25 0 0);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.mk-black .mk-name {
+  color: oklch(0.97 0 0);
+}
+
+.mk-white.on .mk-name,
+.mk-black.on .mk-name {
+  color: oklch(0.12 0 0);
+}
+
+.mk-zones {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 10px;
+}
+
+.mk-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--sk-r);
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+
+.mk-card h3 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--sk-ink);
+}
+
+.mk-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--sk-soft);
+}
+
+.mk-card[data-zone="0"] .mk-dot {
+  background: var(--z0);
+}
+
+.mk-card[data-zone="1"] .mk-dot {
+  background: var(--z1);
+}
+
+.mk-card[data-zone="2"] .mk-dot {
+  background: var(--z2);
+}
+
+.mk-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.mk-desk select {
+  max-width: 100%;
+  padding: 4px 6px;
+  border-radius: var(--sk-r);
+  background: var(--sk-well);
+  color: var(--ink);
+  border: 1px solid var(--sk-soft);
+  font: inherit;
+}
+
+.mk-oct {
+  justify-content: flex-start;
+}
+
+.mk-oct-val {
+  min-width: 36px;
+  text-align: center;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.mk-pads {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.mk-pad {
+  min-height: 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: var(--sk-r);
+  background: var(--sk-key);
+  border: 1px solid var(--sk-rim);
+  color: var(--sk-ink);
+  font: inherit;
+  cursor: pointer;
+  touch-action: none;
+  transition: background 60ms linear, transform 60ms linear;
+}
+
+.mk-pad:active {
+  transform: translateY(1px);
+}
+
+.mk-pad.on {
+  background: var(--pad);
+  border-color: var(--sk-rim);
+  color: var(--sk-on);
+}
+
+.mk-pad-num {
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.mk-pad-label {
+  max-width: 100%;
+  font-size: 11px;
+  line-height: 1.1;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mk-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.mk-knobs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+  gap: 10px;
+}
+
+.mk-knob-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 8px;
+  border-radius: var(--sk-r);
+  background: var(--sk-well);
+  border: 1px solid var(--sk-line);
+  text-align: center;
+}
+
+.mk-knob-item.learning {
+  border-color: var(--z1);
+  box-shadow: 0 0 0 1px var(--z1);
+}
+
+.mk-knob-cc {
+  font-size: 11px;
+  color: var(--sk-soft);
+}
+
+.mk-knob-cc.learned {
+  color: var(--sk-ok);
+}
+
+.mk-help {
+  margin: 0;
+  font-size: 12px;
+  color: var(--dim);
+}
+
+@media (max-width: 640px) {
+  .mk-keys {
+    height: 110px;
+  }
+
+}
+
+@container (max-width: 620px) { .mk-pads { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.mk-desk { container-type: inline-size; }
+}

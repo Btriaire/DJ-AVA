@@ -1,4 +1,5 @@
 "use client";
+import { Glyph } from "./Icons";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { askText, askYes } from "@/lib/ask";
 import { Deck } from "@/lib/audio/Deck";
@@ -372,7 +373,7 @@ function RackModuleDetail({
             disabled={pos <= 1}
             title="Déplacer à gauche"
           >
-            ◀
+            <Glyph k="left" />
           </button>
           <span className="text-[10px] text-neutral-600">{pos + 1}</span>
           <button
@@ -381,7 +382,7 @@ function RackModuleDetail({
             disabled={pos === count - 1}
             title="Déplacer à droite"
           >
-            ▶
+            <Glyph k="right" />
           </button>
         </div>
       </div>
@@ -862,7 +863,7 @@ export function RackPanel({
         )}
 
         <span className="text-[10px] leading-tight text-neutral-600">
-          Clique un module pour le régler. On/Off = activer ou couper. ◀ ▶ = changer l&apos;ordre de la chaîne. Dosage = part de l&apos;effet dans le son. Réglages sauvés par morceau.
+          Clique un module pour le régler. On/Off = activer ou couper. <Glyph k="left" /> <Glyph k="right" /> = changer l&apos;ordre de la chaîne. Dosage = part de l&apos;effet dans le son. Réglages sauvés par morceau.
         </span>
       </div>
     </div>

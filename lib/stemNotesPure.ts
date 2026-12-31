@@ -1,7 +1,7 @@
 // client-safe helpers on the note map of a song
 import type { StemNotes } from "@/lib/stemNotes";
 
-export const NOTES_REV = 6; // 6: bass notes read an octave too high put back (songs at 5: only that is redone, two seconds); 5: every hat from an NMF (hats under kicks found); 4: MP3 stems read too, guitar and piano join "other" with 6 stems; 3: drums on the real attack, notes 10 ms earlier (timing measured on the stems)
+export const NOTES_REV = 12; // 12: guitar, piano and synths heard together, judged by a trained network, then shared out (songs at 11: only that is redone, half a minute); 11: real ends, real strength, holes of the voice, empty stems left out; 10: the drums read by a small trained network, eight kinds of hits (songs at 9: only that is redone); 9: how strict to be is chosen by the sound every eight seconds; 8: the voice, no more shadows an octave or a fifth away; 7: every note checked against the sound, bass read by a pitch track (ten seconds a song, drums kept); 6: bass notes read an octave too high put back (songs at 5: only that is redone, two seconds); 5: every hat from an NMF (hats under kicks found); 4: MP3 stems read too, guitar and piano join "other" with 6 stems; 3: drums on the real attack, notes 10 ms earlier (timing measured on the stems)
 
 export function nextAttack(
   notes: StemNotes | null | undefined,

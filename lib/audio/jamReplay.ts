@@ -1,10 +1,11 @@
 // The song part made replayable: cleaned notes and the moments it strikes its chords (MaRuche/Codestral)
-type Note = [number, number, number, number];
+type Note = [number, number, number, number]; // a fifth one follows from rev 11 of the reading (lib/vstSeq.ts loudOf): kept as it is
 
 export function cleanNotes(notes: Note[], minLen = 0.08, minVel = 0.25, maxVoices = 5): Note[] {
   const out: Note[] = [];
   let sounding: Note[] = []; // kept notes still ringing, the same arrays as in out
-  for (const [s, e, m, v] of notes) {
+  for (const n of notes) {
+    const [s, e, , v] = n;
     if (e - s < minLen || v < minVel) continue;
     sounding = sounding.filter((n) => n[1] > s);
     if (sounding.length >= maxVoices) {
@@ -13,7 +14,7 @@ export function cleanNotes(notes: Note[], minLen = 0.08, minVel = 0.25, maxVoice
       quietest[1] = s; // the louder new note takes the voice of the quietest one
       sounding = sounding.filter((n) => n !== quietest);
     }
-    const kept: Note = [s, e, m, v];
+    const kept = [...n] as Note;
     out.push(kept);
     sounding.push(kept);
   }
@@ -49,18 +50,19 @@ export function chordHits(notes: Note[], window = 0.04, minNotes = 2): Hit[] {
 // a bass part as a bass player plays it: one note at a time
 export function monoBass(notes: Note[], minLen = 0.06, minVel = 0.2, merge = 0.03): Note[] {
     const kept: Note[] = [];
-    for (const [s, e, m, v] of notes) {
+    for (const n of notes) {
+    const [s, e, m, v] = n;
         if (e - s < minLen || v < minVel) continue;
         const prev = kept[kept.length - 1];
         if (prev && s - prev[0] <= merge) {
             if (v > prev[3] || (v === prev[3] && m < prev[2])) {
-                kept[kept.length - 1] = [prev[0], e, m, v];
+                kept[kept.length - 1] = [prev[0], ...n.slice(1)] as Note;
             }
         } else {
             if (prev && prev[1] > s) {
-                kept[kept.length - 1] = [prev[0], s, prev[2], prev[3]];
+                kept[kept.length - 1] = [prev[0], s, ...prev.slice(2)] as Note;
             }
-            kept.push([s, e, m, v]);
+            kept.push([...n] as Note);
         }
     }
     return kept;

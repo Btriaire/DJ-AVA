@@ -15,6 +15,9 @@ import { ArtistMap } from "./ArtistMap";
 import { Dig } from "./Dig";
 import { Preview, type Match } from "./Preview";
 import { Songs, type Ref } from "./Songs";
+import { SongRail } from "./SongRail";
+import { SourceBar, useSrcs } from "./SourceBar";
+import type { Src } from "@/lib/srcs";
 import { suggest, useForYou, usePages, usePreview, type Fact, type Page } from "./useExplore";
 import "./explore.css";
 
@@ -52,6 +55,9 @@ export default function ExploreView({ engine, active, asked, onLibrary, onOpenSe
     const first = setTimeout(() => { look(); setLib(loadLibrary()); }, 0), id = setInterval(look, 1000);
     return () => { clearTimeout(first); clearInterval(id); };
   }, [active, engine]);
+  const [srcs, flipSrc] = useSrcs();
+  // another source: what is shown is asked again
+  const flip = (k: Src) => { if (srcs[k] && Object.values(srcs).filter(Boolean).length < 2) { say("Garde au moins une source allumée."); return; } flipSrc(k); if (page?.op === "find" || (page?.op === "versions" && k === "youtube")) void go(page.op, page.q, page.title); };
   const search = useCallback((raw: string) => {
     const q = raw.trim(); if (!q) return;
     setTyping(false); setIdeas([]); setIdea(-1); setShow("all");
@@ -111,12 +117,13 @@ export default function ExploreView({ engine, active, asked, onLibrary, onOpenSe
   const body = (p: Page) => {
     if (p.op === "find") {
       const f = p.data, counts: Record<Show, number> = { all: 1, tracks: f.tracks.length, artists: f.artists.length, albums: f.albums.length, playlists: f.playlists.length }, on = (k: Show) => counts[k] > 0 && (show === "all" || show === k);
-      if (!f.tracks.length && !f.artists.length && !f.albums.length && !f.playlists.length) return <p className="xp-empty">Rien trouvé pour « {p.q} ». Essaie avec moins de mots.</p>;
+      if (!f.tracks.length && !f.videos?.length && !f.artists.length && !f.albums.length && !f.playlists.length) return <p className="xp-empty">Rien trouvé pour « {p.q} ». Essaie avec moins de mots.</p>;
       return <>
         <div className="xp-tools" role="group" aria-label="Montrer">{SHOW.map(([k, n]) => <button key={k} type="button" className="hw-btn xp-btn" aria-pressed={show === k} disabled={!counts[k]} onClick={() => setShow(k)}>{n}</button>)}</div>
         {on("artists") && <section><h3>Artistes</h3>{people(show === "all" ? f.artists.slice(0, 6) : f.artists)}</section>}
         {on("playlists") && STYLES.some((s) => s.q === p.q) && show === "all" && <section><h3>Playlists</h3>{lists(f.playlists.slice(0, 6))}</section>}
         {on("tracks") && songs(f.tracks, p.q)}
+        {srcs.youtube && !!f.videos?.length && (show === "all" || show === "tracks") && <section className="xp-videos"><h3>Vidéos YouTube</h3>{songs(f.videos, `v ${p.q}`)}</section>}
         {on("albums") && <section><h3>Albums</h3>{lists(show === "all" ? f.albums.slice(0, 6) : f.albums)}</section>}
         {on("playlists") && (show !== "all" || !STYLES.some((s) => s.q === p.q)) && <section><h3>Playlists</h3>{lists(show === "all" ? f.playlists.slice(0, 6) : f.playlists)}</section>}
       </>;
@@ -166,6 +173,8 @@ export default function ExploreView({ engine, active, asked, onLibrary, onOpenSe
         {typing && ideas.length > 0 && <ul id="xp-ideas" role="listbox">{ideas.map((x, i) => <li key={x} id={`xp-idea-${i}`} role="option" aria-selected={i === idea} onPointerDown={(e) => { e.preventDefault(); search(x); }}>{x}</li>)}</ul>}
       </form>
 
+      <SourceBar srcs={srcs} onFlip={flip} counts={page?.op === "find" ? { spotdl: page.data.tracks.filter((t) => t.from !== "spotify").length, spotify: page.data.tracks.filter((t) => t.from === "spotify" || t.from === "both").length, youtube: page.data.videos?.length } : undefined} />
+
       <div className="xp-kinds" role="group" aria-label="Autres versions">
         <span>Autres versions</span>
         {tabs && <button type="button" className="hw-btn xp-btn" aria-pressed={!seenKind} onClick={() => setKind(null)}>Toutes <small>{tabs.length}</small></button>}
@@ -185,10 +194,8 @@ export default function ExploreView({ engine, active, asked, onLibrary, onOpenSe
       <div className="xp-cols">
         <main>{page ? body(page) : <>
           {found.seeds && <section className="xp-you" aria-busy={found.busy}>
-            <div className="xp-tools"><h3>Pour toi <small>d&apos;après ce que tu écoutes, et que tu n&apos;as pas encore</small></h3><button type="button" className="hw-btn xp-btn" disabled={found.busy} onClick={found.again}>Autre tirage</button>{finds.length > 0 && <button type="button" className="hw-btn xp-btn" onClick={() => void go("mix", found.seeds, "Pour toi")}>Voir les {finds.length} titres</button>}</div>
-            {found.error ? <p className="xp-empty">{found.error}</p> : <div className="xp-finds">
-              {found.busy ? Array.from({ length: 7 }, (_, i) => <i key={i} aria-hidden />) : finds.slice(0, 7).map((s) => <button key={s.id} type="button" className="xp-find" data-on={pre.heard?.song.id === s.id ? "" : undefined} onClick={() => pre.toggle(s, finds)} aria-label={`Écouter ${s.title}, ${s.artist}`}><Pic art={s.artwork} name={s.title} px={150} /><b>{s.title}</b><span>{s.artist}</span></button>)}
-            </div>}
+            <div className="xp-tools"><h3>Pour toi <small>d&apos;après ce que tu écoutes, et que tu n&apos;as pas encore</small></h3><button type="button" className="hw-btn xp-btn" disabled={found.busy} onClick={found.again}>Autre tirage</button>{finds.length > 0 && <button type="button" className="hw-btn xp-btn" onClick={() => void go("mix", found.seeds, "Pour toi")}>Tout voir en liste ({finds.length})</button>}</div>
+            {found.error ? <p className="xp-empty">{found.error}</p> : <SongRail songs={finds} busy={found.busy} heardId={pre.heard?.song.id ?? null} label="Titres pour toi" kept={inBasket} askDeck={askDeck} onHear={(s) => pre.toggle(s, finds)} onKeep={keep} onDeck={deck} />}
           </section>}
           <section><h3>Par style</h3><div className="xp-styles">{STYLES.map((s) => <button key={s.q} type="button" style={{ "--h": s.hue } as CSSProperties} onClick={() => { setShow("all"); void go("find", s.q, s.name); }}>{s.name}</button>)}</div></section>
           {recent.length > 0 && <section><h3>Reprendre</h3><div className="xp-tools">{recent.map((r) => <button key={r.op + r.q} type="button" className="hw-btn xp-btn" onClick={() => void go(r.op, r.q, r.title)}>{r.title}</button>)}</div></section>}

@@ -1,4 +1,5 @@
 "use client";
+import { Glyph } from "./Icons";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LAMP } from "@/lib/lamp";
 import { SourcePick, useSongSource } from "@/components/SourcePick";
@@ -674,7 +675,7 @@ export function VoiceExtractor() {
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-3">
                   <button onClick={togglePlay} className={`hw-btn px-4 ${playing ? "hw-btn-on" : ""}`} aria-pressed={playing}>
-                    {playing ? "❚❚ Pause" : "Lecture"}
+                    {playing ? <><Glyph k="pause" /> Pause</> : "Lecture"}
                   </button>
                   <span className="font-mono text-[10px]" style={{ color: "var(--sk-soft)" }}>
                     {fmtTime(position)} / {fmtTime(duration)}

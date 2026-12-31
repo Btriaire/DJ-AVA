@@ -39,7 +39,7 @@ export function RadioHero(p: RadioHeroProps) {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="hw-cap">Radio-AVA</span>
-            <h1 className="truncate text-base font-black text-white sm:text-lg" title={p.name}>
+            <h1 className="page-title truncate text-white" title={p.name}>
               {p.name}
             </h1>
           </div>

@@ -1,0 +1,621 @@
+@layer components {
+  .df-linn {
+    --len: 96px;
+    --ink: oklch(0.14 0.012 70);
+    --cream: oklch(0.94 0.025 90);
+    --métal: oklch(0.25 0.012 75);
+    --métal-hi: oklch(0.56 0.02 82);
+    --vert: oklch(0.86 0.16 145);
+    --vert-profond: oklch(0.19 0.055 145);
+    --rouge: oklch(0.43 0.19 28);
+    width: min(1180px, 100%);
+    height: 430px;
+    min-height: 330px;
+    max-height: 460px;
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr) 52px;
+    padding: 10px 14px;
+    box-sizing: border-box;
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    border-radius: 22px;
+    background:
+      radial-gradient(120% 100% at 50% 0%, oklch(0.24 0.015 75 / .8), oklch(0.08 0.01 70 / .95)),
+      oklch(0.10 0.01 70);
+    box-shadow: 0 22px 34px oklch(0.05 0.01 70 / .65);
+    font-family: ui-sans-serif, system-ui, Arial, sans-serif;
+    color: var(--cream);
+  }
+
+  .df-linn,
+  .df-linn * {
+    box-sizing: border-box;
+  }
+
+  .df-linn .linn-cheek {
+    min-width: 0;
+    position: relative;
+    overflow: hidden;
+    border-radius: 14px;
+    background-image: url("/faders/bois.webp");
+    background-color: oklch(0.47 0.085 52);
+    background-size: 520px auto;
+    background-repeat: repeat;
+    background-blend-mode: multiply;
+    box-shadow:
+      inset 0 0 0 1px oklch(0.18 0.04 45 / .8),
+      inset 0 8px 14px oklch(0.95 0.04 80 / .12),
+      inset 0 -12px 18px oklch(0.10 0.02 45 / .55),
+      0 6px 12px oklch(0.04 0.01 70 / .55);
+  }
+
+  .df-linn .linn-cheek::before,
+  .df-linn .linn-cheek::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    width: 10px;
+    height: 10px;
+    margin-left: -5px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, oklch(0.72 0.03 80), oklch(0.24 0.02 70) 58%, oklch(0.10 0.01 60) 100%);
+    box-shadow:
+      inset 0 1px 1px oklch(0.95 0.02 85 / .35),
+      0 1px 2px oklch(0.02 0.01 50 / .8);
+  }
+
+  .df-linn .linn-cheek::before {
+    top: 16px;
+  }
+
+  .df-linn .linn-cheek::after {
+    bottom: 16px;
+  }
+
+  .df-linn .linn-panel {
+    grid-column: 2;
+    display: grid;
+    grid-template-rows: 154px minmax(0, 1fr) 80px;
+    gap: 8px;
+    min-width: 0;
+    min-height: 0;
+    padding: 10px 12px 12px;
+    position: relative;
+    border-radius: 16px;
+    background-image:
+      linear-gradient(180deg, oklch(0.31 0.012 78 / .98), oklch(0.18 0.012 70 / .98)),
+      url("/faders/peinture.webp");
+    background-size: auto, 100px 100px;
+    background-blend-mode: normal, soft-light;
+    box-shadow:
+      inset 0 2px 0 oklch(0.62 0.02 82 / .32),
+      inset 0 -10px 18px oklch(0.06 0.01 70 / .72),
+      inset 0 0 0 1px oklch(0.10 0.01 70 / .85),
+      0 10px 20px oklch(0.03 0.01 70 / .68);
+    transform: perspective(1400px) rotateX(1.6deg);
+    transform-origin: 50% 100%;
+  }
+
+  .df-linn .linn-panel::before,
+  .df-linn .linn-panel::after {
+    content: "";
+    position: absolute;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, oklch(0.74 0.02 82), oklch(0.28 0.015 72) 60%, oklch(0.08 0.01 65) 100%);
+    box-shadow:
+      inset 0 1px 1px oklch(0.96 0.02 88 / .38),
+      0 1px 2px oklch(0.01 0.01 70 / .85);
+  }
+
+  .df-linn .linn-panel::before {
+    top: 6px;
+    left: 7px;
+  }
+
+  .df-linn .linn-panel::after {
+    right: 7px;
+    bottom: 6px;
+  }
+
+  .df-linn .linn-top {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr)) 0.95fr;
+    gap: 6px;
+    min-width: 0;
+    min-height: 0;
+    align-items: stretch;
+  }
+
+  .df-linn .linn-strip {
+    min-width: 0;
+    min-height: 0;
+    display: grid;
+    grid-template-rows: 42px 96px 12px;
+    align-items: center;
+    justify-items: center;
+    padding: 2px 2px 0;
+    border-radius: 8px;
+    background: linear-gradient(180deg, oklch(0.28 0.012 78 / .55), oklch(0.14 0.01 70 / .38));
+    box-shadow:
+      inset 0 1px 0 oklch(0.62 0.02 82 / .18),
+      inset 0 -2px 4px oklch(0.04 0.01 70 / .45);
+  }
+
+  .df-linn .linn-main-strip {
+    background: linear-gradient(180deg, oklch(0.30 0.012 78 / .62), oklch(0.12 0.01 70 / .46));
+  }
+
+  .df-linn .linn-knobs {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    width: 100%;
+    height: 42px;
+    min-width: 0;
+    overflow: visible;
+  }
+
+  .df-linn .linn-pan,
+  .df-linn .linn-tune {
+    flex: 0 0 auto;
+  }
+
+  .df-linn .linn-voice-num,
+  .df-linn .linn-main-label {
+    font-size: 10.5px;
+    line-height: 1;
+    font-weight: 800;
+    letter-spacing: .06em;
+    color: oklch(0.86 0.025 88);
+    text-shadow: 0 1px 1px oklch(0.04 0.01 70 / .8);
+  }
+
+  .df-linn .linn-fader,
+  .df-linn .linn-main-fader {
+    width: 100%;
+    height: 96px;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .df-linn .linn-fader input,
+  .df-linn .linn-main-fader input {
+    --cap: url("/faders/noir-v-s.webp");
+    height: var(--len);
+    width: 24px;
+    margin: 0;
+    accent-color: oklch(0.60 0.16 45);
+  }
+
+  .df-linn .df-btn {
+    min-height: 28px;
+    padding: 4px 6px;
+    border: 1px solid oklch(0.08 0.01 70);
+    border-radius: 6px;
+    background-color: oklch(0.22 0.012 72);
+    background-image: url("/faders/touche-noire.webp");
+    background-size: 100% 100%;
+    color: oklch(0.95 0.02 90);
+    font-family: inherit;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: .06em;
+    line-height: 1;
+    text-transform: uppercase;
+    cursor: pointer;
+    box-shadow:
+      inset 0 1px 0 oklch(0.72 0.02 82 / .28),
+      inset 0 -2px 4px oklch(0.02 0.01 70 / .6),
+      0 2px 3px oklch(0.02 0.01 70 / .6);
+    transition: filter .08s ease, transform .08s ease, box-shadow .08s ease;
+  }
+
+  .df-linn .df-btn:hover {
+    filter: brightness(1.12);
+  }
+
+  .df-linn .df-btn:active {
+    transform: translateY(1px);
+    filter: brightness(.96);
+  }
+
+  .df-linn .df-btn[aria-pressed="true"] {
+    background-image: url("/faders/touche-jaune.webp");
+    background-color: oklch(0.74 0.14 92);
+    color: oklch(0.15 0.015 65);
+    box-shadow:
+      inset 0 2px 7px oklch(0.12 0.02 60 / .55),
+      0 0 0 2px oklch(0.86 0.15 96 / .55),
+      0 0 12px oklch(0.78 0.16 96 / .25);
+    text-shadow: 0 1px 0 oklch(0.96 0.02 95 / .45);
+  }
+
+  .df-linn .linn-run {
+    grid-column: 1 / 3;
+    background-image: url("/faders/touche-rouge.webp");
+    background-color: var(--rouge);
+    color: oklch(0.98 0.015 90);
+    font-size: 11px;
+    letter-spacing: .1em;
+    box-shadow:
+      inset 0 1px 0 oklch(0.88 0.06 55 / .32),
+      inset 0 -3px 6px oklch(0.12 0.03 25 / .7),
+      0 0 12px oklch(0.52 0.2 28 / .25),
+      0 3px 4px oklch(0.02 0.01 70 / .7);
+    text-shadow: 0 1px 2px oklch(0.10 0.03 25 / .8);
+  }
+
+  .df-linn .linn-run[aria-pressed="true"] {
+    background-image: url("/faders/touche-rouge.webp");
+    background-color: oklch(0.55 0.21 28);
+    color: oklch(0.99 0.01 90);
+    box-shadow:
+      inset 0 2px 7px oklch(0.10 0.03 25 / .55),
+      0 0 0 2px oklch(0.88 0.10 45 / .7),
+      0 0 18px oklch(0.62 0.22 28 / .45);
+  }
+
+  .df-linn .linn-mid {
+    display: grid;
+    grid-template-columns: 152px minmax(0, 1fr) 230px;
+    gap: 10px;
+    min-width: 0;
+    min-height: 0;
+    align-items: stretch;
+  }
+
+  .df-linn .linn-controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 42px 28px minmax(0, 1fr);
+    gap: 6px;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .df-linn .linn-fill,
+  .df-linn .linn-clear {
+    min-width: 0;
+  }
+
+  .df-linn .linn-pats {
+    grid-column: 1 / 3;
+  }
+
+  .df-linn .df-pats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    min-height: 0;
+    align-content: start;
+  }
+
+  .df-linn .df-pats .df-btn {
+    min-height: 28px;
+    padding: 2px 3px;
+    font-size: 10.5px;
+  }
+
+  .df-linn .linn-pads {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .df-linn .df-pad {
+    min-height: 44px;
+    min-width: 0;
+    padding: 4px;
+    border: 1px solid oklch(0.38 0.02 82);
+    border-radius: 8px;
+    background-color: oklch(0.78 0.02 88);
+    background-image: url("/faders/touche-grise.webp");
+    background-size: 100% 100%;
+    background-position: center;
+    background-repeat: no-repeat;
+    color: oklch(0.16 0.012 65);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 900;
+    letter-spacing: .07em;
+    line-height: 1.05;
+    text-align: center;
+    text-shadow: 0 1px 0 oklch(0.97 0.02 92 / .55);
+    cursor: pointer;
+    box-shadow:
+      inset 0 1px 0 oklch(0.98 0.01 90 / .45),
+      inset 0 -3px 6px oklch(0.25 0.02 75 / .38),
+      0 4px 6px oklch(0.02 0.01 70 / .58);
+    transition: transform .06s ease, filter .06s ease, box-shadow .06s ease;
+  }
+
+  .df-linn .df-pad:hover {
+    filter: brightness(1.05);
+  }
+
+  .df-linn .df-pad:active {
+    transform: translateY(1px);
+    filter: brightness(.94);
+  }
+
+  .df-linn .df-pad[aria-pressed="true"] {
+    filter: brightness(1.1);
+    box-shadow:
+      inset 0 3px 9px oklch(0.18 0.02 70 / .55),
+      0 0 0 2px oklch(0.88 0.16 96 / .8),
+      0 0 14px oklch(0.78 0.16 145 / .3);
+  }
+
+  .df-linn .linn-display {
+    display: grid;
+    grid-template-rows: 88px minmax(0, 1fr);
+    gap: 8px;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .df-linn .linn-screen {
+    position: relative;
+    display: grid;
+    grid-template-rows: auto auto auto 1fr;
+    gap: 2px;
+    padding: 7px 9px;
+    min-height: 0;
+    border-radius: 8px;
+    border: 2px solid oklch(0.10 0.03 145);
+    background: radial-gradient(90% 100% at 50% 0%, oklch(0.45 0.13 145), oklch(0.16 0.055 145) 74%, oklch(0.10 0.035 145));
+    color: var(--vert);
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 1.12;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    text-shadow: 0 0 6px oklch(0.82 0.18 145 / .55);
+    box-shadow:
+      inset 0 0 16px oklch(0.02 0.02 145 / .9),
+      inset 0 0 0 1px oklch(0.64 0.15 145 / .22),
+      0 0 12px oklch(0.52 0.16 145 / .22);
+    overflow: hidden;
+  }
+
+  .df-linn .linn-screen::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: repeating-linear-gradient(0deg, oklch(0.04 0.01 145 / .18) 0 1px, transparent 1px 3px);
+    mix-blend-mode: multiply;
+  }
+
+  .df-linn .linn-screen-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  .df-linn .linn-screen-row span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .df-linn .linn-matrix {
+    width: 100%;
+    height: 22px;
+    min-height: 0;
+    color: oklch(0.88 0.17 145);
+    fill: currentColor;
+    filter: drop-shadow(0 0 4px oklch(0.82 0.18 145 / .55));
+  }
+
+  .df-linn .df-matrix {
+    fill: currentColor;
+  }
+
+  .df-linn .linn-tempo-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    gap: 6px;
+    min-width: 0;
+    min-height: 0;
+    padding: 2px 4px;
+    border-radius: 8px;
+    background: linear-gradient(180deg, oklch(0.25 0.012 78 / .85), oklch(0.15 0.01 70 / .9));
+    box-shadow:
+      inset 0 1px 0 oklch(0.66 0.02 82 / .18),
+      inset 0 -3px 7px oklch(0.04 0.01 70 / .55);
+  }
+
+  .df-linn .linn-tempo,
+  .df-linn .linn-swing {
+    flex: 0 0 auto;
+  }
+
+  .df-linn .linn-bottom {
+    display: grid;
+    grid-template-rows: 28px minmax(0, 1fr);
+    gap: 4px;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .df-linn .linn-pick-row {
+    display: grid;
+    grid-template-columns: 54px repeat(8, minmax(0, 1fr));
+    gap: 4px;
+    align-items: stretch;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .df-linn .linn-mini-label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: .06em;
+    color: oklch(0.86 0.025 88);
+    text-shadow: 0 1px 1px oklch(0.03 0.01 70 / .8);
+  }
+
+  .df-linn .linn-pick {
+    min-width: 0;
+    min-height: 28px;
+    padding: 2px 3px;
+  }
+
+  .df-linn .linn-steps,
+  .df-linn .df-steps {
+    display: grid;
+    grid-template-columns: repeat(16, minmax(0, 1fr));
+    gap: 4px;
+    min-width: 0;
+    min-height: 0;
+    align-items: stretch;
+  }
+
+  .df-linn .df-step {
+    position: relative;
+    min-width: 0;
+    min-height: 28px;
+    padding: 0;
+    border: 1px solid oklch(0.06 0.01 70);
+    border-radius: 4px;
+    background-color: oklch(0.16 0.012 72);
+    background-image: url("/faders/touche-noire.webp");
+    background-size: 100% 100%;
+    color: oklch(0.90 0.02 88);
+    font-family: inherit;
+    font-size: 10.5px;
+    font-weight: 800;
+    line-height: 1;
+    cursor: pointer;
+    box-shadow:
+      inset 0 1px 0 oklch(0.62 0.02 82 / .2),
+      inset 0 -2px 4px oklch(0.01 0.01 70 / .7),
+      0 2px 3px oklch(0.02 0.01 70 / .6);
+  }
+
+  .df-linn .df-step[data-l="0"] {
+    color: oklch(0.62 0.02 85);
+  }
+
+  .df-linn .df-step i {
+    position: absolute;
+    top: 5px;
+    left: 50%;
+    width: 6px;
+    height: 6px;
+    margin-left: -3px;
+    border-radius: 50%;
+    background: oklch(0.28 0.02 82);
+    box-shadow:
+      inset 0 1px 1px oklch(0.04 0.01 70 / .9),
+      0 0 0 1px oklch(0.05 0.01 70 / .8);
+  }
+
+  .df-linn .df-step[data-l="1"] i {
+    background: oklch(0.56 0.12 145);
+  }
+
+  .df-linn .df-step[data-l="2"] i {
+    background: oklch(0.72 0.15 130);
+  }
+
+  .df-linn .df-step[data-l="3"] i {
+    background: oklch(0.86 0.18 145);
+    box-shadow:
+      0 0 8px oklch(0.82 0.18 145 / .75),
+      0 0 0 1px oklch(0.05 0.01 70 / .8);
+  }
+
+  .df-linn .df-step[data-now] {
+    box-shadow:
+      0 0 0 2px oklch(0.90 0.17 96),
+      0 0 12px oklch(0.82 0.18 145 / .6),
+      inset 0 1px 0 oklch(0.72 0.02 82 / .3),
+      inset 0 -2px 4px oklch(0.01 0.01 70 / .7);
+  }
+
+  .df-linn .df-step[data-now] i {
+    background: oklch(0.92 0.19 145);
+    box-shadow:
+      0 0 10px oklch(0.86 0.19 145 / .95),
+      0 0 18px oklch(0.78 0.18 145 / .55),
+      0 0 0 1px oklch(0.08 0.02 145 / .8);
+  }
+
+  .df-linn .df-step span {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 4px;
+    text-align: center;
+    font-size: 10.5px;
+    line-height: 1;
+  }
+
+  @media (max-width: 860px) {
+    .df-linn {
+      --len: 44px;
+      grid-template-columns: 26px minmax(0, 1fr) 26px;
+      height: 460px;
+      padding: 8px;
+    }
+
+    .df-linn .linn-panel {
+      grid-template-rows: 164px minmax(0, 1fr) 76px;
+      padding: 8px;
+    }
+
+    .df-linn .linn-top {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 4px;
+    }
+
+    .df-linn .linn-strip {
+      grid-template-rows: 26px 44px 8px;
+    }
+
+    .df-linn .linn-knobs {
+      height: 26px;
+    }
+
+    .df-linn .linn-knobs > * {
+      transform: scale(.62);
+      transform-origin: center top;
+    }
+
+    .df-linn .linn-fader,
+    .df-linn .linn-main-fader {
+      height: 44px;
+    }
+
+    .df-linn .linn-mid {
+      grid-template-columns: 128px minmax(0, 1fr) 190px;
+      gap: 6px;
+    }
+
+    .df-linn .linn-bottom {
+      grid-template-rows: 28px minmax(0, 1fr);
+    }
+  }
+}
+@layer components {
+  .df-linn { width: 100%; height: 456px; }
+  .df-linn .linn-strip { grid-template-rows: auto 96px auto; row-gap: 4px; }
+}

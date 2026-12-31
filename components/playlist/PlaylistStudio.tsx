@@ -1,5 +1,6 @@
 "use client";
 
+import { Glyph } from "../Icons";
 import { SetArt } from "../prep/SetArt";
 import { SetEditor } from "../prep/SetEditor";
 import { setAccent } from "@/lib/setLook";
@@ -24,6 +25,8 @@ import {
   readTrackDrag,
 } from "@/lib/setDrag";
 import { DECK_COLOR, type Side } from "./types";
+import { SetShelf } from "./SetShelf";
+import type { WishMade } from "./WishMaker";
 import "./playlist.css";
 
 export interface PlaylistStudioProps {
@@ -35,7 +38,8 @@ export interface PlaylistStudioProps {
   journey: JourneyStep[];
   onListFound: (t: AudiusTrack) => string; // files a found track, returns its id
   onListMeta: (songs: { id: string; w: Wanted }[]) => void; // tempo, key and markers read in another DJ software
-  onCreateWith: (name: string, ids: string[]) => void;
+  onWish: (w: WishMade) => string | null; // the new set
+  onCreateWith: (name: string, ids: string[], from?: string, left?: string[]) => void; // from: the collection it comes from, left: the songs of it that were not taken
   onAddFound: (t: AudiusTrack) => void; // a track found by artist, filed in the library and added to the open set
   wizard: ReactNode | null;
 }
@@ -53,6 +57,7 @@ const EXPRESS_MIX = [
 function CompactSetList({
   rail,
   onSelectSet,
+  onRemove,
   onDropIntoSet,
   onDropNewSet,
   categoryFilter,
@@ -62,6 +67,7 @@ function CompactSetList({
 }: {
   rail: SetRailProps;
   onSelectSet: (id: string) => void;
+  onRemove: (id: string) => void;
   onDropIntoSet: (targetSetId: string, e: DragEvent) => void;
   onDropNewSet: (typedName: string, e: DragEvent) => void;
   categoryFilter: CategoryFilter | null;
@@ -244,6 +250,9 @@ function CompactSetList({
                   >
                     <Icon name="play" size={14} />
                   </button>
+                  <button type="button" className="hw-flat shrink-0 p-1" title="Supprimer ce set. Les titres restent dans la bibliothèque." aria-label={`Supprimer « ${p.name} »`} onClick={() => onRemove(p.id)}>
+                    <Icon name="x" size={14} />
+                  </button>
                 </li>
               );
             })}
@@ -287,7 +296,8 @@ function CompactSetList({
   );
 }
 
-export function PlaylistStudio({ decks, rail, detail, library, extras, wizard, onAddFound, onListFound, onListMeta, onCreateWith }: PlaylistStudioProps) {
+export function PlaylistStudio({ decks, rail, detail, library, extras, wizard, onAddFound, onListFound, onListMeta, onCreateWith, onWish }: PlaylistStudioProps) {
+  const [home, setHome] = useState(true); // the shelf of the sets; a click on a set opens it
   const [setMode, setSetMode] = useState<SetMode>("titles");
   const [sourceTab, setSourceTab] = useState<SourceTab>("library");
   const [showLibrary, setShowLibrary] = useState(true);
@@ -298,7 +308,8 @@ export function PlaylistStudio({ decks, rail, detail, library, extras, wizard, o
   const [confirmAction, setConfirmAction] = useState<"clear" | "delete" | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter | null>(null);
   const [overDeckBtn, setOverDeckBtn] = useState<"relay" | Side | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null), [gone, setGone] = useState<string | null>(null), [ask, setAsk] = useState(""), removeSet = (id: string) => { const s = rail.playlists.find((x) => x.id === id); rail.onDelete(id); if (s) setGone(s.name); }; // gone: the set just removed, one click brings it back; ask: what the online search starts with
+  useEffect(() => { if (!gone) return; const t = setTimeout(() => setGone(null), 8000); return () => clearTimeout(t); }, [gone]);
 
   const flash = (msg: string) => {
     setToast(msg);
@@ -447,8 +458,34 @@ export function PlaylistStudio({ decks, rail, detail, library, extras, wizard, o
     />
   );
 
+  const undo = gone && <div role="status" className="sh-gone">« {gone} » est supprimé.<button type="button" className="hw-btn hw-go" onClick={() => { rail.onRestore(0); setGone(null); }}>Annuler</button></div>;
+  if (home && !wizard) return (
+    <div className="prep hw-panel flex flex-1 flex-col gap-3 p-3 sm:p-4">
+      <SetShelf tracks={rail.tracks} playlists={rail.playlists} activeId={rail.activeId} stemReady={rail.stemReady} driving={rail.driving}
+        onOpen={(id) => { handleSetSelect(id); setHome(false); }} onPlay={(id) => { rail.onPlay("relay", id); handleSetSelect(id); setHome(false); }} onCreate={(name, ids, from, left) => { onCreateWith(name, ids, from, left); if (!ids.length) { setSourceTab("search"); setAsk(name); } setHome(false); }}
+        onWish={(w) => { const id = onWish(w); if (id) flash(`« ${w.name} » est dans Mes sets`); return id; }}
+        onPatch={rail.onUpdateSet} onAdd={(id, ids) => { rail.onDropTracks(id, ids); flash(ids.length > 1 ? `${ids.length} titres ajoutés` : "1 titre ajouté"); }} onDuplicate={rail.onDuplicate} onDelete={removeSet} onWizard={rail.onWizard}
+        trash={rail.trash} onRestore={rail.onRestore} onDropInto={handleDropIntoSet} onDropNew={handleDropNewSet} />
+      {undo}
+      {toast && (
+        <div
+          role="status"
+          className="fixed bottom-6 right-6 z-50 max-w-sm rounded-xl px-4 py-2.5 text-xs font-semibold text-neutral-100"
+          style={{
+            background: "var(--sk-group)",
+            border: "1px solid var(--sk-led)",
+            boxShadow: "0 10px 30px rgba(0,0,0,.6)",
+          }}
+        >
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <div className="prep hw-panel flex flex-1 flex-col gap-3 p-3 sm:p-4">
+      <button type="button" className="hw-btn self-start px-4" onClick={() => setHome(true)}>‹ Mes sets</button>
       {/* Unified DJ Set Command Bar: open set summary + immediate deck/relay controls */}
       <header className="pl-topbar hw-panel">
         <div className="flex min-w-0 items-center gap-3">
@@ -488,11 +525,11 @@ export function PlaylistStudio({ decks, rail, detail, library, extras, wizard, o
                   title="Cliquer pour renommer ce set"
                   onClick={() => setRenamingTitle(detail.playlist!.name)}
                 >
-                  <h1 className="truncate text-base font-black text-white sm:text-lg">{detail.playlist.name}</h1>
+                  <h1 className="page-title truncate text-white">{detail.playlist.name}</h1>
                   <Icon name="edit" size={13} className="shrink-0 text-neutral-500 group-hover:text-neutral-200" />
                 </button>
               ) : (
-                <h1 className="truncate text-base font-black text-white sm:text-lg">Aucun set ouvert</h1>
+                <h1 className="page-title truncate text-white">Aucun set ouvert</h1>
               )}
               {/* Compact set switcher on smaller viewports where the sidebar stacks */}
               {rail.playlists.length > 0 && (
@@ -515,7 +552,7 @@ export function PlaylistStudio({ decks, rail, detail, library, extras, wizard, o
             </div>
             <p className="truncate text-xs text-neutral-400 tabular-nums">
               {detail.playlist
-                ? `${setTracks.length} titre(s) · ${fmtDur(totalSec)} · ${bpmRange} · stems ${readyCount}/${setTracks.length}${setTracks.length > 1 ? ` · harmonie ${goodLinks}/${setTracks.length - 1}` : ""}`
+                ? !setTracks.length ? "Ajoute un premier titre : le set rejoindra alors tes sets" : `${setTracks.length} titre(s) · ${fmtDur(totalSec)} · ${bpmRange} · stems ${readyCount}/${setTracks.length}${setTracks.length > 1 ? ` · harmonie ${goodLinks}/${setTracks.length - 1}` : ""}`
                 : "Crée un set à gauche, ajoute des titres à droite, puis lance le relais A↔B."}
             </p>
           </div>
@@ -567,7 +604,7 @@ export function PlaylistStudio({ decks, rail, detail, library, extras, wizard, o
                   title="Charger ce set sur le Deck A (ou glisse n'importe quel titre / set ici)"
                   onClick={() => detail.onPlay("A")}
                 >
-                  ▶ A
+                  <Glyph k="play" /> A
                 </button>
               </span>
               <span
@@ -590,7 +627,7 @@ export function PlaylistStudio({ decks, rail, detail, library, extras, wizard, o
                   title="Charger ce set sur le Deck B (ou glisse n'importe quel titre / set ici)"
                   onClick={() => detail.onPlay("B")}
                 >
-                  ▶ B
+                  <Glyph k="play" /> B
                 </button>
               </span>
             </>
@@ -602,7 +639,7 @@ export function PlaylistStudio({ decks, rail, detail, library, extras, wizard, o
             title="Afficher ou masquer la barre des platines A/B"
             onClick={() => setShowDecks((v) => !v)}
           >
-            Platines {deckActive ? "●" : ""}
+            Platines {deckActive ? <Glyph k="rec" /> : ""}
           </button>
           <button
             type="button"
@@ -662,6 +699,7 @@ export function PlaylistStudio({ decks, rail, detail, library, extras, wizard, o
         <CompactSetList
           rail={rail}
           onSelectSet={handleSetSelect}
+          onRemove={removeSet}
           onDropIntoSet={handleDropIntoSet}
           onDropNewSet={handleDropNewSet}
           categoryFilter={categoryFilter}
@@ -883,7 +921,7 @@ export function PlaylistStudio({ decks, rail, detail, library, extras, wizard, o
                 }}
               />
             )}
-            {sourceTab === "search" && <ArtistSearch setName={detail.playlist?.name ?? null} onAdd={onAddFound} />}
+            {sourceTab === "search" && <ArtistSearch key={ask} start={ask} setName={detail.playlist?.name ?? null} onAdd={onAddFound} />}
             {sourceTab === "import" && listImport}
           </section>
         )}
@@ -897,6 +935,7 @@ export function PlaylistStudio({ decks, rail, detail, library, extras, wizard, o
         </div>
       )}
 
+      {undo}
       {toast && (
         <div
           role="status"

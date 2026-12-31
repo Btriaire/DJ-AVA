@@ -1,0 +1,523 @@
+.ar,
+.ar *,
+.ar *::before,
+.ar *::after,
+.ng,
+.ng *,
+.ng *::before,
+.ng *::after {
+  box-sizing: border-box;
+}
+
+.ar {
+  position: relative;
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+  color: var(--sk-ink);
+  background: var(--sk-front);
+
+  &[data-tool="pen"] .ar-lane,
+  &[data-tool="pen"] .ar-clip {
+    cursor: crosshair;
+  }
+
+  &[data-tool="cut"] .ar-lane,
+  &[data-tool="cut"] .ar-clip {
+    cursor: col-resize;
+  }
+
+  &[data-tool="erase"] .ar-lane,
+  &[data-tool="erase"] .ar-clip {
+    cursor: not-allowed;
+  }
+
+  &[data-tool="mute"] .ar-lane,
+  &[data-tool="mute"] .ar-clip {
+    cursor: cell;
+  }
+}
+
+.ar-sheet { position: relative; background: var(--sk-front); }
+.ar-top { position: sticky; top: 0; z-index: 5; background: var(--sk-group); border-bottom: 1px solid var(--sk-rim); }
+.ar-corner { position: sticky; left: 0; z-index: 2; display: flex; align-items: center; height: 100%; padding: 0 12px; background: var(--sk-group); border-right: 1px solid var(--sk-rim); }
+.ar-ruler { position: absolute; top: 0; left: 236px; overflow: hidden; cursor: pointer; touch-action: none; background: linear-gradient(var(--sk-well) 50%, transparent 50%); }
+.ar-num { position: absolute; bottom: 0; height: 100%; padding: 13px 0 0 5px; border-left: 1px solid var(--sk-rim); color: var(--sk-ink); font-size: 11px; line-height: 16px; font-variant-numeric: tabular-nums; pointer-events: none; user-select: none; }
+
+.ar-cycle {
+  position: absolute;
+  top: 0;
+  height: 11px;
+  min-width: 3px;
+  background: var(--sk-led);
+  border-radius: 0 0 var(--sk-r) var(--sk-r);
+
+  &[data-off] {
+    background: var(--sk-rim);
+  }
+}
+
+.ar-parts { position: absolute; overflow: hidden; }
+.ar-part { position: absolute; top: 1px; height: 21px; padding: 0 6px; overflow: hidden; background: oklch(0.38 0.05 230); border: 1px solid oklch(0.6 0.08 230); border-radius: 2px; color: oklch(0.98 0.01 230); font-size: 11px; font-weight: 700; text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.ar-part:hover { background: oklch(0.44 0.07 230); } .ar-part:focus-visible { outline: 2px solid var(--sk-focus); outline-offset: -2px; }
+.ar-row { display: flex; border-bottom: 1px solid var(--sk-line); }
+.ar-row[data-off] .ar-clip { opacity: 0.45; } .ar-row[data-drop] { box-shadow: inset 0 3px 0 var(--sk-led); }
+.ar-head { position: sticky; left: 0; z-index: 3; flex: none; display: flex; align-items: center; height: 100%; padding-left: 12px; overflow: hidden; background: var(--sk-group); border-right: 1px solid var(--sk-rim); user-select: none; }
+.ar-row[data-on] .ar-head { background: color-mix(in oklab, var(--sk-led) 20%, var(--sk-group)); }
+.ar-foot { position: sticky; left: 0; width: fit-content; max-width: 100%; padding: 10px 12px 40px; }
+.ar-pass { position: absolute; z-index: 1; pointer-events: none; background: color-mix(in oklab, var(--sk-led) 9%, transparent); border: solid var(--sk-led); border-width: 0 1px; }
+
+.ar-grip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  background: oklch(0.72 0.15 var(--h));
+  cursor: grab;
+  touch-action: none;
+}
+
+.ar-lane { position: relative; flex: none; height: 100%; touch-action: none; background-color: var(--sk-front); background-image: linear-gradient(to right, var(--sk-rim) 1px, transparent 1px), linear-gradient(to right, var(--sk-line) 1px, transparent 1px); }
+.ar-row[data-on] .ar-lane { background-color: var(--sk-lane); }
+
+.ar-clip {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  overflow: hidden;
+  border-radius: var(--sk-r);
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  background: oklch(0.36 0.08 var(--h));
+  border: 1px solid oklch(0.62 0.12 var(--h));
+  color: oklch(0.97 0.02 var(--h));
+
+  b.ar-name {
+    display: block;
+    height: 16px;
+    padding: 0 6px;
+    overflow: hidden;
+    background: oklch(0.42 0.1 var(--h));
+    color: oklch(0.97 0.02 var(--h));
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 16px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .ar-graph { position: absolute; inset: 17px 0 0; color: oklch(0.85 0.11 var(--h)); overflow: hidden; pointer-events: none; }
+  .ar-wave { fill: currentColor; stroke: none; }
+  .ar-note { fill: currentColor; stroke: none; }
+  .ar-fade { fill: oklch(0.12 0 0 / 0.55); stroke: none; }
+
+  &[data-mute] {
+    background: var(--sk-group);
+    border-color: var(--sk-rim);
+    color: var(--sk-soft);
+
+    b.ar-name {
+      background: var(--sk-well);
+      color: var(--sk-soft);
+    }
+
+    svg {
+      opacity: 0.4;
+    }
+  }
+
+  &[data-on] {
+    border: 1.5px solid #fff;
+    background: oklch(0.46 0.08 var(--h));
+
+    &[data-mute] {
+      background: var(--sk-group);
+      border-color: #fff;
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--sk-focus);
+    outline-offset: 1px;
+  }
+
+  &:hover > .ar-edge::after,
+  &:focus-within > .ar-edge::after {
+    opacity: 0.95;
+  }
+}
+
+.ar-edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  width: 7px;
+
+  &::after {
+    content: "";
+    position: absolute;
+    background: #fff;
+    opacity: 0;
+    transition: opacity 0.12s ease;
+  }
+
+  &.ar-l {
+    left: 0;
+    cursor: w-resize;
+
+    &::after {
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 1px;
+    }
+  }
+
+  &.ar-r {
+    right: 0;
+    cursor: e-resize;
+
+    &::after {
+      right: 0;
+      top: 0;
+      bottom: 0;
+      width: 1px;
+    }
+  }
+
+  &.ar-o {
+    top: 0;
+    bottom: auto;
+    right: 0;
+    height: 7px;
+    cursor: alias;
+
+    &::after {
+      inset: 0;
+      background:
+        linear-gradient(#fff, #fff) top right / 100% 1px no-repeat,
+        linear-gradient(#fff, #fff) top right / 1px 100% no-repeat;
+    }
+  }
+}
+
+.ar-turn {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 1px dashed var(--sk-warn);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.ar-ghost {
+  position: absolute;
+  border: 1.5px dashed #fff;
+  background: rgb(255 255 255 / 0.2);
+  border-radius: var(--sk-r);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.ar-box {
+  position: absolute;
+  border: 1px solid var(--sk-led);
+  background: color-mix(in oklch, var(--sk-led) 14%, transparent);
+  border-radius: 2px;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.ar-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 4;
+  width: 1px;
+  background: #fff;
+  pointer-events: none;
+
+  &::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-top: 6px solid #fff;
+    border-bottom: 0;
+  }
+}
+
+.ar-menu { position: fixed; z-index: 60; display: grid; width: 280px; max-height: calc(100vh - 16px); padding: 5px; overflow-y: auto; background: var(--sk-front); border: 1px solid var(--sk-rim); border-radius: var(--sk-r); box-shadow: 0 14px 34px oklch(0 0 0 / 0.65); color: var(--sk-ink); outline: none; }
+.ar-menu button { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 28px; padding: 0 9px; background: none; border: 0; border-radius: 2px; color: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.ar-menu button:hover:not(:disabled), .ar-menu button:focus-visible { background: var(--sk-lane); outline: none; box-shadow: inset 2px 0 0 var(--sk-led); }
+.ar-menu button:disabled { color: var(--sk-soft); opacity: 0.6; cursor: default; } .ar-menu [data-danger] { color: oklch(0.82 0.13 25); } .ar-menu kbd { font: inherit; font-size: 12px; color: var(--sk-soft); }
+
+.ng {
+  height: 100%;
+  color: var(--sk-ink);
+  background: var(--sk-front);
+}
+
+.ng-view {
+  height: 100%;
+  overflow: auto;
+  outline: none;
+
+  &:focus-visible {
+    outline: 2px solid var(--sk-focus);
+    outline-offset: -2px;
+  }
+}
+
+.ng-sheet {
+  position: relative;
+  display: grid;
+  grid-template-columns: 64px max-content;
+  grid-template-rows: 24px auto 54px;
+  width: max-content;
+  min-width: 100%;
+  background: var(--sk-front);
+}
+
+.ng-ruler {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  grid-column: 2;
+  grid-row: 1;
+  height: 24px;
+  width: var(--ng-w, calc(var(--beat, 24px) * 64));
+  overflow: hidden;
+  background: var(--sk-group);
+  border-bottom: 1px solid var(--sk-line);
+  color: var(--sk-soft);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+
+  span {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    padding-left: 4px;
+    border-left: 1px solid var(--sk-line);
+    color: var(--sk-soft);
+    font-size: 11px;
+    line-height: 24px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    user-select: none;
+  }
+}
+
+.ng-keys {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  width: 64px;
+  padding-top: 24px;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(
+    to bottom,
+    var(--sk-group) 0 24px,
+    var(--sk-front) 24px
+  );
+  border-right: 1px solid var(--sk-line);
+
+  button {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    width: 100%;
+    height: var(--ng-row, 14px);
+    padding: 0 4px;
+    border: 0;
+    border-bottom: 1px solid color-mix(in oklch, var(--sk-line) 35%, transparent);
+    background: oklch(0.93 0.005 90);
+    color: var(--sk-front);
+    font-size: 10px;
+    line-height: 1;
+    text-align: left;
+    cursor: pointer;
+
+    &[data-black] {
+      width: 70%;
+      background: oklch(0.22 0.01 250);
+      color: var(--sk-ink);
+    }
+
+    &:hover {
+      filter: brightness(1.05);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--sk-focus);
+      outline-offset: -2px;
+    }
+  }
+}
+
+.ng[data-drums] .ng-keys button {
+  width: 100%;
+  background: var(--sk-group);
+  color: var(--sk-ink);
+  font-size: 11px;
+
+  &[data-black] {
+    width: 100%;
+    background: var(--sk-group);
+    color: var(--sk-ink);
+  }
+}
+
+.ng-area {
+  position: relative;
+  grid-column: 2;
+  grid-row: 2;
+  width: var(--ng-w, calc(var(--beat, 24px) * 64));
+  background-color: var(--sk-front);
+  background-image:
+    linear-gradient(to right, var(--sk-line) 1px, transparent 1px),
+    linear-gradient(
+      to right,
+      color-mix(in oklch, var(--sk-line) 45%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to right,
+      color-mix(in oklch, var(--sk-line) 18%, transparent) 1px,
+      transparent 1px
+    );
+  background-size:
+    calc(4 * var(--beat, 24px)) 100%,
+    var(--beat, 24px) 100%,
+    calc(var(--beat, 24px) / 4) 100%;
+  background-position: 0 0;
+}
+
+.ng-row {
+  position: relative;
+  height: var(--ng-row, 14px);
+  border-bottom: 1px solid color-mix(in oklch, var(--sk-line) 30%, transparent);
+
+  &[data-black] {
+    background-color: var(--sk-well);
+  }
+
+  &[data-out] {
+    background-image: repeating-linear-gradient(
+      135deg,
+      color-mix(in oklch, var(--sk-line) 22%, transparent) 0 1px,
+      transparent 1px 6px
+    );
+  }
+}
+
+.ng-note {
+  position: absolute;
+  margin: 0;
+  min-height: 0;
+  border-radius: 2px;
+  background: oklch(calc(0.55 + 0.3 * var(--v, 0.5)) 0.14 var(--h));
+  border: 1px solid oklch(0.28 0.06 var(--h));
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+
+  &[data-on] {
+    border-color: #fff;
+    background: oklch(calc(0.62 + 0.3 * var(--v, 0.5)) 0.14 var(--h));
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--sk-focus);
+    outline-offset: 1px;
+    z-index: 2;
+  }
+}
+
+.ng-ghost {
+  position: absolute;
+  border-radius: 2px;
+  background: oklch(0.6 0.06 var(--h) / 0.35);
+  pointer-events: none;
+}
+
+.ng-box {
+  position: absolute;
+  z-index: 3;
+  border: 1px solid var(--sk-led);
+  background: color-mix(in oklch, var(--sk-led) 14%, transparent);
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.ng-line {
+  position: absolute;
+  z-index: 4;
+  width: 1px;
+  background: #fff;
+  pointer-events: none;
+
+  &::before {
+    content: "";
+    position: absolute;
+    top: -3px;
+    left: 50%;
+    width: 7px;
+    height: 7px;
+    transform: translateX(-50%);
+    border-radius: 50%;
+    background: #fff;
+  }
+}
+
+.ng-vel {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  grid-column: 2;
+  grid-row: 3;
+  height: 54px;
+  overflow: hidden;
+  background: var(--sk-well);
+  border-top: 1px solid var(--sk-line);
+}
+
+.ng-bar {
+  position: absolute;
+  bottom: 0;
+  width: 5px;
+  background: var(--sk-led);
+  border-radius: 2px 2px 0 0;
+
+  &[data-on] {
+    background: #fff;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ar-edge::after,
+  .ar-part button,
+  .ar-menu button,
+  .ar-menu .ar-item {
+    transition: none;
+  }
+
+  .ar-view,
+  .ng-view {
+    scroll-behavior: auto;
+  }
+}
+.ar-chords { position: absolute; left: 0; right: 0; background: var(--sk-group); border-top: 1px solid var(--sk-line); }

@@ -1,9 +1,14 @@
 "use client";
 // The tracks of AVA Music Studio on their ruler: Logic Pro-style track selection, live Strip badges, interactive Volume Automation lane (A), and yellow cycle passage.
+import { Menu } from "./Menu";
+import type { RoleId } from "@/lib/studioCompose";
+import type { Hit } from "@/lib/audio/vstDrumCore";
 import { useEffect, useMemo, useRef, type CSSProperties, type PointerEvent } from "react";
+import { askText } from "@/lib/ask";
 import { marks, snap } from "@/lib/studioSong";
 import { CHANNELS, type Rack } from "@/lib/studioRack";
 import type { Roll } from "@/lib/studioRoll";
+import type { Layer } from "@/lib/studioVstRender";
 import type { StudioMarker } from "@/lib/studioMaster";
 import { evalAutomation, type AutoPoint, type ChannelStrip } from "@/lib/studioStrip";
 
@@ -26,6 +31,9 @@ export interface Track {
   rack?: Rack;
   roll?: Roll;
   strip?: ChannelStrip;
+  role?: RoleId; // its place in the band (« Composer »)
+  hits?: Hit[]; // a drum part read in a MIDI file
+  layer?: Layer; // an instrument that plays with the song: its sound can be changed later
 }
 
 const KIND_TAG: Record<TrackKind, string> = {
@@ -225,10 +233,10 @@ export function StudioTimeline({
                     {KIND_TAG[tk]}
                   </span>
                   <strong
-                    title={`${t.name} — cliquer pour Smart Controls, double-cliquer pour renommer`}
-                    onDoubleClick={(e) => {
+                    title={`${t.name} — cliquer pour ses réglages, double-cliquer pour renommer`}
+                    onDoubleClick={async (e) => {
                       e.stopPropagation();
-                      const next = window.prompt("Nouveau nom de la piste :", t.name);
+                      const next = await askText("Nouveau nom de la piste", t.name);
                       if (next && next.trim()) onTrack(t.id, { name: next.trim().slice(0, 48) });
                     }}
                   >
@@ -248,13 +256,15 @@ export function StudioTimeline({
               <span className="lg-ms" onClick={(e) => e.stopPropagation()}>
                 <button type="button" className="hw-btn" aria-pressed={t.mute} aria-label={`Couper ${t.name}`} title="Couper le son" onClick={() => onTrack(t.id, { mute: !t.mute })}>M</button>
                 <button type="button" className="hw-btn" aria-pressed={t.solo} aria-label={`Isoler ${t.name}`} title="Écouter seule" onClick={() => onTrack(t.id, { solo: !t.solo })}>S</button>
-                <button type="button" className="hw-btn lg-redo" aria-pressed={t.redo} aria-label={`Refaire ${t.name}`} title="À refaire dans un autre style" onClick={() => onTrack(t.id, { redo: !t.redo })}>R</button>
-                <button type="button" className="hw-btn" aria-pressed={!!t.locked} aria-label={`Verrouiller ${t.name}`} title="Verrouiller / Geler la piste (empêche les déplacements)" onClick={() => onTrack(t.id, { locked: !t.locked })}>L</button>
-                {onSplit && !t.locked && <button type="button" className="hw-btn" aria-label={`Scinder ${t.name} à la tête`} title="Scinder à la tête de lecture (touche T)" onClick={() => onSplit(t.id)}>|</button>}
-                {(t.roll || t.rack) && <button type="button" className="hw-btn" aria-label={`Changer le motif de ${t.name}`} title="Changer le motif, en bas" onClick={() => onPattern(t)}>N</button>}
-                {t.free && onDuplicate && <button type="button" className="hw-btn" aria-label={`Dupliquer ${t.name}`} title="Dupliquer cette piste à la suite" onClick={() => onDuplicate(t)}>D</button>}
-                {t.free && !t.locked && onTileLoop && <button type="button" className="hw-btn" aria-label={`Boucler ${t.name} sur tout le morceau`} title="Boucler cette piste sur toute la durée du morceau" onClick={() => onTileLoop(t)}>∞</button>}
-                {t.free && !t.locked && <button type="button" className="hw-btn" aria-label={`Retirer ${t.name}`} title="Retirer la piste" onClick={() => onRemove(t.id)}>×</button>}
+                {(t.roll || t.rack) && <button type="button" className="hw-btn" aria-label={`Changer le motif de ${t.name}`} title="Changer le motif, en bas" onClick={() => onPattern(t)}>Notes</button>}
+                <Menu label="Plus" name="lg-track" title="Refaire, verrouiller, scinder, dupliquer, retirer">
+                <button type="button" className="hw-btn lg-redo" aria-pressed={t.redo} aria-label={`Refaire ${t.name}`} title="À refaire dans un autre style" onClick={() => onTrack(t.id, { redo: !t.redo })}>À refaire dans un autre style</button>
+                <button type="button" className="hw-btn" aria-pressed={!!t.locked} aria-label={`Verrouiller ${t.name}`} title="Verrouiller / Geler la piste (empêche les déplacements)" onClick={() => onTrack(t.id, { locked: !t.locked })}>Verrouiller</button>
+                {onSplit && !t.locked && <button type="button" className="hw-btn" aria-label={`Scinder ${t.name} à la tête`} title="Scinder à la tête de lecture (touche T)" onClick={() => onSplit(t.id)}>Scinder à la tête</button>}
+                {t.free && onDuplicate && <button type="button" className="hw-btn" aria-label={`Dupliquer ${t.name}`} title="Dupliquer cette piste à la suite" onClick={() => onDuplicate(t)}>Dupliquer à la suite</button>}
+                {t.free && !t.locked && onTileLoop && <button type="button" className="hw-btn" aria-label={`Boucler ${t.name} sur tout le morceau`} title="Boucler cette piste sur toute la durée du morceau" onClick={() => onTileLoop(t)}>Répéter jusqu&apos;à la fin</button>}
+                {t.free && !t.locked && <button type="button" className="hw-btn" aria-label={`Retirer ${t.name}`} title="Retirer la piste" onClick={() => onRemove(t.id)}>Retirer</button>}
+                </Menu>
               </span>
               <input type="range" min={0} max={1.5} step={0.01} value={t.gain} aria-label={`Volume ${t.name}`} onClick={(e) => e.stopPropagation()} onChange={(e) => onTrack(t.id, { gain: +e.target.value })} onDoubleClick={() => onTrack(t.id, { gain: 1 })} />
             </div>
@@ -298,7 +308,7 @@ export function StudioTimeline({
               {...(showAuto ? {} : lane)}
               onClick={() => onSelect?.(t.id)}
             >
-              <Region t={t} total={total} bpm={bpm} showAuto={showAuto} onMove={(start) => onTrack(t.id, { start })} onNotes={() => { if (t.roll || t.rack) onPattern(t); }} />
+              <Region t={t} total={total} bpm={bpm} showAuto={showAuto} onMove={(start) => onTrack(t.id, { start })} onNotes={() => { if (t.roll || t.rack || t.layer) onPattern(t); }} />
               {showAuto && onAutomation && (
                 <AutoOverlay track={t} total={total} onChange={(pts) => onAutomation(t.id, pts)} />
               )}

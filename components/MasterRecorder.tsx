@@ -1,4 +1,5 @@
 "use client";
+import { Glyph } from "./Icons";
 import { useEffect, useRef, useState } from "react";
 import type { DJEngine } from "@/lib/audio/engine";
 
@@ -74,7 +75,7 @@ export function MasterRecorder({ engine }: { engine: DJEngine }) {
         style={{ ["--led" as string]: "var(--sk-bad)" }}
         title={recording ? "Arrêter et télécharger l'enregistrement du set" : "Enregistrer la sortie master (le set complet) et le télécharger à l'arrêt"}
       >
-        {recording ? `■ Stop ${fmt(elapsed)}` : "● REC"}
+        {recording ? <><Glyph k="stop" /> Stop {fmt(elapsed)}</> : <><Glyph k="rec" /> REC</>}
       </button>
       {err && <span className="text-[10px] font-bold text-bad">{err}</span>}
     </div>

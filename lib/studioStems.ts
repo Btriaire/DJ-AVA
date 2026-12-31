@@ -17,6 +17,12 @@ export async function findStems(song: Song): Promise<StemsReady[]> {
   try { return (await fetch(`/api/stems/status?find=${all.join()}`).then((r) => r.json())).found ?? []; } catch { return []; }
 }
 
+// what the ears of DJSynth wrote down for these stems: their notes, or the line of the voice. Read once and for all when they never were.
+export async function stemList(s: StemsReady, list: "notes" | "pitch") {
+  const get = async (more: string) => (await (await fetch(`/api/stems/${list}?hash=${s.hash}&model=${s.model}${s.qs}${more}`)).json())[list];
+  return (await get("&read=1")) ?? (await get(""));
+}
+
 // where `b` lies in `a`, in samples, at most `reach` away from `guess`, and how alike they are there (1: the same). Compared on `n` samples of b.
 export function align(a: Float32Array, b: Float32Array, guess: number, reach: number, n: number): { lag: number; like: number } {
   let from = 0, best = -1;

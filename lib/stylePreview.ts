@@ -124,6 +124,8 @@ export class StylePreviewPlayer {
     return this.ctx;
   }
 
+  private rest(): void { if (!this.playingKey) void this.ctx?.suspend(); } // nothing plays: the sound card is given back
+
   current(): string | null {
     return this.playingKey;
   }
@@ -145,6 +147,7 @@ export class StylePreviewPlayer {
       }
       setTimeout(() => {
         try { g.disconnect(); } catch { /* ignore */ }
+        this.rest();
       }, 60);
       this.master = null;
     }
@@ -305,6 +308,7 @@ export class StylePreviewPlayer {
     this.timer = setTimeout(() => {
       this.timer = null;
       this.playingKey = null;
+      this.rest();
       const cb = this.onEndCb;
       this.onEndCb = null;
       cb?.();

@@ -1,4 +1,5 @@
 "use client";
+import { Glyph } from "./Icons";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { DJEngine } from "@/lib/audio/engine";
 import { Deck } from "@/lib/audio/Deck";
@@ -203,7 +204,7 @@ export function PlatineView({ engine }: Props) {
       </div>
 
       <p className="text-center text-xs text-neutral-600">
-        Charge des morceaux (onglet <b>Écoute</b> / <b>Console</b> → Deck A·B), puis joue : platines,
+        Charge des morceaux depuis la <b>Console</b> (boutons A et B de la bibliothèque), puis joue : platines,
         crossfader, Autoplay et pads (Loop, Cue, FX, Répéter).
       </p>
     </div>
@@ -332,11 +333,11 @@ function DeckColumn({
       <div className="flex items-center gap-2">
         <button onClick={() => { deck.seek(0); onChange(); }} disabled={!loaded}
           className="hw-btn px-3"
-          title="Retour au début">⏮</button>
+          title="Retour au début"><Glyph k="prev" /></button>
         <button onClick={() => { deck.toggle(); onChange(); }} disabled={!loaded}
           className="hw-btn hw-btn-on px-5"
           title="Lecture / Pause">
-          {deck.playing ? "❚❚" : "►"}</button>
+          {deck.playing ? <Glyph k="pause" /> : <Glyph k="play" />}</button>
         <button onClick={() => nudge(-1)} disabled={!loaded}
           className="hw-btn px-2"
           title="Tempo −1 %">−</button>

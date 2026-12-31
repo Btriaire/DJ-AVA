@@ -12,20 +12,6 @@
 .hw-rack::before { left: 7px; } .hw-rack::after { right: 7px; }
 @media (max-width: 640px) { .hw-rack { padding: 10px 8px; } .hw-rack::before, .hw-rack::after { display: none; } }
 
-/* blinking FX-intensity LED — pulses while its fader is above zero */
-@keyframes fxBlink {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.2;
-  }
-}
-.fx-led-blink {
-  animation: fxBlink 1.6s ease-in-out infinite;
-}
-
 /* library "à suivre" cue — the next track to play blinks in its deck colour
    (--cue is set inline: orange for Deck A, green for Deck B) */
 @keyframes libNextBlink {

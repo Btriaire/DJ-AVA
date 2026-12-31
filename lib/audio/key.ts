@@ -82,8 +82,13 @@ export function detectKey(buffer: AudioBuffer): KeyResult | null {
   if (sum <= 0) return null;
   for (let i = 0; i < 12; i++) chroma[i] /= sum;
 
+  return keyOfChroma(chroma);
+}
+
+// the key whose profile looks most like how long each of the twelve notes is heard
+export function keyOfChroma(chroma: ArrayLike<number>): KeyResult {
   // correlate the observed chroma against all 24 rotated major/minor profiles
-  const meanChroma = chroma.reduce((a, b) => a + b, 0) / 12;
+  const meanChroma = Array.from(chroma).reduce((a, b) => a + b, 0) / 12;
   const correlate = (profile: number[], tonicPc: number): number => {
     const rotated = new Array(12);
     for (let i = 0; i < 12; i++) rotated[(i + tonicPc) % 12] = profile[i];

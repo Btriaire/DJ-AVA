@@ -3,7 +3,12 @@ import { kontra } from "./kontra";
 import type { DJEngine } from "./engine";
 import { deckOf, leadSide } from "./copilot";
 
-const loaded = new WeakMap<AudioContext, Promise<void>>();
+const loaded = new WeakMap<BaseAudioContext, Map<string, Promise<void>>>();
+export function addWorklet(c: BaseAudioContext, file: string): Promise<void> {
+  let m = loaded.get(c); if (!m) loaded.set(c, (m = new Map()));
+  let p = m.get(file); if (!p) { p = c.audioWorklet.addModule(file); m.set(file, p); p.catch(() => m.delete(file)); }
+  return p;
+}
 export const FEEDS = [["deck", "Le morceau"], ["vocals", "La voix"], ["drums", "La batterie"], ["bass", "La basse"], ["other", "Les synthés"], ["kontra", "Kontra"]] as const;
 export const SIDES = [["A", "Deck A"], ["B", "Deck B"], ...FEEDS.slice(1)] as const;
 export type FeedId = (typeof FEEDS)[number][0] | "A" | "B";
@@ -22,8 +27,8 @@ export class Feed {
   private from: AudioNode | null = null;
   private gate: GainNode | null = null;
   constructor(private e: DJEngine, private to: AudioNode, private input = 0) {}
-  use(id: FeedId | null): void {
-    const node = id ? feedNode(this.e, id) : null;
+  use(id: FeedId | AudioNode | null): void {
+    const node = typeof id === "string" ? feedNode(this.e, id) : id;
     if (node === this.from) return;
     const { from, gate } = this, t = this.e.ctx.currentTime;
     if (from && gate) { gate.gain.setTargetAtTime(0, t, 0.008); setTimeout(() => { try { from.disconnect(gate); } catch { /* already gone */ } gate.disconnect(); }, 80); }
@@ -34,10 +39,8 @@ export class Feed {
 }
 
 export interface Rig { node: AudioWorkletNode; out: GainNode; feeds: Feed[]; send(m: object): void }
-export async function openRig(e: DJEngine, name: string, inputs: number): Promise<Rig> {
-  const c = e.ctx; let p = loaded.get(c);
-  if (!p) { p = c.audioWorklet.addModule("/mutable-worklet.js"); loaded.set(c, p); }
-  try { await p; } catch (err) { loaded.delete(c); throw err; }
+export async function openRig(e: DJEngine, name: string, inputs: number, file = "/mutable-worklet.js"): Promise<Rig> {
+  const c = e.ctx; await addWorklet(c, file);
   const node = new AudioWorkletNode(c, name, { numberOfInputs: inputs, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: "explicit" }), out = c.createGain();
   out.gain.value = 0; node.connect(out).connect(e.mixInput);
   return { node, out, feeds: Array.from({ length: inputs }, (_, i) => new Feed(e, node, i)), send: (m) => node.port.postMessage(m) };

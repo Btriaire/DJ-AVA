@@ -4,7 +4,7 @@
 // Words drawn in a <canvas> are not seen.
 /* eslint-disable @typescript-eslint/no-require-imports -- a plain Node script: playwright-core is loaded from a path given at run time */
 const { chromium } = require(process.env.PW), fs = require("node:fs");
-const all = [...fs.readFileSync("lib/moduleCatalog.ts", "utf8").matchAll(/^\s+(?:[A-Z]\("\w+", |\{ key: )"(\w+)"/gm)].map((m) => m[1]), views = ["Console", "Explorer", "Radio-AVA", "Platines", "Sets", "Préparation", "Atelier"].map((v) => "vue:" + v);
+const all = [...fs.readFileSync("lib/moduleCatalog.ts", "utf8").matchAll(/^\s+(?:[A-Z]\("\w+", |\{ key: )"(\w+)"/gm)].map((m) => m[1]), views = ["Console", "Explorer", "Radio-AVA", "Platines", "Sets", "Préparation", "AVA Studio"].map((v) => "vue:" + v);
 const [si, sn] = (process.env.SHARD || "0/1").split("/").map(Number), keys = (process.env.ONLY ? process.env.ONLY.split(",") : [...views, ...all]).filter((_, i) => i % sn === si), skins = (process.env.SKINS || "").split(",");
 const odd = keys.filter((k) => !views.includes(k) && !all.includes(k)); if (odd.length) { console.log("unknown screen", odd); process.exit(1); } // never a scan of nothing
 const TEXTS = (only) => { // every word on screen: where it is, its colour, its opacity

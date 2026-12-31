@@ -18,6 +18,7 @@ export async function fetchSample(sample: string): Promise<ArrayBuffer> {
   if (!r.ok) throw new Error("sample");
   return r.arrayBuffer();
 }
+export const listDrums = async () => (await ask<{ paths: string[] }>("?drums=1")).paths; // recorded drum machines, see lib/drumBanks.ts
 export const openFolder = () => ask<object>("", { method: "POST" });
 export const openKontra = () => ask<object>("?app=1", { method: "POST" });
 

@@ -1,0 +1,211 @@
+/* The fronts of the stereo: each one only sets the variables of hifi.css. Pictures from scripts/render_hifi.py. */
+:is(.hf-room, .hf-opt)[data-face="noir"] {
+  --front: url(/hifi/brosse-noir.webp);
+  --base: oklch(0.2 0.01 60);
+}
+
+:is(.hf-room, .hf-opt)[data-face="alu"] {
+  --front: url(/hifi/brosse-alu.webp);
+  --ink: oklch(0.2 0.01 260);
+  --soft: oklch(0.22 0.01 260);
+  --key: url(/hifi/touche-alu.webp);
+  --key-ink: oklch(0.18 0.01 80);
+  --knob: url(/hifi/volume-alu.webp);
+  --small: url(/hifi/bouton-alu.webp);
+  --mark: oklch(0.2 0 0);
+  --cut: oklch(1 0 0 / 0.6);
+  --base: oklch(0.82 0 0);
+}
+
+:is(.hf-room, .hf-opt)[data-face="champagne"] {
+  --front: url(/hifi/brosse-champagne.webp);
+  --base: oklch(0.82 0.055 85);
+  --ink: oklch(0.12 0.02 65);
+  --soft: oklch(0.13 0.02 65);
+  --key: url(/hifi/touche-champagne.webp);
+  --key-ink: oklch(0.18 0.01 80);
+  --knob: url(/hifi/volume-champagne.webp);
+  --small: url(/hifi/bouton-champagne.webp);
+  --mark: oklch(0.19 0.02 60);
+  --cut: oklch(0.32 0.03 70 / 0.55);
+  --edge: oklch(0.94 0.04 95 / 0.9);
+  --cheek: url(/faders/bois.webp) 0 0 / 640px 256px;
+  --cheek-tint: linear-gradient(oklch(0.5 0.1 48), oklch(0.5 0.1 48));
+  --cheek-w: 18px;
+  --vu: radial-gradient(circle at 50% 78%, oklch(0.95 0.03 85), oklch(0.86 0.04 80) 70%, oklch(0.76 0.05 75));
+  --vu-ink: oklch(0.25 0.03 70);
+  --vu-hot: oklch(0.62 0.17 35);
+  --needle: oklch(0.22 0.03 60);
+  --on: oklch(0.78 0.16 75);
+  --off: oklch(0.38 0.06 70);
+  --vfd: oklch(0.16 0.02 60);
+  --glow: 0 1px 0 var(--cut);
+}
+
+:is(.hf-room, .hf-opt)[data-face="verre"] {
+  --front: linear-gradient(180deg, oklch(0.27 0.014 225), oklch(0.17 0.012 230) 22%, oklch(0.1 0.01 230) 22.5%, oklch(0.07 0.01 230));
+  --base: oklch(0.08 0.01 230);
+  --ink: oklch(0.88 0.14 165);
+  --soft: oklch(0.79 0.10 165);
+  --key: url(/hifi/touche-alu.webp);
+  --key-ink: oklch(0.18 0.01 80);
+  --knob: url(/hifi/volume-alu.webp);
+  --small: url(/hifi/bouton-alu.webp);
+  --mark: oklch(0.18 0.005 230);
+  --cut: oklch(0.18 0.01 230 / 0.7);
+  --edge: oklch(0.55 0.02 220 / 0.6);
+  --cheek: linear-gradient(90deg, oklch(0.78 0.005 230), oklch(0.96 0.005 230) 35%, oklch(0.62 0.01 230) 60%, oklch(0.88 0.005 230)) 0 0 / 18px 100%;
+  --cheek-w: 18px;
+  --vu: radial-gradient(circle at 50% 78%, oklch(0.84 0.12 225), oklch(0.73 0.15 235) 72%, oklch(0.5 0.16 245));
+  --vu-ink: oklch(0.14 0.03 250);
+  --vu-hot: oklch(0.45 0.18 28);
+  --needle: oklch(0.10 0.01 250);
+  --on: oklch(0.82 0.14 235);
+  --off: oklch(0.32 0.06 240);
+  --vfd: oklch(0.10 0.02 245);
+  --glow: 0 0 6px oklch(0.85 0.14 165 / 0.5);
+}
+
+:is(.hf-room, .hf-opt)[data-face="noyer"] {
+  --front: url(/hifi/brosse-alu.webp);
+  --base: oklch(0.86 0.02 100);
+  --ink: oklch(0.16 0.005 90);
+  --soft: oklch(0.19 0.005 90);
+  --key: url(/hifi/touche-alu.webp);
+  --key-ink: oklch(0.18 0.01 80);
+  --knob: url(/hifi/volume-alu.webp);
+  --small: url(/hifi/bouton-alu.webp);
+  --mark: oklch(0.17 0.005 90);
+  --cut: oklch(0.45 0.01 90 / 0.5);
+  --edge: oklch(0.98 0.01 90 / 0.85);
+  --cheek: url(/faders/bois.webp) 0 0 / 640px 256px;
+  --cheek-tint: linear-gradient(oklch(0.5 0.1 48), oklch(0.5 0.1 48));
+  --cheek-w: 18px;
+  --vu: radial-gradient(circle at 50% 78%, oklch(0.44 0.13 250), oklch(0.38 0.13 250) 70%, oklch(0.24 0.1 250));
+  --vu-ink: oklch(0.98 0.01 245);
+  --vu-hot: oklch(0.70 0.18 35);
+  --needle: oklch(0.72 0.17 55);
+  --on: oklch(0.80 0.13 235);
+  --off: oklch(0.35 0.06 240);
+  --vfd: oklch(0.11 0.02 250);
+  --glow: 0 1px 0 var(--cut);
+}
+
+:is(.hf-room, .hf-opt)[data-face="danois"] {
+  --front: linear-gradient(180deg, oklch(0.92 0.008 95), oklch(0.86 0.008 95) 55%, oklch(0.91 0.008 95));
+  --base: oklch(0.88 0.008 95);
+  --ink: oklch(0.18 0.003 90);
+  --soft: oklch(0.28 0.003 90);
+  --key: url(/hifi/touche-alu.webp);
+  --key-ink: oklch(0.18 0.01 80);
+  --knob: url(/hifi/volume-alu.webp);
+  --small: url(/hifi/bouton-alu.webp);
+  --mark: oklch(0.18 0.003 90);
+  --cut: oklch(0.48 0.005 90 / 0.45);
+  --edge: oklch(0.99 0.005 95 / 0.9);
+  --cheek: none;
+  --cheek-w: 0px;
+  --vu: radial-gradient(circle at 50% 78%, oklch(0.22 0.005 90), oklch(0.14 0.005 90) 75%, oklch(0.10 0.005 90));
+  --vu-ink: oklch(0.96 0.004 95);
+  --vu-hot: oklch(0.66 0.19 35);
+  --needle: oklch(0.62 0.21 28);
+  --on: oklch(0.70 0.20 30);
+  --off: oklch(0.30 0.04 25);
+  --vfd: oklch(0.09 0.005 90);
+  --glow: 0 1px 0 var(--cut);
+}
+
+:is(.hf-room, .hf-opt)[data-face="ivoire"] {
+  --front: linear-gradient(180deg, oklch(0.95 0.012 90), oklch(0.92 0.014 85) 70%, oklch(0.94 0.012 90));
+  --base: oklch(0.94 0.012 88);
+  --ink: oklch(0.26 0.005 80);
+  --soft: oklch(0.32 0.005 80);
+  --key: url(/hifi/touche-ivoire.webp);
+  --key-ink: oklch(0.18 0.01 80);
+  --knob: url(/hifi/volume-ivoire.webp);
+  --small: url(/hifi/bouton-ivoire.webp);
+  --mark: oklch(0.22 0.005 80);
+  --cut: oklch(0.55 0.01 85 / 0.45);
+  --edge: oklch(1 0.004 90 / 0.9);
+  --cheek: none;
+  --cheek-w: 0px;
+  --vu: radial-gradient(circle at 50% 78%, oklch(0.98 0.004 90), oklch(0.92 0.006 88) 72%, oklch(0.86 0.008 85));
+  --vu-ink: oklch(0.18 0.004 85);
+  --vu-hot: oklch(0.65 0.19 45);
+  --needle: oklch(0.66 0.18 55);
+  --on: oklch(0.72 0.16 145);
+  --off: oklch(0.36 0.05 145);
+  --vfd: oklch(0.10 0.01 150);
+  --glow: 0 1px 0 var(--cut);
+}
+
+:is(.hf-room, .hf-opt)[data-face="titane"] {
+  --front: url(/hifi/brosse-titane.webp);
+  --base: oklch(0.33 0.025 70);
+  --ink: oklch(0.99 0.01 90);
+  --soft: oklch(0.97 0.012 88);
+  --key: url(/hifi/touche-titane.webp);
+  --knob: url(/hifi/volume-titane.webp);
+  --small: url(/hifi/bouton-titane.webp);
+  --mark: oklch(0.94 0.02 90);
+  --cut: oklch(0.18 0.02 65 / 0.65);
+  --edge: oklch(0.62 0.03 75 / 0.6);
+  --cheek: url(/faders/bois.webp) 0 0 / 640px 256px;
+  --cheek-tint: linear-gradient(oklch(0.5 0.1 48), oklch(0.5 0.1 48));
+  --cheek-w: 18px;
+  --vu: radial-gradient(circle at 50% 78%, oklch(0.82 0.14 75), oklch(0.68 0.15 70) 70%, oklch(0.48 0.12 65));
+  --vu-ink: oklch(0.07 0.01 65);
+  --vu-hot: oklch(0.60 0.18 35);
+  --needle: oklch(0.16 0.02 60);
+  --on: oklch(0.80 0.15 75);
+  --off: oklch(0.36 0.05 70);
+  --vfd: oklch(0.14 0.02 65);
+  --glow: 0 1px 0 var(--cut);
+}
+
+:is(.hf-room, .hf-opt)[data-face="studio"] {
+  --front: linear-gradient(180deg, oklch(0.28 0.005 250), oklch(0.24 0.005 250) 60%, oklch(0.27 0.005 250));
+  --base: oklch(0.25 0.005 250);
+  --ink: oklch(0.94 0.005 250);
+  --soft: oklch(0.88 0.005 250);
+  --key: url(/hifi/touche-ivoire.webp);
+  --key-ink: oklch(0.18 0.01 80);
+  --knob: url(/hifi/volume-noir.webp);
+  --small: url(/hifi/bouton-noir.webp);
+  --mark: oklch(0.92 0.005 250);
+  --cut: oklch(0.10 0.005 250 / 0.7);
+  --edge: oklch(0.55 0.005 250 / 0.5);
+  --cheek: none;
+  --cheek-w: 0px;
+  --vu: radial-gradient(circle at 50% 78%, oklch(0.95 0.03 90), oklch(0.88 0.035 88) 70%, oklch(0.78 0.04 85));
+  --vu-ink: oklch(0.16 0.005 90);
+  --vu-hot: oklch(0.62 0.19 35);
+  --needle: oklch(0.16 0.005 90);
+  --on: oklch(0.72 0.16 145);
+  --off: oklch(0.32 0.04 150);
+  --vfd: oklch(0.09 0.005 150);
+  --glow: 0 1px 0 var(--cut);
+}
+
+:is(.hf-room, .hf-opt)[data-face="neon"] {
+  --front: linear-gradient(118deg, oklch(0.2 0.008 235), oklch(0.13 0.006 240) 38%, oklch(0.08 0.005 240) 38.3%, oklch(0.06 0.005 240));
+  --base: oklch(0.07 0.004 240);
+  --ink: oklch(0.97 0.005 230);
+  --soft: oklch(0.85 0.006 230);
+  --key: url(/hifi/touche-noire.webp);
+  --knob: url(/hifi/volume-noir.webp);
+  --small: url(/hifi/bouton-noir.webp);
+  --mark: oklch(0.95 0.005 230);
+  --cut: oklch(0.02 0.004 240 / 0.8);
+  --edge: oklch(0.50 0.02 230 / 0.6);
+  --cheek: none;
+  --cheek-w: 0px;
+  --vu: radial-gradient(circle at 50% 78%, oklch(0.16 0.02 230), oklch(0.09 0.01 230) 75%, oklch(0.05 0.005 230));
+  --vu-ink: oklch(0.82 0.14 190);
+  --vu-hot: oklch(0.70 0.19 55);
+  --needle: oklch(0.97 0.004 230);
+  --on: oklch(0.85 0.14 195);
+  --off: oklch(0.28 0.05 200);
+  --vfd: oklch(0.08 0.01 220);
+  --glow: 0 0 6px oklch(0.85 0.14 195 / 0.55);
+}

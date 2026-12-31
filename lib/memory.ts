@@ -17,5 +17,10 @@ export function setAudioMemoryProbe(fn: (() => number) | null, only?: () => numb
   audioProbe = fn;
 }
 export function audioMemoryMB(): number {
-  try { return audioProbe?.() ?? 0; } catch { return 0; }
+  try { return (audioProbe?.() ?? 0) + memoryHolds().reduce((t, [, mb]) => t + mb, 0); } catch { return 0; }
 }
+
+// the other big holders of sound (the studio…) say how much they keep, in MB
+const holders = new Map<string, () => number>();
+export function holdMemory(name: string, mb: () => number): () => void { holders.set(name, mb); return () => { if (holders.get(name) === mb) holders.delete(name); }; }
+export const memoryHolds = (): [string, number][] => [...holders].map(([n, f]) => [n, Math.max(0, f())]);

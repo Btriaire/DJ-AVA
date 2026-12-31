@@ -1,6 +1,7 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Glyph } from "../Icons";
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { HwKnob as Knob } from "../hw/HwKnob";
 import { SourcePanel } from "./SourcePanel";
 import { BankPanel } from "./BankPanel";
@@ -58,11 +59,15 @@ export function AtelierView({
   active,
   onLibrary,
   modeSignal,
+  machine,
+  onMachine,
   onModeChange,
 }: {
   engine: DJEngine;
   active: boolean;
   onLibrary: () => void;
+  machine?: ReactNode; // an instrument with its whole panel, over the studio
+  onMachine?: (key: string | null) => void;
   modeSignal?: { mode: AtelierMode; seq: number } | null;
   onModeChange?: (mode: AtelierMode) => void;
 }) {
@@ -707,22 +712,15 @@ export function AtelierView({
   return (
     <div className={mode === "ace" ? "flex flex-col gap-2.5 pb-4" : "flex flex-col gap-3 pb-[260px]"}>
       {/* Unified AVA Music Studio workspace bar containing Studio Multipiste, Morceaux & Stems, and Cellules sauvées */}
-      <div className="hw-panel flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
+      {mode !== "ace" && <div className="hw-panel flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-baseline gap-2">
-            <h2 className="text-sm font-black tracking-tight text-white">AVA Music Studio</h2>
-            <span className="hidden text-[11px] text-neutral-400 sm:inline">
-              {mode === "ace"
-                ? "Studio Multipiste (style Logic Pro)"
-                : mode === "tracks"
-                  ? "Éditeur de Forme d'onde, Découpe & Stems"
-                  : "Cellules sauvées du Stem Sample Pad"}
-            </span>
+            <h1 className="page-title text-white">AVA Studio</h1>
           </div>
           <div role="tablist" aria-label="Outils AVA Music Studio" className="prep-seg inline-flex">
             {([
-              ["ace", "Studio Multipiste"],
-              ["tracks", "Morceaux & Stems"],
+              ["ace", "Studio"],
+              ["tracks", "Morceaux et stems"],
               ["cells", "Cellules sauvées"],
             ] as const).map(([k, label]) => (
               <button
@@ -744,9 +742,9 @@ export function AtelierView({
             <button type="button" className="hw-btn px-2 text-xs" onClick={pauseDecks}>Pause platines</button>
           </div>
         )}
-      </div>
+      </div>}
 
-      {mode === "ace" && <AvaStudio engine={engine} active={active && mode === "ace"} onLibraryChange={onLibrary} onOpen={(name, buf, bpm) => { setMode("tracks"); void openBuffer(name, buf, bpm); }} />}
+      {mode === "ace" && <AvaStudio onView={setMode} engine={engine} active={active && mode === "ace"} machine={machine} onMachine={onMachine ?? (() => undefined)} onLibraryChange={onLibrary} onOpen={(name, buf, bpm) => { setMode("tracks"); void openBuffer(name, buf, bpm); }} />}
       {mode === "tracks" ? (<>
       <SourcePanel
         active={active}
@@ -913,7 +911,7 @@ export function AtelierView({
               style={{ ["--led" as string]: playing !== "none" ? COLOR : undefined }}
               onClick={() => (playing !== "none" ? stopAll() : play())}
             >
-              {playing !== "none" ? "■ Stop" : "Lire"}
+              {playing !== "none" ? <><Glyph k="stop" /> Stop</> : "Lire"}
             </button>
             <button
               className={`hw-btn px-2 ${loop ? "hw-btn-on" : ""}`}

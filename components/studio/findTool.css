@@ -1,0 +1,195 @@
+.ft-dialog {
+  position: fixed;
+  inset: 8vh auto auto 50%;
+  transform: translateX(-50%);
+  width: min(560px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--sk-line);
+  border-radius: 14px;
+  background: var(--sk-front);
+  color: var(--sk-ink);
+  box-shadow: 0 24px 80px oklch(0.05 0.02 var(--h) / 0.55);
+  overflow: hidden;
+}
+
+.ft-dialog::backdrop {
+  background: oklch(0.1 0.02 var(--h) / 0.65);
+}
+
+.ft-shell {
+  display: flex;
+  flex-direction: column;
+  max-height: min(70vh, 640px);
+}
+
+.ft-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 12px 8px;
+  border-bottom: 1px solid var(--sk-line);
+}
+
+.ft-input {
+  flex: 1;
+  min-width: 0;
+  font-size: 18px;
+  line-height: 1.3;
+  padding: 10px 12px;
+  border: 1px solid var(--sk-line);
+  border-radius: 10px;
+  background: var(--sk-front);
+  color: var(--sk-ink);
+  outline: none;
+}
+
+.ft-input::placeholder {
+  color: var(--sk-soft);
+  opacity: 1;
+}
+
+.ft-input:focus-visible,
+.ft-close:focus-visible,
+.ft-toggle:focus-visible,
+.ft-opt:focus-visible {
+  outline: 2px solid var(--sk-led);
+  outline-offset: 2px;
+}
+
+.ft-close,
+.ft-toggle {
+  font-size: 12px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--sk-line);
+  border-radius: 8px;
+  background: var(--sk-front);
+  color: var(--sk-ink);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ft-toggle[aria-pressed="true"] {
+  border-color: var(--sk-led);
+  box-shadow: inset 0 0 0 1px var(--sk-led);
+}
+
+.ft-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 6px;
+  overflow: auto;
+  max-height: 48vh;
+}
+
+.ft-opt {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--sk-front);
+  border-radius: 8px;
+  background: var(--sk-front);
+  color: var(--sk-ink);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ft-opt:not(:disabled):hover {
+  background: oklch(0.22 0.02 var(--h) / 0.6);
+}
+
+.ft-opt[aria-selected="true"] {
+  background: oklch(0.24 0.03 var(--h) / 0.85);
+  border-color: var(--sk-led);
+}
+
+.ft-opt-off {
+  color: var(--sk-soft);
+  cursor: not-allowed;
+}
+
+.ft-opt-off .ft-key {
+  color: var(--sk-soft);
+}
+
+.ft-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+}
+
+.ft-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.ft-where {
+  color: var(--sk-soft);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.ft-key {
+  color: var(--sk-ink);
+  font-size: 12px;
+  line-height: 1;
+  padding: 4px 6px;
+  border: 1px solid var(--sk-line);
+  border-radius: 6px;
+  background: var(--sk-front);
+  white-space: nowrap;
+}
+
+.ft-empty {
+  margin: 0;
+  padding: 18px 14px;
+  color: var(--sk-soft);
+  font-size: 13px;
+}
+
+.ft-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px 12px;
+  border-top: 1px solid var(--sk-line);
+}
+
+.ft-hint {
+  color: var(--sk-soft);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ft-opt,
+.ft-close,
+.ft-toggle,
+.ft-input {
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ft-opt,
+  .ft-close,
+  .ft-toggle,
+  .ft-input {
+    transition: none;
+  }
+}

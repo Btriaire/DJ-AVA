@@ -1,5 +1,6 @@
+import { FxChain } from "../fxPlugs";
 import { changeLoop, cueInTime, jumpTo, wrap } from "../loopMath";
-import { findCues, loadCues, saveCues } from "../deckCues";
+import { findCues, loadCues, onCues, saveCues } from "../deckCues";
 import { onModuleGate } from "./moduleGate";
 import { bufferBytes, toMB, type DeckMem } from "@/lib/memoryPlan";
 import type { StemNotes } from "@/lib/stemNotes";
@@ -114,6 +115,17 @@ export class Deck {
   get streamOnly(): boolean { return this._streamOnly; }
   // decoded stem i of the loaded track (null when not separated), for the sampler
   getStemBuffer(i: number): AudioBuffer | null { return this.stemBuffers[i] ?? null; }
+  // stems a machine has replaced for good (lib/audio/stemGraft.ts), until the original is asked back or another song is loaded: every module reads the new ones
+  readonly engraved = new Set<number>();
+  engrave(list: readonly (readonly [number, AudioBuffer])[]): void {
+    const next = [...this.stemBuffers]; for (const [i, b] of list) { next[i] = b; this.engraved.add(i); } this.stemBuffers = next;
+    if (this.stemsActive) { if (this._playing) this.goOn(this.position()); } else this.setStemsActive(true);
+  }
+  async bringBackStems(): Promise<void> { // read again from the server's disk
+    const list = [...this.engraved]; if (!list.length || !this.stemHash) return; const gen = this.loadGen, hash = this.stemHash;
+    const bufs = await this.decodeStems(list.map((i) => this.stemNames[i]), (n) => `/api/stems/${hash}/${n}?model=${this.stemModel}${this.stemOptsQS()}`, gen); if (gen !== this.loadGen || hash !== this.stemHash || !this.stemReady) return;
+    this.engrave(list.map((i, k) => [i, bufs[k]] as const)); this.engraved.clear();
+  }
 
   private cleanupMediaEl() {
     if (this.mediaElSrc) { try { this.mediaElSrc.disconnect(); } catch {} this.mediaElSrc = null; }
@@ -425,7 +437,7 @@ export class Deck {
       out.connect(spatial.input);
       spatial.output.connect(ins.input);
       this.stemSpatial.push(spatial);
-      ins.output.connect(this.stemBus);
+      ins.output.connect(this.stemBus); this.fxAt.push(ins.output);
       this.stemOut.push(out);
       this.stemDjFx.push(null);
       const synthIn = C();
@@ -527,6 +539,7 @@ export class Deck {
     this.retouch.output.connect(this.fxInGate);
     this.fxInGate.connect(this.fx.input);
     this.fx.output.connect(this.rack.input);
+    onCues((name, cues) => { if (name === this.name) this.hotCues = cues; }, this.life.signal); // moved in the Préparation while the song plays here
     onModuleGate("fxpad", (open) => { if (!open) this.fx.resetAll(); }, this.life.signal);
     this.rack.output.connect(this.volume);
     this.volume.connect(this.crowdIn);
@@ -712,6 +725,7 @@ export class Deck {
     this.pausedAt = 0;
     this.cuePoint = 0;
     this._streamOnly = false;
+    this.rawBlob = null; // the bytes of the song before: asked about them, the server gave its stems to this one
     this.clearStems();
     this.loadGen++;
 
@@ -728,6 +742,7 @@ export class Deck {
     const elSrc = this.ctx.createMediaElementSource(el);
     elSrc.connect(this.trim);
     this.mediaEl = el;
+    this.rateMedia();
     this.mediaElSrc = elSrc;
     this._bufferLoading = true;
   }
@@ -790,6 +805,7 @@ export class Deck {
     const el = new Audio();
     el.src = URL.createObjectURL(blob);
     this._streamSetup(el, name);
+    this.rawBlob = blob;
 
     const capturedEl = el;
     const dur = await this.waitDuration(el, 5000);
@@ -1302,7 +1318,14 @@ export class Deck {
     } else {
       this.rate = newRate;
     }
+    this.rateMedia();
     this.updateKeyLockShifter();
+  }
+  // a song still arriving (or too long to be decoded) plays through its media element: it follows the tempo too
+  private rateMedia() {
+    if (!this.mediaEl) return;
+    this.mediaEl.preservesPitch = false; // like the decoded song: the key lock is the shifter's work
+    this.mediaEl.defaultPlaybackRate = this.mediaEl.playbackRate = Math.max(0.25, Math.min(4, this.rate)); // the default too: loading a song goes back to it
   }
 
   toggleKeyLock(): boolean {
@@ -1382,6 +1405,7 @@ export class Deck {
     this.stopStemProgressPoll();
     this.stemsActive = false;
     this.stemBuffers = [];
+    this.engraved.clear();
     this.stemNames = [];
     this.stemRamps.forEach((id) => window.clearInterval(id));
     this.stemRamps.clear();
@@ -1528,7 +1552,7 @@ export class Deck {
         out[k] = await this.ctx.decodeAudioData(await r.arrayBuffer());
       }
     };
-    await Promise.all([work(), work()]);
+    await Promise.all(this.playing ? [work()] : [work(), work()]); // one at a time under a song that plays
     return out;
   }
 
@@ -1651,7 +1675,8 @@ export class Deck {
   // the result elsewhere (e.g. the library's "stems available" badge) MUST use
   // this return value rather than re-reading deck.stemHash after the await, since
   // that field may have moved on to a newer track by then.
-  async probeStems(): Promise<{ hash: string; cached: boolean } | null> {
+  // anyQuality (a song just loaded): stems prepared with other settings than the deck's are taken as they are, rather than computed again.
+  async probeStems(anyQuality = false): Promise<{ hash: string; cached: boolean } | null> {
     if (this._streamOnly) return null;
     if (this.preparedHash) return { hash: this.preparedHash, cached: true }; // prepared stems: already known to be there
     const gen = this.loadGen;
@@ -1666,6 +1691,12 @@ export class Deck {
       const { cached, hash } = (await res.json()) as { cached: boolean; hash: string };
       if (this.loadGen !== gen) return null; // a different track/setting loaded meanwhile — discard
       if (this.preparedHash) return { hash: this.preparedHash, cached: true }; // adopted while this probe was in flight
+      if (!cached && anyQuality && hash) {
+        const f = ((await fetch(`/api/stems/status?find=${hash}&six=1`).then((r) => r.json())) as { found?: { model: Deck["stemModel"]; qs: string }[] }).found?.[0];
+        if (this.loadGen !== gen) return null;
+        if (f && (await this.adoptPreparedStems({ hash, model: f.model, ultra: f.qs.includes("ultra=1"), lossless: f.qs.includes("wav=1") }))) return { hash, cached: true };
+        if (this.loadGen !== gen) return null;
+      }
       this.stemCached = !!cached;
       if (hash) this.stemHash = hash;
       // a background prefetch just finished — drop the "préparation…" badge
@@ -2006,7 +2037,7 @@ export class Deck {
   // what the stems hold in memory right now, for the memory plan and the gauge
   memState(): DeckMem {
     const bytes = this.stemBuffers.reduce((t, b) => t + bufferBytes(b), 0);
-    return { stemsActive: this.stemsActive, stemsLoaded: this.stemReady, reloadable: !!this.stemHash, bytes };
+    return { stemsActive: this.stemsActive, stemsLoaded: this.stemReady, reloadable: !!this.stemHash && !this.engraved.size, bytes };
   }
   // gives the stem buffers back (the memory governor, or the 2-minute timer): only stems that are off and that the
   // server's disk can hand back; returns the megabytes freed
@@ -2577,7 +2608,17 @@ export class Deck {
   // hard clear: stop playback, drop the loaded track entirely (so the deck is
   // "— vide —" again) and return every control to neutral. Per-deck PANIC.
   // stop every timer and source of this deck so a replaced engine can be garbage-collected
+  // the boxes of the « Effets VST » module: on one stem, or on the whole song (-1). Nothing in the path until the first one is asked for
+  private fxAt: AudioNode[] = [];
+  private fxChains = new Map<number, FxChain>();
+  vstFxChain(i: number): FxChain {
+    let c = this.fxChains.get(i); if (c) return c;
+    const from = i < 0 ? this.rack.output : this.fxAt[i], to = i < 0 ? this.volume : this.stemBus;
+    this.fxChains.set(i, (c = new FxChain(this.ctx))); from.connect(c.input); c.output.connect(to); from.disconnect(to); return c;
+  }
+
   dispose() {
+    for (const c of this.fxChains.values()) c.close();
     this.setStemPump(false);
     this.stopStemProgressPoll();
     for (let i = 0; i < this.stemLoopWrapTimer.length; i++) this.clearStemLoopTimer(i);

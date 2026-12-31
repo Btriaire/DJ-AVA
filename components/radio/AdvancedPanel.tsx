@@ -309,7 +309,8 @@ export function AdvancedPanel({ prefs, busy, onChange }: AdvancedPanelProps) {
               <Seg
                 value={prefs.dj.endOfSet}
                 options={[
-                  { value: "loop", label: "Recommencer" },
+                  { value: "loop", label: "Enchaîner avec mes titres" },
+                  { value: "again", label: "Recommencer le set" },
                   { value: "stop", label: "S'arrêter avec un mot de la fin" },
                 ]}
                 onPick={(endOfSet) => onChange({ dj: { ...prefs.dj, endOfSet } })}

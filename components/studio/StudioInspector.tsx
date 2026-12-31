@@ -30,18 +30,22 @@ import type { MasterPreset } from "@/lib/studioMaster";
 import { CRAFT_RECIPES, craftSummary, type CraftMode } from "@/lib/studioCraft";
 import { resolveCraftTarget, type RemixScope } from "@/lib/studioRemix";
 import { ring, surfaceLevels, type Song } from "@/lib/studioSong";
-import { clock, FR, KEYS, keyFr, LANGS, REMIX } from "../jam/made";
+import { FR, KEYS, keyFr, LANGS, REMIX } from "../jam/made";
 import type { FxKind } from "@/lib/studioFx";
 import { StudioRemix } from "./StudioRemix";
+import { StudioRecreate } from "./StudioRecreate";
+import { StyleMap } from "./StyleMap";
+import { LengthDial, MoodPads, VoiceTiles } from "./CreateLook";
+import { blendAt, SONG_SPOTS } from "@/lib/styleMap";
 import { StudioLive } from "./StudioLive";
 import type { LiveMusic } from "@/lib/liveMusic";
-import type { Cycle, Track } from "./StudioTimeline";
+import type { Cycle, Track } from "./track";
 
 export type Use = Record<string, "in" | "keep" | "out">; // what a new song does with each instrument of the reference
 export type StudioAct =
   | { do: "studio"; plan: Ask; refId?: string }
   | { do: "separate"; six: boolean }
-  | { do: "remake"; style: string; name: string; near: number; parts: string[]; scope?: RemixScope }
+  | { do: "remake"; style: string; name: string; near: number; parts: string[]; ids?: string[]; scope?: RemixScope }
   | { do: "inspire"; plan: Ask; title: string; use: Use; refId: string; count: number }
   | { do: "fx"; kind: FxKind; amount: number; ids: string[] }
   | { do: "master"; preset: MasterPreset }
@@ -53,9 +57,11 @@ export type StudioAct =
   | { do: "undo" }
   | { do: "loop"; name: string; prompt: string; seconds: number; mode: CraftMode; target: string; fillPassage: boolean }
   | { do: "melody"; play: Play; voice: Voice; octave: number; name: string }
+  | { do: "layer" }
   | { do: "bounce" | "crop" | "without" | "twice" | "live" };
 
 interface Props {
+  open: boolean; onOpen: (v: boolean) => void;
   song: Song | null;
   songs: Song[];
   tracks: Track[];
@@ -149,7 +155,7 @@ function Parts({ label, all, options, value, onChange }: { label: string; all: s
   );
 }
 
-type Tab = "create" | "remix" | "edit" | "stems" | "master" | "craft" | "melody" | "live";
+type Tab = "recreate" | "create" | "remix" | "edit" | "stems" | "master" | "craft" | "melody" | "live";
 const last: { tab: Tab } = { tab: "create" };
 const keepTab = (t: Tab) => { last.tab = t; };
 
@@ -168,6 +174,7 @@ export function Pick<T extends string | number>({ label, value, options, onChang
   );
 }
 
+const SONG_NAMES = Object.fromEntries(STYLES_FULL.map(([en, fr]) => [en, fr])), SONG_HUES = Object.fromEntries(SONG_SPOTS.map((q) => [q.id, Math.round(130 + q.x * 125)]));
 const Go = ({ children, wait, off, onClick }: { children: ReactNode; wait?: string; off: boolean; onClick: () => void }) => (
   <button type="button" className="hw-go lg-go" disabled={off} onClick={onClick}>
     {children}
@@ -238,6 +245,9 @@ function Create({ song, songs, total, cycle, busy, installed, inspireSignal, per
   }, [personaRev]);
   const [use, setUse] = useState<Use>({ drums: "in", bass: "in", other: "in", vocals: "in" });
   const [renamingPersona, setRenamingPersona] = useState<string | null>(null);
+  const [point, setPoint] = useState<{ x: number; y: number; of: string } | null>(null); // where the finger is on the map of styles, as long as the styles are those it gave
+  const spot = point?.of === [f.style, f.blendStyle].filter(Boolean).join("|") ? point : SONG_SPOTS.find((q) => q.id === f.style) ?? { x: 0.5, y: 0.5 };
+  const mixed = point === spot ? blendAt(spot.x, spot.y, SONG_SPOTS) : [{ id: f.style, part: 1 }, ...(f.blendStyle ? [{ id: f.blendStyle, part: 0.4 }] : [])];
   const presets = useMemo(() => {
     const l = loadLibrary();
     return presetsOf(l.playlists, l.tracks);
@@ -581,7 +591,77 @@ function Create({ song, songs, total, cycle, busy, installed, inspireSignal, per
         </div>
       )}
 
-      {/* Inspiration block — always accessible when studio has at least 1 song */}
+      <StyleMap spots={SONG_SPOTS} names={SONG_NAMES} hues={SONG_HUES} icon={() => <i className="sm-dot" />} x={spot.x} y={spot.y} lit={mixed} onMove={(x, y) => {
+        const l = blendAt(x, y, SONG_SPOTS), def = STYLES_FULL.find(([en]) => en === l[0].id)?.[2];
+        setPoint({ x, y, of: l.map((b) => b.id).join("|") });
+        put({ style: l[0].id, blendStyle: l[1]?.id ?? "", energy: y > 0.8 ? ENERGIES[2][0] : y < 0.25 ? ENERGIES[0][0] : "", ...(mode === "none" && def && l[0].id !== f.style ? { bpm: def } : {}) });
+      }} />
+      <MoodPads moods={CHIPS[2][1]} on={f.moods} onToggle={(en) => put({ moods: toggleArr(f.moods, en) })} />
+      <VoiceTiles value={f.voice} onChange={(voice) => put({ voice })} />
+      {f.voice && (
+        <>
+          <Lyrics value={f.lyrics} rows={7} refLyrics={refSong?.lyrics || undefined} onChange={(lyrics) => put({ lyrics })} />
+          <label className="lg-line">
+            Langue
+            <select className="prep-input lg-field" value={f.language} onChange={(e) => put({ language: e.target.value })}>
+              {LANGS.map(([v, l]) => (
+                <option key={v} value={v}>{l}</option>
+              ))}
+            </select>
+          </label>
+        </>
+      )}
+      {sing > len && (
+        <p className="lg-note" role="note">
+          Ces paroles demandent environ {sing} s de chant, pour un morceau de {mmss(len)} : allonge la durée ou raccourcis le texte.
+        </p>
+      )}
+
+      <div className="lg-dials">
+        {isAudioGuided
+          ? <LengthDial label={usingRefOpen && cycle ? "Durée dans le passage" : "Durée"} value={f.long} options={[60, 120, 180, 240, 300, 0]} onChange={(long) => put({ long })} />
+          : <LengthDial value={f.seconds} options={(f.fastMode ? ENGINES.ace.lengths : ENGINES.flash.lengths)} onChange={(seconds) => put({ seconds })} />}
+        <div>
+      {(mode === "none" || (isDna && (f.tempoMode === "free" || f.keyMode === "free"))) ? (
+        <div className="lg-pair">
+          <label>
+            Tempo
+            <input
+              className="prep-input lg-field"
+              type="number"
+              min={60}
+              max={200}
+              disabled={isDna && f.tempoMode !== "free"}
+              value={isDna && f.tempoMode !== "free" ? targetBpm : f.bpm}
+              onChange={(e) => put({ bpm: Math.max(0, Math.min(300, +e.target.value || 0)) })}
+            />
+          </label>
+          <label>
+            Tonalité
+            <select
+              className="prep-input lg-field"
+              disabled={isDna && f.keyMode !== "free"}
+              value={f.camelot}
+              onChange={(e) => put({ camelot: e.target.value })}
+            >
+              <option value="">Libre</option>
+              {KEYS.map((k) => (
+                <option key={k} value={k}>{keyFr(k)}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+      ) : (
+        <p className="lg-note">
+          Cible : <strong>{targetBpm || "?"} BPM</strong>
+          {targetKey ? ` · ${targetKey.replace(" minor", " mineur").replace(" major", " majeur")}` : " · tonalité libre"}.
+        </p>
+      )}
+        </div>
+      </div>
+
+      <details className="lg-more" open={mode !== "none"}>
+        <summary>Partir d&apos;un morceau{mode !== "none" && refSong ? ` · ${refSong.title}` : ""}</summary>
       {songs.length > 0 && (
         <div className="lg-from">
           <div className="lg-refbar">
@@ -712,38 +792,28 @@ function Create({ song, songs, total, cycle, busy, installed, inspireSignal, per
         </select>
       )}
 
-      <Pick
-        label="Style principal"
-        value={f.style}
-        options={STYLES_FULL.map(([en, fr]) => [en, fr] as const)}
-        onChange={(style) => {
-          const def = STYLES_FULL.find(([en]) => en === style)?.[2];
-          put({ style, ...(mode === "none" && def ? { bpm: def } : {}) });
-        }}
+      </details>
+      <details>
+        <summary>Réglages fins</summary>
+      <input
+        className="prep-input lg-field"
+        value={f.title}
+        maxLength={60}
+        onChange={(e) => put({ title: e.target.value })}
+        aria-label="Titre de la chanson"
+        placeholder={`Titre (auto : ${autoTitle})`}
       />
 
-      <label className="lg-line">
-        Fusion
-        <select className="prep-input lg-field" value={f.blendStyle} onChange={(e) => put({ blendStyle: e.target.value })} aria-label="Croiser avec un second style">
-          <option value="">Aucune (style pur)</option>
-          {STYLES_FULL.filter(([en]) => en !== f.style).map(([en, fr]) => (
-            <option key={en} value={en}>× {fr}</option>
-          ))}
-        </select>
-      </label>
+      <input
+        className="prep-input lg-field"
+        value={f.text}
+        maxLength={240}
+        onChange={(e) => put({ text: e.target.value })}
+        aria-label="Précise en quelques mots"
+        placeholder="Détails (anglais recommandé) : rolling bass, brass stab, analog warmth…"
+      />
 
       <Pick label="Énergie" value={f.energy} options={[["", "Auto"], ...ENERGIES] as readonly (readonly [string, string])[]} onChange={(energy) => put({ energy })} />
-
-      <div className="lg-pick" role="group" aria-label="Humeur">
-        <b>Humeur</b>
-        <div>
-          {CHIPS[2][1].map(([fr, en]) => (
-            <button key={en} type="button" className="hw-btn" aria-pressed={f.moods.includes(en)} onClick={() => put({ moods: toggleArr(f.moods, en) })}>
-              {fr}
-            </button>
-          ))}
-        </div>
-      </div>
 
       <details>
         <summary>Instruments &amp; textures ({f.instruments.length})</summary>
@@ -756,103 +826,6 @@ function Create({ song, songs, total, cycle, busy, installed, inspireSignal, per
         </div>
       </details>
 
-      <input
-        className="prep-input lg-field"
-        value={f.text}
-        maxLength={240}
-        onChange={(e) => put({ text: e.target.value })}
-        aria-label="Précise en quelques mots"
-        placeholder="Détails (anglais recommandé) : rolling bass, brass stab, analog warmth…"
-      />
-
-      <Pick
-        label="Voix"
-        value={f.voice}
-        options={[["", "Instrumental"], ["female vocals", "Féminine"], ["male vocals", "Masculine"], ["male and female duet", "Duo"]]}
-        onChange={(voice) => put({ voice })}
-      />
-      {f.voice && (
-        <>
-          <Lyrics value={f.lyrics} rows={7} refLyrics={refSong?.lyrics || undefined} onChange={(lyrics) => put({ lyrics })} />
-          <label className="lg-line">
-            Langue
-            <select className="prep-input lg-field" value={f.language} onChange={(e) => put({ language: e.target.value })}>
-              {LANGS.map(([v, l]) => (
-                <option key={v} value={v}>{l}</option>
-              ))}
-            </select>
-          </label>
-        </>
-      )}
-      {sing > len && (
-        <p className="lg-note" role="note">
-          Ces paroles demandent environ {sing} s de chant, pour un morceau de {mmss(len)} : allonge la durée ou raccourcis le texte.
-        </p>
-      )}
-
-      {isAudioGuided ? (
-        <Pick
-          label={usingRefOpen && cycle ? "Durée (dans le passage choisi)" : "Durée"}
-          value={f.long}
-          options={[[60, "1:00"], [120, "2:00"], [180, "3:00"], [240, "4:00"], [300, "5:00"], [0, `Tout (${mmss(room)})`]]}
-          onChange={(long) => put({ long })}
-        />
-      ) : (
-        <Pick
-          label="Durée"
-          value={f.seconds}
-          options={(f.fastMode ? ENGINES.ace.lengths : ENGINES.flash.lengths).map((s) => [s, clock(s)] as const)}
-          onChange={(seconds) => put({ seconds })}
-        />
-      )}
-
-      {(mode === "none" || (isDna && (f.tempoMode === "free" || f.keyMode === "free"))) ? (
-        <div className="lg-pair">
-          <label>
-            Tempo
-            <input
-              className="prep-input lg-field"
-              type="number"
-              min={60}
-              max={200}
-              disabled={isDna && f.tempoMode !== "free"}
-              value={isDna && f.tempoMode !== "free" ? targetBpm : f.bpm}
-              onChange={(e) => put({ bpm: Math.max(0, Math.min(300, +e.target.value || 0)) })}
-            />
-          </label>
-          <label>
-            Tonalité
-            <select
-              className="prep-input lg-field"
-              disabled={isDna && f.keyMode !== "free"}
-              value={f.camelot}
-              onChange={(e) => put({ camelot: e.target.value })}
-            >
-              <option value="">Libre</option>
-              {KEYS.map((k) => (
-                <option key={k} value={k}>{keyFr(k)}</option>
-              ))}
-            </select>
-          </label>
-        </div>
-      ) : (
-        <p className="lg-note">
-          Cible : <strong>{targetBpm || "?"} BPM</strong>
-          {targetKey ? ` · ${targetKey.replace(" minor", " mineur").replace(" major", " majeur")}` : " · tonalité libre"}.
-        </p>
-      )}
-
-      <input
-        className="prep-input lg-field"
-        value={f.title}
-        maxLength={60}
-        onChange={(e) => put({ title: e.target.value })}
-        aria-label="Titre de la chanson"
-        placeholder={`Titre (auto : ${autoTitle})`}
-      />
-
-      <details>
-        <summary>Exclusions &amp; options avancées</summary>
         <div className="lg-pick" role="group" aria-label="À éviter">
           <b>À éviter</b>
           <div>
@@ -896,10 +869,9 @@ function Create({ song, songs, total, cycle, busy, installed, inspireSignal, per
       {isAudioGuided && len < 10 && <p className="lg-note lg-warn">Choisis un passage d&apos;au moins 10 secondes.</p>}
       {allKept && <p className="lg-note lg-warn">Laisse au moins un instrument sur « S&apos;inspirer ».</p>}
       {missing && <p className="lg-note">{missing}</p>}
-      <p className="lg-note" title={words}><strong>Prompt :</strong> {words.length > 110 ? `${words.slice(0, 107)}…` : words}</p>
-      <Go off={busy || !ready || !!missing || allKept || (isAudioGuided && len < 10)} wait={estWait} onClick={go}>
+      <div className="lg-stick" title={words}><Go off={busy || !ready || !!missing || allKept || (isAudioGuided && len < 10)} wait={estWait} onClick={go}>
         {goLabel}
-      </Go>
+      </Go></div>
       {!ready && <p className="lg-note">{useFast ? "Le moteur AVA Rapide" : "Le moteur AVA Studio"} n&apos;est pas installé sur ce Mac.</p>}
     </>
   );
@@ -1334,6 +1306,14 @@ function Melody({ song, cycle, busy, onAct }: Props & { song: Song }) {
   );
 }
 
+// eight tools under four words; a word opens its panel, the same word folds it
+const GROUPS: [string, string, [Tab, string][]][] = [
+  ["Créer", "Une chanson neuve à partir de quelques mots", [["create", "Créer"]]],
+  ["Transformer", "Refaire, remixer, séparer, ajouter une mélodie", [["recreate", "Ma composition"], ["remix", "Remix"], ["edit", "Refaire"], ["stems", "Stems"], ["melody", "Mélodie"], ["craft", "AudioCraft"]]],
+  ["Finir", "Niveau, largeur, son du disque", [["master", "Master"]]],
+  ["Jouer", "La musique se fabrique pendant que tu l'écoutes", [["live", "En direct"]]],
+];
+
 export function StudioInspector(p: Props) {
   const [tab, setTab] = useState<Tab>(last.tab);
   const lastSeq = useRef(0);
@@ -1354,31 +1334,25 @@ export function StudioInspector(p: Props) {
   }, [p.personaSignal]);
 
   const now: Tab = p.song || tab === "live" ? tab : "create";
+  const group = GROUPS.find((g) => g[2].some(([k]) => k === now))!;
   const go = (t: Tab) => { keepTab(t); setTab(t); };
   return (
-    <aside className="lg-inspect" aria-label="Outils">
-      <div className="prep-seg lg-tabs" role="group" aria-label="Outils">
-        {([["create", "Créer"], ["edit", "Modifier"], ["remix", "Remix"], ["stems", "Stems"], ["master", "Master"], ["craft", "AudioCraft"], ["melody", "Mélodie"], ["live", "En direct"]] as const).map(([k, l]) => {
-          const disabled = k !== "create" && k !== "live" && !p.song;
-          return (
-            <button
-              key={k}
-              type="button"
-              aria-pressed={now === k}
-              disabled={disabled}
-              title={disabled ? "Ouvre ou crée d'abord un morceau pour utiliser cet outil" : undefined}
-              onClick={() => go(k)}
-            >
-              {l}
-            </button>
-          );
+    <aside className="lg-inspect" aria-label="Outils" data-open={p.open || undefined}>
+      <div className="lg-rail" role="group" aria-label="Outils">
+        {GROUPS.map(([l, what, tabs]) => {
+          const mine = tabs === group[2], off = !p.song && l !== "Créer" && l !== "Jouer";
+          return <button key={l} type="button" className="hw-btn" aria-expanded={mine && p.open} disabled={off} title={off ? "Ouvre ou crée d'abord un morceau" : what} onClick={() => { if (mine) p.onOpen(!p.open); else { go(tabs[0][0]); p.onOpen(true); } }}>{l}</button>;
         })}
       </div>
+      {p.open && <div className="lg-panel" data-tab={now}>
+      {group[2].length > 1 && <div className="prep-seg lg-tabs" role="group" aria-label={group[0]}>{group[2].map(([k, l]) => <button key={k} type="button" aria-pressed={now === k} onClick={() => go(k)}>{l}</button>)}</div>}
       <div className="lg-tool">
         {now === "create" ? (
           <Create {...p} />
         ) : now === "edit" ? (
           <Edit {...p} song={p.song!} />
+        ) : now === "recreate" ? (
+          <StudioRecreate tracks={p.tracks} total={p.total} cycle={p.cycle} head={p.head} busy={p.busy} ace={!!p.installed?.ace} craft={!!p.installed?.musicgen} onAct={p.onAct} />
         ) : now === "remix" ? (
           <StudioRemix
             tracks={p.tracks}
@@ -1387,6 +1361,8 @@ export function StudioInspector(p: Props) {
             busy={p.busy}
             ace={p.installed?.ace ?? false}
             canUndo={p.canUndo}
+            stems={p.stems.length > 0}
+            onLayer={() => p.onAct({ do: "layer" })}
             onRemake={(style, name, near, parts, scope) => p.onAct({ do: "remake", style: promptOf([style], ""), name: `${name} · ${FR.get(style) ?? style}`, near, parts, scope })}
             onFx={(kind, amount, ids) => p.onAct({ do: "fx", kind, amount, ids })}
             onUndo={() => p.onAct({ do: "undo" })}
@@ -1405,6 +1381,7 @@ export function StudioInspector(p: Props) {
           <Melody {...p} song={p.song!} />
         )}
       </div>
+      </div>}
     </aside>
   );
 }

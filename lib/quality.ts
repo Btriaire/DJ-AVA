@@ -7,13 +7,6 @@ export const QUALITY_LABEL: Record<QualityLevel, string> = {
   LQ: "Basse"
 };
 
-export const QUALITY_HINT: Record<QualityLevel, string> = {
-  HR: "256 kbps et plus",
-  HQ: "160 à 255 kbps",
-  STD: "96 à 159 kbps",
-  LQ: "moins de 96 kbps"
-};
-
 // Higher number = better. "HQ" as a filter means HQ or better.
 export const QUALITY_RANK: Record<QualityLevel, number> = { LQ: 0, STD: 1, HQ: 2, HR: 3 };
 

@@ -1,15 +1,28 @@
 "use client";
 // A set out of the whole catalogue: songs of a style or around an artist, their tempo read while they are already shown.
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Song } from "@/lib/explore";
+import { blend, type Song } from "@/lib/explore";
 import type { LibTrack } from "@/lib/library";
 import { drawSongs } from "@/lib/oneClick";
+import { usable } from "@/lib/wishes";
 import { ask } from "./explore/useExplore";
 import type { Found, ListPage } from "@/lib/explore";
 
-export interface Wish { kind: "style" | "artist" | "near"; q: string; name: string }
+export interface Wish { kind: "style" | "artist" | "near" | "mix"; q: string; name: string; asks?: string[]; more?: string[] } // mix: several searches crossed, `more` only when they give too little
 
-async function songsFor(w: Wish): Promise<Song[]> {
+// The lists people made for these words, crossed: what several of them hold comes first, without hour-long mixes nor karaoke.
+async function crossed(asks: string[]): Promise<Song[][]> {
+  const found = await Promise.all(asks.map((q) => ask<Found>("find", q).catch(() => null)));
+  if (!found.some(Boolean)) throw new Error("Le catalogue ne répond pas. Vérifie ta connexion, puis réessaie.");
+  const lists = await Promise.all(found.flatMap((f) => (f?.playlists ?? []).slice(0, 4)).map((p) => ask<ListPage>("playlist", p.id).then((l) => l.tracks, () => [])));
+  return [...lists, ...found.map((f) => f?.tracks ?? [])].map((l) => l.filter(usable));
+}
+
+async function songsFor(w: Wish, minutes: number): Promise<Song[]> {
+  if (w.kind === "mix") {
+    const lists = await crossed(w.asks ?? [w.q]), mix = blend(lists, new Set(), 150), sec = mix.reduce((s, x) => s + x.duration, 0);
+    return w.more?.length && sec < minutes * 60 * 1.6 ? blend([...lists, ...(await crossed(w.more))], new Set(), 150) : mix;
+  }
   if (w.kind === "near") return (await ask<ListPage>("radio", w.q)).tracks;
   const f = await ask<Found>("find", w.q);
   if (w.kind === "artist") { // their own songs, and those that go with them
@@ -27,7 +40,9 @@ export function useCatalogSet(minutes: number, known: LibTrack[]) {
   useEffect(() => () => { turn.current++; }, []); // closed: nothing more is asked
   const draw = useCallback(async (songs: Song[], min: number) => {
     const my = ++turn.current, have = new Map(known.filter((t) => t.source === "youtube" && t.bpm).map((t) => [t.url, t]));
-    const drawn = drawSongs(songs, min, Math.floor(Math.random() * 1e6)).map((t) => { const k = have.get(t.id); return k ? { ...t, bpm: k.bpm, camelot: k.camelot } : t; });
+    let left = min * 60 * 2.5; // lists crossed: the songs several of them hold come first, the draw stays among those
+    const best = songs[0]?.near ? songs.filter((s) => { const ok = left > 0; left -= s.duration; return ok; }) : songs;
+    const drawn = drawSongs(best, min, Math.floor(Math.random() * 1e6)).map((t) => { const k = have.get(t.id); return k ? { ...t, bpm: k.bpm, camelot: k.camelot } : t; });
     const todo = drawn.filter((t) => !t.bpm); let read = drawn.length - todo.length;
     setState({ busy: false, error: drawn.length < 2 ? "Pas assez de titres pour en faire un set. Essaie autre chose." : "", songs, drawn, read });
     await Promise.all([0, 1, 2, 3].map(async () => { // four at a time, as many as the server takes
@@ -39,10 +54,10 @@ export function useCatalogSet(minutes: number, known: LibTrack[]) {
       }
     }));
   }, [known]);
-  const go = async (w: Wish) => {
+  const go = async (w: Wish, min = minutes) => {
     const my = ++turn.current;
     setWish(w); setState({ busy: true, error: "", songs: [], drawn: [], read: 0 });
-    try { const songs = await songsFor(w); if (my === turn.current) await draw(songs, minutes); }
+    try { const songs = await songsFor(w, min); if (my === turn.current) await draw(songs, min); }
     catch (e) { if (my === turn.current) setState({ busy: false, error: (e as Error).message, songs: [], drawn: [], read: 0 }); }
   };
   return { wish, ...state, go, again: (min = minutes) => void draw(state.songs, min) };

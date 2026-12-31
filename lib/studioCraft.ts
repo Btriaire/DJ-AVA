@@ -73,7 +73,7 @@ export const CRAFT_RECIPES: readonly CraftRecipe[] = [
 export function tileStereo(
   s: Stereo,
   targetSamples: number,
-  fadeSamples = 960
+  fadeSamples = 96 // two thousandths of a second: longer, each repeat lost the attack of its first kick
 ): Stereo {
   const [left, right] = s;
   const len = left.length;

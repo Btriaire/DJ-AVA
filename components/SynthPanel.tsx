@@ -1,4 +1,5 @@
 "use client";
+import { Glyph } from "./Icons";
 import { useHeldKeys } from "./heldKeys";
 import { LAMP } from "@/lib/lamp";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -759,7 +760,7 @@ export function SynthPanel({ engine }: Props) {
           {/* graphical editing tools — act on the selected (highlighted) region */}
           <div className="flex flex-wrap items-center gap-1">
             <button onClick={() => edit(() => synth.reverseRegion())} className="hw-btn px-2" title="Inverser la sélection">Rev</button>
-            <button onClick={() => edit(() => synth.normalizeRegion())} className="hw-btn px-2" title="Normaliser (pic à 0 dB)">▲ Norm</button>
+            <button onClick={() => edit(() => synth.normalizeRegion())} className="hw-btn px-2" title="Normaliser (pic à 0 dB)"><Glyph k="up" /> Norm</button>
             <button onClick={() => edit(() => synth.fadeRegion("in"))} className="hw-btn px-2" title="Fondu d'entrée">◢ In</button>
             <button onClick={() => edit(() => synth.fadeRegion("out"))} className="hw-btn px-2" title="Fondu de sortie">◣ Out</button>
             <button onClick={() => edit(() => synth.gainRegion(1.4))} className="hw-btn px-2" title="Amplifier (+3 dB)">＋ Gain</button>

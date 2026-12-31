@@ -8,25 +8,23 @@ import { compatibleQuery, searchTracks } from "@/lib/trackSearch";
 import { splitTitle } from "@/lib/trackTitle";
 import { dedupeOnline, rankOnline } from "@/lib/trackRank";
 import { useState, useRef, useMemo, useSyncExternalStore, useEffect, useCallback } from "react";
-import { loadLibrary, saveLibrary, uid, idbGetBlob } from "@/lib/library";
-import { enqueuePrep, getPrepState, subscribePrep, PREP_QS, hashesByModel, prepModelOf, getPrepModel, type PrepModel } from "@/lib/stemPrep";
+import { LIBRARY_EVENT, filled, loadLibrary, patchTrack, saveLibrary, uid } from "@/lib/library";
+import { LONG_TRACK_SEC, autoPrepare, haveOf, isReady, missingSteps, prepareAll, usePrepRun, usePrepStatus, type StepId } from "@/lib/prepAll";
+import { adoptMarks, cuedNames, loadCues, saveCues } from "@/lib/deckCues";
+import { DeckSend } from "@/components/prep/DeckSend";
+import { MidiShelf } from "./prep/MidiShelf";
+import { PrepDesk, TrackSteps } from "./prep/PrepDesk";
+import { PREP_QS, getPrepState, prepModelOf, subscribePrep, getPrepModel, type PrepModel } from "@/lib/stemPrep";
 import { PrepModelSwitch } from "./prep/PrepModelSwitch";
-import { padJob, padReady, runPadNow, runStemsPad, subscribePadJob } from "@/lib/stemsPadPrep";
-import { hasPrep, prepOf, prepareFromServer } from "@/lib/audio/remixPrepStore";
+import { prepOf } from "@/lib/audio/remixPrepStore";
 import { CalmPill } from "./prep/CalmPill";
 import { styleFit, bestStyles, matchesStyle } from "@/lib/prepStyleFit";
 import { STYLES, type RecipeId } from "@/lib/remixStyles";
 import { StylePill } from "./prep/StylePill";
 import { calmFromPrep, matchesCalmFilter, CALM_FILTER_OPTIONS, type CalmFilter } from "@/lib/prepCalm";
-import { queueAnalysis } from "@/lib/analyze";
-import { analyzeLibraryTrack } from "@/lib/analyzeTrack";
 import { Journey, buildJourney } from "./prep/Journey";
-import { PrepBoardPanel } from "./prep/PrepBoardPanel";
-import { prepBoard } from "@/lib/prepBoard";
-import { prepGaps } from "@/lib/prepGaps";
-import { PrepGapsList } from "./prep/PrepGapsList";
 import { SetEditor } from "./prep/SetEditor";
-import { qualityFromKbps, kbpsFromSize, QUALITY_LABEL, QUALITY_RANK } from "@/lib/quality";
+import { QUALITY_LABEL, QUALITY_RANK } from "@/lib/quality";
 import { SetWizard, type WizardDest as SendDest, type SetDraft, type WizardInitial as SetStudioInitial } from "./playlist/SetWizard";
 
 import { useStemsShared } from "@/lib/stemsShared";
@@ -38,11 +36,13 @@ import type { AudiusTrack } from "@/lib/audius";
 import type { QualityLevel } from "@/lib/quality";
 import type { VideoLevel } from "@/lib/videoQuality";
 import type { VideoMeta } from "@/lib/videoMeta";
-import { BpmChip, Cover, Icon, KeyChip, Mosaic, StemPill, StepPill, fmtDur, stemInfoFrom } from "./prep/parts";
-import { AmbientHero, PlayDisc, QuickSets } from "./prep/AmbientHero";
-import { DurationBar, KeyWheel, MiniKeyWheel, QualityBars, StemQuad, camelotColour, StemsDonut, TempoHistogram, TempoRuler } from "./prep/TrayOverview";
+import { BpmChip, Cover, Icon, KeyChip, StemPill, fmtDur, stemInfoFrom } from "./prep/parts";
+import { AmbientHero, PlayDisc } from "./prep/AmbientHero";
+import { DurationBar, KeyWheel, MiniKeyWheel, QualityBars, StemQuad, camelotColour, TempoHistogram, TempoRuler } from "./prep/TrayOverview";
 import { Section, SegFilter, StepBadge, useStored, useStoredOpen } from "./prep/Blocks";
 import { TrackPreviewBar } from "./prep/TrackPreviewBar";
+import { VstFeed } from "./jam/VstFeed";
+import type { DJEngine } from "@/lib/audio/engine";
 import "./prep/prep-view.css";
 
 const PREP_QUICK_TAGS = ["Warm-up", "Peak-time", "Closing", "Banger", "Deep", "Vocal", "Hypnotic", "Classic"];
@@ -57,7 +57,6 @@ type QualityFilter = "all" | "HR" | "HQ" | "STD" | "LQ" | "unknown";
 type ResultQualityFilter = "all" | "HQ" | "HR";
 type VideoFilter = "all" | "HD" | "FHD" | "4K";
 
-const LONG_TRACK_SEC = 1200; // 20 minutes
 
 const DUR_FILTERS: { key: DurationFilterKey; label: string; min: number; max: number }[] = [
   { key: "all", label: "Toutes", min: 0, max: 0 },
@@ -78,9 +77,6 @@ const SRC_BADGE: Record<string, { label: string; color: string }> = {
   spotify: { label: "Spotify", color: "#1ed760" },
 };
 
-// the audio quality is read from the YouTube page: not for local files, nor for Spotify titles (spotDL picks the audio)
-const qualityCheckable = (t: LibTrack) => t.source !== "local" && t.source !== "spotify";
-
 const QUALITY_COLORS: Record<QualityLevel | "unknown", string> = {
   HR: "#a78bfa",
   HQ: "#34d399",
@@ -100,7 +96,7 @@ const VIDEO_COLORS: Record<VideoLevel | "unknown", string> = {
 // tray table columns: check, sleeve, title, BPM, key, length, stems, actions
 // (phone: check, sleeve, title, stems — BPM, key and length go under the title)
 // list rows: compact in a narrow tray; from 56rem of tray width the tempo gets its own wide column, plus stems and length columns
-const ROW_COLS = "[grid-template-columns:28px_40px_minmax(0,1fr)_auto] sm:[grid-template-columns:28px_40px_minmax(0,1fr)_56px_66px_112px_64px] @4xl:[grid-template-columns:28px_44px_minmax(220px,1.2fr)_minmax(180px,1fr)_96px_172px_150px_64px]";
+const ROW_COLS = "[grid-template-columns:28px_var(--cover)_minmax(0,1fr)_auto] sm:[grid-template-columns:28px_var(--cover)_minmax(0,1fr)_56px_66px_212px_40px] @4xl:[grid-template-columns:28px_var(--cover)_minmax(220px,1.2fr)_minmax(180px,1fr)_96px_172px_150px_64px]";
 const LIST_ACCENTS = ["#22d3ee", "#34d399", "#ffcc00", "#a78bfa", "#f97316", "#fdba74"];
 const DUR_OPTIONS = DUR_FILTERS.map((f) => [f.key, f.label] as const);
 const RESULT_AUDIO_OPTIONS = [["all", "Toutes"], ["HQ", "HQ et plus"], ["HR", "HiRes"]] as const;
@@ -125,7 +121,7 @@ function KeyBadge({ camelot }: { camelot?: string }) {
   );
 }
 
-export default function PrepView({ onLaunchSet }: { onLaunchSet?: (dest: SendDest, playlistId: string) => void } = {}) {
+export default function PrepView({ onLaunchSet, engine }: { onLaunchSet?: (dest: SendDest, playlistId: string) => void; engine?: DJEngine | null } = {}) {
   const [lib, setLib] = useState(() => loadLibrary());
   const [newListName, setNewListName] = useState<string | null>(null); // null = formulaire fermé
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null); // première pression sur Supprimer
@@ -164,20 +160,17 @@ export default function PrepView({ onLaunchSet }: { onLaunchSet?: (dest: SendDes
       return next;
     });
   };
-  const libRef = useRef(lib);
   const prepState = useSyncExternalStore(subscribePrep, getPrepState, getPrepState);
   const prepModel = useSyncExternalStore(subscribePrep, getPrepModel, () => "htdemucs_6s" as PrepModel); // 4 or 6 tracks for the next preparations
   const sharedStems = useStemsShared();
   const setPreps = useSetPrep();
 
-  const [analyzingIds, setAnalyzingIds] = useState<Set<string>>(new Set());
-  const [failedIds, setFailedIds] = useState<Set<string>>(new Set());
-  const [checkingQualityIds, setCheckingQualityIds] = useState<Set<string>>(new Set());
   const [viewMode, setViewMode] = useStored<"list" | "grid">("view", "grid", ["list", "grid"]);
   const [gridSize, setGridSize] = useStored<"S" | "M" | "L">("grid", "M", ["S", "M", "L"]);
+  const [vstOpen, setVstOpen] = useState(false);
   const [inspectedId, setInspectedId] = useState<string | null>(null);
   const [newTagText, setNewTagText] = useState("");
-  const [quickCrateFilter, setQuickCrateFilter] = useState<"all" | "rated" | "cues" | "stems" | "nostems">("all");
+  const [quickCrateFilter, setQuickCrateFilter] = useState<"all" | "rated" | "cues" | "stems" | "nostems" | "todo">("all");
   const [quickTagFilter, setQuickTagFilter] = useState<string>("");
   const [setsOpen, setSetsOpen] = useStoredOpen("sets");
   const [wizardOpen, setWizardOpen] = useStoredOpen("wizard");
@@ -195,12 +188,21 @@ export default function PrepView({ onLaunchSet }: { onLaunchSet?: (dest: SendDes
 
   const [editingSetId, setEditingSetId] = useState<string | null>(null);
   const persist = (fn: (d: LibraryData) => LibraryData) => {
-    const next = fn(libRef.current);
-    if (saveLibrary(next)) {
-      libRef.current = next;
-      setLib(next);
-    }
+    const next = fn(loadLibrary()); // built on what is stored: the preparation writes to the same library while this view is open
+    if (saveLibrary(next)) setLib(filled(next));
+    else flash("Sauvegarde impossible : le stockage de l'application est plein.", 10000);
   };
+  useEffect(() => {
+    const again = () => setLib(loadLibrary());
+    window.addEventListener(LIBRARY_EVENT, again);
+    // the markers once placed here go to the decks (they were kept apart, and no deck read them)
+    for (const t of loadLibrary().tracks) {
+      if (!t.cues?.length) continue;
+      const r = adoptMarks(t.cues, loadCues(t.name));
+      if (r.rest.length < t.cues.length) { saveCues(t.name, r.cues); patchTrack(t.id, { cues: r.rest }); }
+    }
+    return () => window.removeEventListener(LIBRARY_EVENT, again);
+  }, []);
 
   // a title prepared in this session has its hash in the prep state before the library knows it
   const withHash = useCallback((t: LibTrack): LibTrack => (t.stemHash ? t : { ...t, stemHash: prepState.ready.find(r => r.trackId === t.id)?.hash }), [prepState.ready]);
@@ -255,294 +257,48 @@ export default function PrepView({ onLaunchSet }: { onLaunchSet?: (dest: SendDes
 
   // tracks over 20 min take hours to download and split: the first click warns,
   // a second click on the same tracks starts them (window.confirm is always "no" in the Mac app)
-  // STEMS PAD: the in-depth sample search of every song whose stems are ready (also made by itself after each preparation)
-  const padState = useSyncExternalStore(subscribePadJob, padJob, padJob);
-  const padJobView = padState.running ? padState : null;
-  // per-track pad state: which songs already have their pad samples (one request for all the tracks shown)
-  type PrepKind = "eq" | "drum" | "voice" | "remix";
-  const [batch, setBatch] = useState<{ kind: PrepKind | "all"; done: number; total: number } | null>(null);
-  const [padReadySet, setPadReadySet] = useState<Set<string>>(() => new Set());
-  const padHashes = laterTracks.map((t) => t.stemHash).filter((h): h is string => !!h).join(",");
-  useEffect(() => {
-    let live = true;
-    const check = () => { if (padHashes) void padReady(padHashes.split(",")).then((r) => { if (live) setPadReadySet(r); }); };
-    check();
-    const t = setInterval(check, 10000);
-    return () => { live = false; clearInterval(t); };
-  }, [padHashes, padState.done, padState.running, padState.urgent?.length]);
-  // 15 bandes: which songs already have their spectral analysis (one request for all the tracks shown)
-  const [eqReadySet, setEqReadySet] = useState<Set<string>>(() => new Set());
-  const [eqRunning, setEqRunning] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    const hashes = laterTracks.map((t) => t.stemHash).filter((h): h is string => !!h);
-    const check = () => {
-      if (!hashes.length) return;
-      // one call per model: 4- and 6-track stems live in different cache folders
-      Promise.all(
-        hashesByModel(hashes).map(([model, list]) =>
-          fetch(`/api/stems/fx?status=1&model=${model}${PREP_QS}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hashes: list }) })
-            .then((r) => r.json() as Promise<{ ready?: string[] }>)
-            .then((j) => j.ready ?? [])
-        )
-      )
-        .then((parts) => { if (live) setEqReadySet(new Set(parts.flat())); })
-        .catch(() => undefined);
-    };
-    check();
-    const t = setInterval(check, 10000);
-    return () => { live = false; clearInterval(t); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [laterTracks.length, eqRunning, batch?.done]);
-  const eqPill = (track: LibTrack) => (
-    <StepPill kind="eq"
-      hasStems={stemOf(track.id).state === "done"}
-      ready={!!track.stemHash && eqReadySet.has(track.stemHash)}
-      running={!!track.stemHash && eqRunning === track.stemHash}
-      onRun={() => {
-        if (!track.stemHash) return;
-        setEqRunning(track.stemHash);
-        void runPrep(["eq"], [track]).finally(() => setEqRunning(null));
-      }}
-    />
+  const prepRun = usePrepRun();
+  const status = usePrepStatus(laterTracks.flatMap((t) => (t.stemHash ? [t.stemHash] : [])));
+  const [cueTick, setCueTick] = useState(0); // a marker was placed or removed here
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the markers live in the storage: read again when one may have changed
+  const cued = useMemo(() => cuedNames(), [cueTick, prepRun.done]);
+  // what each song of the tray still lacks: the desk, the lamps of the songs and the "à compléter" filter all read this
+  const missing = useMemo(
+    () => new Map(laterTracks.map((t) => [t.id, missingSteps(t, haveOf(t, status, cued))])),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- haveOf reads the prepared stems and the server's list
+    [laterTracks, status, cued, prepState.ready, sharedStems.known]
   );
-  const padPill = (track: LibTrack) => {
-    const hasStems = stemOf(track.id).state === "done";
-    const running = !!track.stemHash && (padState.current === track.stemHash || (padState.urgent ?? []).includes(track.stemHash));
-    return (
-      <StepPill kind="pads"
-        hasStems={hasStems}
-        ready={!!track.stemHash && padReadySet.has(track.stemHash)}
-        running={running}
-        onRun={() => void deepPads([track])}
-      />
-    );
+  const setDeckCue = (name: string, slot: number, t: number | null) => {
+    const c = loadCues(name);
+    c[slot] = t;
+    saveCues(name, c);
+    setCueTick((n) => n + 1);
   };
-  const deepPads = async (tracks: LibTrack[]) => {
-    const list = tracks.filter((t) => t.stemHash && stemOf(t.id).state === "done");
-    if (!list.length) return flash("Stems Pad : prépare d'abord les stems de ces titres.");
-    if (list.length === 1) {
-      // one title: runs at once, even while a batch is going
-      const one = list[0];
-      const ok = await runPadNow({ stemHash: one.stemHash, bpm: one.bpm });
-      return flash(ok
-        ? `Stems Pad : « ${one.name} » est prêt (boucles et coups pour les pads).`
-        : "Stems Pad : les fichiers de stems de ce titre ne sont plus sur le disque. Relance « + stems ».", ok ? 6000 : 12000);
-    }
-    if (!(await runStemsPad(list))) return;
-    const j = padJob();
-    if (j.ok === 0) {
-      return flash("Stems Pad : les fichiers de stems de ce titre ne sont plus sur le disque. Relance « + stems » pour les refaire, puis « + pads ».", 12000);
-    }
-    flash(`Stems Pad : ${j.ok} titre${j.ok > 1 ? "s" : ""} analysé${j.ok > 1 ? "s" : ""} en profondeur (boucles de 1, 2 et 4 mesures, coups coupés sur l'attaque, réserve pour Rafraîchir).`);
-  };
-  // Prépa batterie: which songs already have their drum analysis (one request for all the tracks shown)
-  const [drumReadySet, setDrumReadySet] = useState<Set<string>>(() => new Set());
-  const [drumRunning, setDrumRunning] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    const hashes = laterTracks.map((t) => t.stemHash).filter((h): h is string => !!h);
-    const check = () => {
-      if (!hashes.length) return;
-      // one call per model: 4- and 6-track stems live in different cache folders
-      Promise.all(
-        hashesByModel(hashes).map(([model, list]) =>
-          fetch(`/api/stems/drums?status=1&model=${model}${PREP_QS}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hashes: list }) })
-            .then((r) => r.json() as Promise<{ ready?: string[] }>)
-            .then((j) => j.ready ?? [])
-        )
-      )
-        .then((parts) => { if (live) setDrumReadySet(new Set(parts.flat())); })
-        .catch(() => undefined);
-    };
-    check();
-    const t = setInterval(check, 10000);
-    return () => { live = false; clearInterval(t); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [laterTracks.length, drumRunning, batch?.done]);
-  const drumPill = (track: LibTrack) => (
-    <StepPill kind="drums"
-      hasStems={stemOf(track.id).state === "done"}
-      ready={!!track.stemHash && drumReadySet.has(track.stemHash)}
-      running={!!track.stemHash && drumRunning === track.stemHash}
-      onRun={() => {
-        if (!track.stemHash) return;
-        setDrumRunning(track.stemHash);
-        void runPrep(["drum"], [track]).finally(() => setDrumRunning(null));
-      }}
-    />
-  );
-  // Prépa voix: which songs already have their voice analysis (one request for all the tracks shown)
-  const [voiceReadySet, setVoiceReadySet] = useState<Set<string>>(() => new Set());
-  const [voiceRunning, setVoiceRunning] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    const hashes = laterTracks.map((t) => t.stemHash).filter((h): h is string => !!h);
-    const check = () => {
-      if (!hashes.length) return;
-      // one call per model: 4- and 6-track stems live in different cache folders
-      Promise.all(
-        hashesByModel(hashes).map(([model, list]) =>
-          fetch(`/api/stems/voice?status=1&model=${model}${PREP_QS}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hashes: list }) })
-            .then((r) => r.json() as Promise<{ ready?: string[] }>)
-            .then((j) => j.ready ?? [])
-        )
-      )
-        .then((parts) => { if (live) setVoiceReadySet(new Set(parts.flat())); })
-        .catch(() => undefined);
-    };
-    check();
-    const t = setInterval(check, 10000);
-    return () => { live = false; clearInterval(t); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [laterTracks.length, voiceRunning, batch?.done]);
-  const voicePill = (track: LibTrack) => (
-    <StepPill kind="voice"
-      hasStems={stemOf(track.id).state === "done"}
-      ready={!!track.stemHash && voiceReadySet.has(track.stemHash)}
-      running={!!track.stemHash && voiceRunning === track.stemHash}
-      onRun={() => {
-        if (!track.stemHash) return;
-        setVoiceRunning(track.stemHash);
-        void runPrep(["voice"], [track]).finally(() => setVoiceRunning(null));
-      }}
-    />
-  );
-  // Prépa Remix: which songs already have their deep reading of the stems (kept in the browser)
-  const [remixReadySet, setRemixReadySet] = useState<Set<string>>(() => new Set());
-  const [remixRunning, setRemixRunning] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    const hashes = laterTracks.map((t) => t.stemHash).filter((h): h is string => !!h);
-    void Promise.all(hashes.map(async (h) => ((await hasPrep(h)) ? h : null))).then((r) => { if (live) setRemixReadySet(new Set(r.filter((h): h is string => !!h))); });
-    return () => { live = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- laterTracks identity changes every render; keying on length is intentional
-  }, [laterTracks.length, remixRunning, batch?.done]);
-  const remixPill = (track: LibTrack) => (
-    <StepPill kind="remix"
-      hasStems={stemOf(track.id).state === "done"}
-      ready={!!track.stemHash && remixReadySet.has(track.stemHash)}
-      running={!!track.stemHash && remixRunning === track.stemHash}
-      onRun={() => {
-        const h = track.stemHash;
-        if (!h) return;
-        setRemixRunning(h);
-        void prepareFromServer(h, prepModelOf(h), PREP_QS, track.bpm ?? 0).finally(() => setRemixRunning(null));
-      }}
-    />
-  );
-  // the calm score of a song, estimated from its prepared reading (shown once that reading exists)
-  const calmPill = (track: LibTrack) => {
-    const d = track.stemHash && remixReadySet.has(track.stemHash) ? prepOf(track.stemHash) : null;
-    return <CalmPill score={d ? calmFromPrep(d) : null} />;
-  };
-  const stylePill = (track: LibTrack) => {
-    const d = track.stemHash ? prepOf(track.stemHash) : null;
-    const fit = d ? styleFit(d, track.bpm) : null;
-    const best = fit ? bestStyles(fit) : [];
-    return <StylePill best={best} />;
-  };
-  // 15 bandes Prep: the spectra of every prepared song (the recipes of the EQ come from them), computed once and kept
-  const PREP_KINDS: Record<PrepKind, { label: string; url: (t: LibTrack) => string; field: string; done: (ready: number, total: number) => string }> = {
-    eq: {
-      label: "15 bandes Prep",
-      url: (t) => `/api/stems/fx?hash=${t.stemHash}&model=${prepModelOf(t.stemHash)}${PREP_QS}`,
-      field: "fx",
-      done: (ready, total) => `15 bandes Prep : ${ready}/${total} titre${total > 1 ? "s" : ""} avec leur analyse spectrale : les recettes sont prêtes dans l'égaliseur.`,
-    },
-    drum: {
-      label: "Prépa batterie",
-      url: (t) => `/api/stems/drums?hash=${t.stemHash}&model=${prepModelOf(t.stemHash)}${PREP_QS}&bpm=${t.bpm ?? 0}`,
-      field: "drums",
-      done: (ready, total) => `Prépa batterie : ${ready}/${total} titre${total > 1 ? "s" : ""} avec leur analyse de batterie (kick, caisse, charley, groove, fills).`,
-    },
-    remix: {
-      label: "Prépa Remix",
-      url: () => "",
-      field: "remix",
-      done: (ready, total) => `Prépa Remix : ${ready}/${total} titre${total > 1 ? "s" : ""} lus en profondeur : repos de la voix, fiche de chaque stem, coups de batterie. Le Remix place ses transitions entre les mots.`,
-    },
-    voice: {
-      label: "Prépa voix",
-      url: (t) => `/api/stems/voice?hash=${t.stemHash}&model=${prepModelOf(t.stemHash)}${PREP_QS}`,
-      field: "voice",
-      done: (ready, total) => `Prépa voix : ${ready}/${total} titre${total > 1 ? "s" : ""} avec leur analyse de voix (phrases, syllabes, sifflantes, souffles).`,
-    },
-  };
-
-  const runPrep = async (kinds: PrepKind[], tracks: LibTrack[]) => {
-    const list = tracks.filter((t) => t.stemHash && stemOf(t.id).state === "done");
-    if (!list.length) {
-      const label = kinds.length > 1 ? "Tout préparer" : PREP_KINDS[kinds[0]].label;
-      return flash(`${label} : prépare d'abord les stems de ces titres.`);
-    }
-
-    let done = 0;
-    let allReady = 0;
-    const total = list.length * kinds.length;
-
-    for (const kind of kinds) {
-      const { url, field, done: doneMsg } = PREP_KINDS[kind];
-      let ready = 0;
-      let next = 0; // shared by the two workers: each title is run once
-
-      const workers = Array.from({ length: kind === "remix" ? 1 : 2 }, async () => { // the deep reading decodes whole stems: one title at a time
-        while (next < list.length) {
-          const t = list[next++];
-          try {
-            if (kind === "remix") {
-              if (await prepareFromServer(t.stemHash as string, prepModelOf(t.stemHash), PREP_QS, t.bpm ?? 0)) ready++;
-            } else {
-              const r = await fetch(url(t));
-              const j = (await r.json()) as Record<string, unknown>;
-              if (j[field]) ready++;
-            }
-          } catch {
-            /* the next song still runs */
-          }
-          done++;
-          setBatch({ kind: kinds.length > 1 ? "all" : kinds[0], done, total });
-        }
-      });
-
-      await Promise.all(workers);
-      allReady += ready;
-      if (kinds.length === 1) flash(doneMsg(ready, list.length), 8000);
-    }
-
-    setBatch(null);
-    if (kinds.length > 1) {
-      flash(`Tout préparé : ${allReady}/${total} analyses (15 bandes, batterie, voix) pour ${list.length} titres.`, 8000);
-    }
-  };
-
-  const eqPrepAll = (tracks: LibTrack[]) => runPrep(["eq"], tracks);
-  const drumPrepAll = (tracks: LibTrack[]) => runPrep(["drum"], tracks);
-  const voicePrepAll = (tracks: LibTrack[]) => runPrep(["voice"], tracks);
-  const remixPrepAll = (tracks: LibTrack[]) => runPrep(["remix"], tracks);
-  const prepEverything = (tracks: LibTrack[]) => runPrep(["eq", "drum", "voice", "remix"], tracks);
-
-  const eqPrepBusy = batch?.kind === "eq";
-  const drumPrepBusy = batch?.kind === "drum";
-  const voicePrepBusy = batch?.kind === "voice";
-  const remixPrepBusy = batch?.kind === "remix";
-  const anyPrepBusy = !!batch;
-  const queueStems = (tracks: LibTrack[]) => {
-    const longTracks = tracks.filter(t => t.durationSec && t.durationSec > LONG_TRACK_SEC);
-    const key = tracks.map(t => t.id).join(",");
-    if (longTracks.length > 0 && pendingLong !== key) {
+  const startPrep = (tracks: LibTrack[], only?: StepId[], again = false) => {
+    const long = !only || only.includes("stems") ? tracks.filter((t) => (t.durationSec ?? 0) > LONG_TRACK_SEC && (again || stemOf(t.id).state !== "done")) : [];
+    const key = tracks.map((t) => t.id).join(",");
+    if (long.length > 0 && pendingLong !== key) {
       setPendingLong(key);
-      flash(
-        longTracks.length === 1
-          ? `« ${longTracks[0].name} » dure ${formatDuration(longTracks[0].durationSec ?? 0)} : téléchargement et séparation très longs. Reclique pour lancer quand même.`
-          : `${longTracks.length} titres dépassent 20 minutes : téléchargement et séparation très longs. Reclique pour lancer quand même.`,
-        10000
-      );
-      return;
+      return flash(`${long.length === 1 ? `« ${long[0].name} » dure ${formatDuration(long[0].durationSec ?? 0)}` : `${long.length} titres dépassent 20 minutes`} : téléchargement et séparation très longs. Reclique pour lancer quand même.`, 10000);
     }
     setPendingLong(null);
-    const count = enqueuePrep(tracks);
-    flash(count > 0 ? (tracks.length === 1 ? `Préparation lancée : ${tracks[0].name}` : `Préparation lancée : ${count} titre(s)`) : "Déjà en préparation ou déjà prêt");
+    setNotice(null);
+    void prepareAll(tracks, only, again).then((n) => { if (!n) flash("Rien à faire : c'est déjà prêt ou déjà en cours."); });
+  };
+  const queueStems = (tracks: LibTrack[]) => startPrep(tracks, ["stems"]);
+  const busyWith = (step: StepId) => new Set(prepRun.running ? prepRun.items.filter((it) => it.steps[step] === "run" || it.steps[step] === "wait").map((it) => it.id) : []);
+  const itemOf = (id: string) => prepRun.items.find((it) => it.id === id);
+  const [auto, setAuto] = useStoredOpen("auto", false); // the work itself is done from the page, in every view (lib/prepAll.ts)
+  useEffect(() => { if (auto) void autoPrepare(); }, [auto]);
+  // the tempo was wrong: what was read with it is read again
+  const setTempo = (t: LibTrack, bpm: number) => {
+    persist((data) => ({ ...data, tracks: data.tracks.map((x) => (x.id === t.id ? { ...x, bpm, bpmEstimated: false } : x)) }));
+    if (t.stemHash) void prepareAll([{ ...t, bpm }], ["drum", "remix", "pads", "cues"], true);
+  };
+  // the calm and the styles of a song, estimated from its reading
+  const readPills = (track: LibTrack) => {
+    const d = track.stemHash && status.remix.has(track.stemHash) ? prepOf(track.stemHash) : null, fit = d ? styleFit(d, track.bpm) : null;
+    return <><CalmPill score={d ? calmFromPrep(d) : null} /><StylePill best={fit ? bestStyles(fit) : []} /></>;
   };
 
   const [searchMore, setSearchMore] = useState(false); // "encore plus" / "étendre": a longer search is running
@@ -632,149 +388,16 @@ export default function PrepView({ onLaunchSet }: { onLaunchSet?: (dest: SendDes
     });
   };
 
-  const analyzeTrack = async (track: LibTrack) => {
-    if (!track.id) return;
-
-    setAnalyzingIds(prev => new Set(prev).add(track.id));
-    setFailedIds(prev => new Set([...prev].filter(id => id !== track.id)));
-
-    try {
-      // a YouTube song: the same quick excerpt analysis (and server memory) as the Radio and the Playlist views
-      if (track.source === "youtube" && track.url) {
-        const fast = await analyzeLibraryTrack(track);
-        if (fast) {
-          setAnalyzingIds(prev => { const next = new Set(prev); next.delete(track.id); return next; });
-          persist(data => ({ ...data, tracks: data.tracks.map(t => t.id === track.id ? { ...t, bpm: fast.bpm, bpmEstimated: true, bpmConfidence: fast.bpmConfidence, camelot: fast.camelot } : t) }));
-          return;
-        }
-      }
-      const blob = track.source === "local"
-        ? await idbGetBlob(track.id)
-        : await fetch(`/api/${track.source}/stream?id=${encodeURIComponent(track.url ?? "")}`).then(r => r.blob());
-
-      if (!blob) throw new Error("Blob introuvable");
-
-      if (track.source === "local" && track.durationSec) {
-        const abr = kbpsFromSize(blob.size, track.durationSec);
-        const quality = qualityFromKbps(abr);
-        persist(data => ({
-          ...data,
-          tracks: data.tracks.map(t => t.id === track.id ? { ...t, abr, quality } : t)
-        }));
-      }
-
-      queueAnalysis(blob, (result) => {
-        setAnalyzingIds(prev => {
-          const next = new Set(prev);
-          next.delete(track.id);
-          return next;
-        });
-
-        if (!result) {
-          setFailedIds(prev => new Set(prev).add(track.id));
-          return;
-        }
-
-        persist(data => ({
-          ...data,
-          tracks: data.tracks.map(t => t.id === track.id ? {
-            ...t,
-            bpm: result.bpm,
-            bpmEstimated: true,
-            bpmConfidence: result.bpmConfidence,
-            camelot: result.camelot
-          } : t)
-        }));
-      });
-    } catch {
-      setAnalyzingIds(prev => {
-        const next = new Set(prev);
-        next.delete(track.id);
-        return next;
-      });
-      setFailedIds(prev => new Set(prev).add(track.id));
-    }
+  const tagChecked = (tag: string) => {
+    if (!tag) return;
+    persist((data) => ({ ...data, tracks: data.tracks.map((t) => (selectedLaterIds.has(t.id) && !t.tags?.includes(tag) ? { ...t, tags: [...(t.tags ?? []), tag] } : t)) }));
+    flash(`${selectedLaterIds.size} titre(s) étiqueté(s) « ${tag} »`);
   };
-
-  const analyzeAllBPM = async () => {
-    const tracksToAnalyze = laterTracks.filter(t =>
-      t.bpm === undefined &&
-      !analyzingIds.has(t.id) &&
-      !failedIds.has(t.id)
-    );
-
-    for (const track of tracksToAnalyze) {
-      await analyzeTrack(track);
-    }
+  const dropChecked = () => {
+    persist((data) => ({ ...data, tracks: data.tracks.map((t) => (selectedLaterIds.has(t.id) ? { ...t, later: false } : t)) }));
+    flash(`${selectedLaterIds.size} titre(s) retiré(s) du bac (toujours dans la bibliothèque)`);
+    setSelectedLaterIds(new Set());
   };
-
-  // tempo ET tonalité manquants, un titre après l'autre ; ce qui est déjà connu est conservé
-  const analyzeIds = async (ids: string[]) => {
-    const todo = lib.tracks.filter(t => ids.includes(t.id) && !analyzingIds.has(t.id));
-    setAnalyzingIds(prev => new Set([...prev, ...todo.map(t => t.id)]));
-    for (const t of todo) {
-      const r = await analyzeLibraryTrack(t);
-      setAnalyzingIds(prev => { const next = new Set(prev); next.delete(t.id); return next; });
-      if (!r) { setFailedIds(prev => new Set(prev).add(t.id)); continue; }
-      persist(data => ({
-        ...data,
-        tracks: data.tracks.map(x => x.id !== t.id ? x : { ...x, bpm: x.bpm || r.bpm, bpmEstimated: x.bpm ? x.bpmEstimated : true, bpmConfidence: x.bpm ? x.bpmConfidence : r.bpmConfidence, camelot: x.camelot || r.camelot }),
-      }));
-    }
-  };
-
-  const checkQuality = async (track: LibTrack) => {
-    if (!track.id || !qualityCheckable(track)) return;
-
-    setCheckingQualityIds(prev => new Set(prev).add(track.id));
-
-    try {
-      const res = await fetch(`/api/youtube/quality?id=${encodeURIComponent(track.url ?? "")}`);
-      const q: { abr?: number | null; quality?: QualityLevel | null; height?: number | null; meta?: VideoMeta | null } = await res.json();
-      const abr = q.abr ?? undefined;
-      const quality = q.quality ?? undefined;
-      const height = q.height ?? undefined;
-      const meta = q.meta && Object.keys(q.meta).length > 0 ? q.meta : undefined;
-
-      persist(lib => ({
-        ...lib,
-        tracks: lib.tracks.map(t => t.id === track.id ? {
-          ...t,
-          abr,
-          quality,
-          height,
-          meta
-        } : t)
-      }));
-    } catch {
-      persist(data => ({
-        ...data,
-        tracks: data.tracks.map(t => t.id === track.id ? {
-          ...t,
-          quality: undefined
-        } : t)
-      }));
-    } finally {
-      setCheckingQualityIds(prev => {
-        const next = new Set(prev);
-        next.delete(track.id);
-        return next;
-      });
-    }
-  };
-
-  const checkAllQuality = async () => {
-    const tracksToCheck = laterTracks.filter(t =>
-      t.source !== "local" &&
-      !t.quality &&
-      !checkingQualityIds.has(t.id)
-    );
-
-    for (const track of tracksToCheck) {
-      await checkQuality(track);
-    }
-  };
-
   const removeLaterTrack = (id: string) => {
     persist(data => ({
       ...data,
@@ -965,7 +588,9 @@ export default function PrepView({ onLaunchSet }: { onLaunchSet?: (dest: SendDes
     if (quickCrateFilter === "rated") {
       result = result.filter((t) => (t.stars ?? 0) >= 4);
     } else if (quickCrateFilter === "cues") {
-      result = result.filter((t) => (t.cues?.length ?? 0) > 0);
+      result = result.filter((t) => cued.has(t.name) || (t.cues?.length ?? 0) > 0);
+    } else if (quickCrateFilter === "todo") {
+      result = result.filter((t) => !isReady(missing.get(t.id) ?? []));
     } else if (quickCrateFilter === "stems") {
       result = result.filter((t) => getStemStatus(t.id) === "done");
     } else if (quickCrateFilter === "nostems") {
@@ -1024,9 +649,9 @@ export default function PrepView({ onLaunchSet }: { onLaunchSet?: (dest: SendDes
       default:
         return hasQuery ? result : result.sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0)); // a search keeps the best match first
     }
-  // remixReadySet changes when a reading lands in memory (prepOf itself is not reactive), so the calm filter must see it
+  // status.remix changes when a reading lands in memory (prepOf itself is not reactive), so the calm filter must see it
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [laterTracks, trayQuery, sortBy, filterTheme, filterGroup, calmFilter, styleFilter, remixReadySet, durationFilter, qualityFilter, videoFilter, quickCrateFilter, quickTagFilter]);
+  }, [laterTracks, trayQuery, sortBy, filterTheme, filterGroup, calmFilter, styleFilter, status.remix, missing, cued, durationFilter, qualityFilter, videoFilter, quickCrateFilter, quickTagFilter]);
 
   const filteredSearchResults = useMemo(() => {
     if (durationFilter === "all" && resultQualityMin === "all" && videoFilter === "all") return searchResults;
@@ -1108,13 +733,11 @@ export default function PrepView({ onLaunchSet }: { onLaunchSet?: (dest: SendDes
   });
 
   // tray row: checkbox, sleeve, title, BPM, key, length, stems, actions on hover
+  const listCoverPx = gridSize === "L" ? 104 : gridSize === "M" ? 68 : 42;
   const renderTrayRow = (track: LibTrack) => {
     const nice = splitTitle(track.name);
     const checked = selectedLaterIds.has(track.id);
-    const analyzing = analyzingIds.has(track.id);
-    const needsAnalysis = !track.bpm || !track.camelot;
     const sub = [track.theme, track.group, track.quality ? QUALITY_LABEL[track.quality] : null].filter(Boolean).join(" · ");
-    const listCoverPx = gridSize === "L" ? 104 : gridSize === "M" ? 68 : 42;
     return (
       <div
         key={track.id}
@@ -1149,11 +772,6 @@ export default function PrepView({ onLaunchSet }: { onLaunchSet?: (dest: SendDes
             <KeyChip camelot={track.camelot} />
             <span className="font-mono text-[11px] text-neutral-500">{fmtDur(track.durationSec)}</span>
             <span className="ml-auto flex items-center gap-1">
-              {needsAnalysis && (
-                <button onClick={() => analyzeTrack(track)} disabled={analyzing} className="hw-btn prep-tap px-2" aria-label={`Analyser le BPM et la tonalité de ${track.name}`}>
-                  {analyzing ? "…" : "Analyser"}
-                </button>
-              )}
               <button onClick={() => removeLaterTrack(track.id)} className="hw-flat" aria-label={`Retirer ${track.name}`}>
                 <Icon name="x" size={14} />
               </button>
@@ -1171,9 +789,11 @@ export default function PrepView({ onLaunchSet }: { onLaunchSet?: (dest: SendDes
         </span>
         <span className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 @4xl:justify-start">
           <span className="hidden @4xl:inline-flex"><StemQuad state={stemOf(track.id).state} pct={stemOf(track.id).pct} /></span>
-          <StemPill info={stemOf(track.id)} onPrepare={() => queueStems([track])} />
           <button type="button" onClick={() => playOne(track)} disabled={!onLaunchSet} className="hw-go prep-tap px-2.5" title="Lance ce titre seul tout de suite">Jouer</button>
-          <span className="inline-flex flex-wrap items-center gap-1 align-middle">{padPill(track)}{eqPill(track)}{drumPill(track)}{voicePill(track)}{remixPill(track)}{calmPill(track)}{stylePill(track)}</span>
+          <DeckSend engine={engine ?? null} track={track} />
+          {["none", "done"].includes(stemOf(track.id).state) ? null : <StemPill info={stemOf(track.id)} onPrepare={() => queueStems([track])} />}
+          <TrackSteps missing={missing.get(track.id) ?? []} item={itemOf(track.id)} onRun={(only, again) => startPrep([track], only, again)} />
+          <span className="inline-flex flex-wrap items-center gap-1 align-middle">{readPills(track)}</span>
         </span>
         <span className="hidden items-center gap-2 @4xl:flex">
           <QualityBars level={track.quality} />
@@ -1181,11 +801,6 @@ export default function PrepView({ onLaunchSet }: { onLaunchSet?: (dest: SendDes
           <span className="font-mono text-[11px] text-neutral-400">{fmtDur(track.durationSec)}</span>
         </span>
         <span className="prep-row-actions flex items-center justify-end gap-1 max-sm:hidden">
-          {needsAnalysis && (
-            <button onClick={() => analyzeTrack(track)} disabled={analyzing} className="hw-btn px-1.5" title="Analyser le BPM et la tonalité" aria-label={`Analyser le BPM et la tonalité de ${track.name}`}>
-              {analyzing ? "…" : "BPM"}
-            </button>
-          )}
           <button onClick={() => removeLaterTrack(track.id)} className="hw-btn p-1" title="Retirer du bac" aria-label={`Retirer ${track.name}`}>
             <Icon name="x" size={12} />
           </button>
@@ -1198,13 +813,8 @@ export default function PrepView({ onLaunchSet }: { onLaunchSet?: (dest: SendDes
   const renderTrayCard = (track: LibTrack) => {
     const nice = splitTitle(track.name);
     const checked = selectedLaterIds.has(track.id);
-    const analyzing = analyzingIds.has(track.id);
-    const checking = checkingQualityIds.has(track.id);
     const hasMeta = !!track.meta && Object.keys(track.meta).length > 0;
-    // a card only offers what is still missing; the rest appears on hover
-    const showAnalyze = track.bpm === undefined || analyzing;
-    const showQuality = qualityCheckable(track) && (!track.quality || checking);
-    const showActions = gridSize !== "S" && (showAnalyze || showQuality || hasMeta);
+    const showActions = gridSize !== "S" && hasMeta;
     return (
       <div
         key={track.id}
@@ -1231,13 +841,7 @@ export default function PrepView({ onLaunchSet }: { onLaunchSet?: (dest: SendDes
             <Icon name="x" size={11} />
           </button>
           {showActions && (
-            <div className="prep-card-actions absolute inset-x-1 top-1/2 flex -translate-y-1/2 flex-wrap justify-center gap-1" data-busy={analyzing || checking}>
-              {showAnalyze && <button onClick={() => analyzeTrack(track)} disabled={analyzing} className="hw-btn prep-tap px-1.5" title="Analyser le BPM et la tonalité">{analyzing ? "Analyse…" : "Analyser"}</button>}
-              {showQuality && (
-                <button onClick={() => checkQuality(track)} disabled={checking} className="hw-btn prep-tap px-1.5" title="Vérifier la qualité audio et vidéo">
-                  {checking ? "Vérif…" : "Qualité"}
-                </button>
-              )}
+            <div className="prep-card-actions absolute inset-x-1 top-1/2 flex -translate-y-1/2 flex-wrap justify-center gap-1">
               {hasMeta && (
                 <button onClick={() => toggleDetails(track.id)} aria-pressed={openDetailsIds.has(track.id)} className="hw-btn prep-tap px-1.5">Détails</button>
               )}
@@ -1261,9 +865,11 @@ export default function PrepView({ onLaunchSet }: { onLaunchSet?: (dest: SendDes
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <StemQuad state={stemOf(track.id).state} pct={stemOf(track.id).pct} />
-          <StemPill info={stemOf(track.id)} onPrepare={() => queueStems([track])} />
           <button type="button" onClick={() => playOne(track)} disabled={!onLaunchSet} className="hw-go prep-tap px-2.5" title="Lance ce titre seul tout de suite">Jouer</button>
-          <span className="inline-flex flex-wrap items-center gap-1 align-middle">{padPill(track)}{eqPill(track)}{drumPill(track)}{voicePill(track)}{remixPill(track)}{calmPill(track)}{stylePill(track)}</span>
+          <DeckSend engine={engine ?? null} track={track} />
+          {["none", "done"].includes(stemOf(track.id).state) ? null : <StemPill info={stemOf(track.id)} onPrepare={() => queueStems([track])} />}
+          <TrackSteps missing={missing.get(track.id) ?? []} item={itemOf(track.id)} onRun={(only, again) => startPrep([track], only, again)} />
+          <span className="inline-flex flex-wrap items-center gap-1 align-middle">{readPills(track)}</span>
         </div>
         <div className="flex min-w-0 items-center gap-1.5">
           <QualityBars level={track.quality} />
@@ -1504,14 +1110,10 @@ export default function PrepView({ onLaunchSet }: { onLaunchSet?: (dest: SendDes
 
   const stemStates = laterTracks.map((t) => stemOf(t.id).state);
   const stemsReady = stemStates.filter((s) => s === "done").length;
-  const stemsBusy = stemStates.filter((s) => s === "run" || s === "download").length;
-  const stemsWaiting = stemStates.filter((s) => s === "queued").length;
-  const stemsFailed = stemStates.filter((s) => s === "error").length;
-  const stemsMissing = laterTracks.filter((_, i) => stemStates[i] === "none" || stemStates[i] === "error");
   // prepared in 4 tracks while 6 are chosen: they can be prepared again (their 4-track stems stay usable until then)
   const in4Only = prepModel === "htdemucs_6s" ? laterTracks.filter((t) => prepState.ready.some((r) => r.trackId === t.id && r.model !== "htdemucs_6s")) : [];
-  const analysisMissing = laterTracks.filter((t) => t.bpm === undefined && !analyzingIds.has(t.id) && !failedIds.has(t.id)).length;
-  const qualityMissing = laterTracks.filter((t) => qualityCheckable(t) && !t.quality && !checkingQualityIds.has(t.id)).length;
+  const sepJob = prepState.jobs.find((j) => j.status === "running");
+  const sepNow = sepJob ? { name: sepJob.name, pct: sepJob.phase === "separate" ? Math.round(sepJob.progress) : null } : null;
   const selectedTracks = laterTracks.filter((t) => selectedLaterIds.has(t.id));
   const selectedSec = selectedTracks.reduce((sum, t) => sum + (t.durationSec ?? 0), 0);
   const allShownChecked = filteredTracks.length > 0 && filteredTracks.every((t) => selectedLaterIds.has(t.id));
@@ -1570,17 +1172,9 @@ const playOne = (track: LibTrack) => {
         label="Préparation"
         overline="Ton bac"
         title="Préparation"
-        cover={<Mosaic tracks={laterTracks.slice(-4).reverse()} size={112} accent="var(--sk-led)" />}
         subtitle={`${laterTracks.length} titre(s) mis de côté${totalLaterSec ? ` · ${formatDuration(totalLaterSec)}` : ""}${laterBpms.length ? ` · ${Math.round(Math.min(...laterBpms))}–${Math.round(Math.max(...laterBpms))} BPM` : ""}`}
-        actions={
-          <>
-            <PlayDisc label="Jouer le premier set" onClick={playFirstSet} disabled={!onLaunchSet || !lib.playlists.some((p) => p.trackIds.length >= 1)} />
-            <span className="text-[13px] text-neutral-100">Jouer le premier set</span>
-          </>
-        }
-      >
-        <QuickSets tracks={lib.tracks} playlists={lib.playlists} onLaunch={onLaunchSet ? (id) => onLaunchSet("relay", id) : undefined} title="Tes sets" />
-      </AmbientHero>
+        cover={<PlayDisc size={36} label="Jouer le premier set" onClick={playFirstSet} disabled={!onLaunchSet || !lib.playlists.some((p) => p.trackIds.length >= 1)} />}
+      />
 
       {/* le parcours : chaque étape amène à sa zone */}
       <Journey
@@ -1602,18 +1196,6 @@ const playOne = (track: LibTrack) => {
                     ? () => playFirstSet()
                     : undefined,
         }))}
-      />
-
-      <PrepBoardPanel
-        board={prepBoard(laterTracks, stemsReady, laterTracks.filter((t) => t.stemHash && remixReadySet.has(t.stemHash)).length)}
-        onNext={(n) => (n === "remix" ? void remixPrepAll(laterTracks) : goToTray())}
-      />
-      <PrepGapsList
-        gaps={prepGaps(
-          laterTracks,
-          new Set(laterTracks.filter((t) => stemOf(t.id).state === "done").map((t) => t.id)),
-          new Set(laterTracks.filter((t) => t.stemHash && remixReadySet.has(t.stemHash)).map((t) => t.id))
-        )}
       />
 
       {/* étape 1 : recherche YouTube */}
@@ -1793,6 +1375,11 @@ const playOne = (track: LibTrack) => {
                   {groups.map((group) => <option key={group} value={group}>{group}</option>)}
                 </select>
               </label>
+              {/* the tray at a glance: a bar or a key filters the cards */}
+              <div className="grid w-full gap-3 sm:grid-cols-2">
+                <TempoHistogram bpms={laterBpms} query={trayQuery} onFilter={setTrayQuery} />
+                <KeyWheel keys={laterTracks.flatMap((t) => (t.camelot ? [t.camelot] : []))} query={trayQuery} onFilter={setTrayQuery} />
+              </div>
               {trayFiltersOn && <button onClick={resetTrayFilters} className="hw-btn prep-tap px-2.5">Réinitialiser</button>}
             </div>
           )}
@@ -1809,110 +1396,32 @@ const playOne = (track: LibTrack) => {
             </div>
           ) : (
             <>
-              {/* actions sur tout le bac : une principale, le reste en second plan */}
-              <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
-                <button
-                  onClick={() => queueStems(stemsMissing)}
-                  disabled={stemsMissing.length === 0}
-                  className="hw-go prep-tap flex items-center gap-1.5 px-3"
-                  title={stemsMissing.length === 0 ? "Tous les stems sont prêts, en cours ou en attente" : prepModel === "htdemucs_6s" ? "Sépare la voix, la batterie, la basse, la guitare, le piano et le reste de chaque titre sans stems (6 pistes), pour les mixer séparément" : "Sépare la voix, la batterie, la basse et le reste de chaque titre sans stems (4 pistes), pour les mixer séparément"}
-                >
-                  <Icon name="stems" size={13} />
-                  Préparer les stems{stemsMissing.length > 0 ? ` (${stemsMissing.length})` : ""}
-                </button>
+              <PrepDesk
+                tracks={selectedTracks.length ? selectedTracks : laterTracks}
+                checked={selectedTracks.length > 0}
+                missing={missing}
+                stems={sepNow}
+                onRun={startPrep}
+                auto={auto}
+                onAuto={setAuto}
+              >
                 <PrepModelSwitch />
                 {in4Only.length > 0 && (
-                  <button
-                    onClick={() => queueStems(in4Only)}
-                    className="hw-btn prep-tap flex items-center gap-1.5 px-3"
-                    title="Ces titres ont des stems en 4 pistes : les préparer à nouveau en 6 pistes (guitare et piano séparés). Les 4 pistes restent utilisables pendant ce temps."
-                  >
+                  <button onClick={() => startPrep(in4Only, ["stems", "eq", "drum", "voice", "remix", "pads"], true)} className="hw-btn prep-tap px-3" title="Ces titres ont des stems en 4 pistes : les refaire en 6 pistes (guitare et piano séparés). Les 4 pistes restent utilisables pendant ce temps.">
                     Passer en 6 pistes ({in4Only.length})
                   </button>
                 )}
-                <button
-                  onClick={() => void prepEverything(laterTracks)}
-                  disabled={anyPrepBusy || stemsReady === 0}
-                  className="hw-go prep-tap flex items-center gap-1.5 px-3"
-                  title="Lance à la suite, pour tous les titres aux stems prêts : 15 bandes, batterie, voix et lecture Remix (les résultats sont gardés : un titre déjà analysé repart tout de suite)"
-                >
-                  {batch?.kind === "all" ? `Tout préparer ${batch.done}/${batch.total}` : "Tout préparer"}
-                </button>
-                <button
-                  onClick={() => void eqPrepAll(laterTracks)}
-                  disabled={anyPrepBusy || stemsReady === 0}
-                  className="hw-btn prep-tap flex items-center gap-1.5 px-3"
-                  title="15 bandes Prep : mesure le spectre réel de chaque titre préparé (batterie, basse, voix, autres, mix). L'égaliseur 15 bandes en tire ses recettes : isoler, boost basse, surround, voix devant"
-                >
-                  {eqPrepBusy && batch ? `15 bandes Prep ${batch.done}/${batch.total}` : "15 bandes Prep"}
-                </button>
-                <button
-                  onClick={() => void drumPrepAll(laterTracks)}
-                  disabled={anyPrepBusy || stemsReady === 0}
-                  className="hw-btn prep-tap flex items-center gap-1.5 px-3"
-                  title="Prépa batterie : classe chaque coup (kick, caisse, charley), mesure le groove (swing, micro-décalages, vélocité), le motif et les fills. Le module Jam Batterie en tire ses pads"
-                >
-                  {drumPrepBusy && batch ? `Prépa batterie ${batch.done}/${batch.total}` : "Prépa batterie"}
-                </button>
-                <button
-                  onClick={() => void voicePrepAll(laterTracks)}
-                  disabled={anyPrepBusy || stemsReady === 0}
-                  className="hw-btn prep-tap flex items-center gap-1.5 px-3"
-                  title="Prépa voix : repère les phrases, découpe la voix en syllabes sur ses vraies attaques, trouve les sifflantes et les souffles. Le module Jam Voix du morceau en tire ses chops"
-                >
-                  {voicePrepBusy && batch ? `Prépa voix ${batch.done}/${batch.total}` : "Prépa voix"}
-                </button>
-                <button
-                  onClick={() => void remixPrepAll(laterTracks)}
-                  disabled={anyPrepBusy || stemsReady === 0}
-                  className="hw-btn prep-tap flex items-center gap-1.5 px-3"
-                  title="Prépa Remix : lecture approfondie des stems, faite une fois et gardée : où la voix se tait (les transitions du Remix tombent entre les mots), ce que fait chaque stem (couverture, attaques, régularité), chaque coup de batterie et sa classe"
-                >
-                  {remixPrepBusy && batch ? `Prépa Remix ${batch.done}/${batch.total}` : "Prépa Remix"}
-                </button>
-                <button
-                  onClick={() => void deepPads(laterTracks)}
-                  disabled={!!padJobView || stemsReady === 0}
-                  className="hw-go prep-tap flex items-center gap-1.5 px-3"
-                  title="Stems Pad : recherche en profondeur des samples de chaque titre dont les stems sont prêts (temps suivis, boucles de 1, 2 et 4 mesures qui bouclent sans clic, coups coupés sur l'attaque, une réserve d'une vingtaine par stem pour Rafraîchir)"
-                >
-                  <Icon name="stems" size={13} />
-                  {padJobView ? `Stems Pad ${padJobView.done}/${padJobView.total}…` : `Stems Pad${stemsReady > 0 ? ` (${stemsReady})` : ""}`}
-                </button>
-                <details className="prep-menu relative">
-                  <summary className="hw-btn prep-tap flex items-center gap-1.5 px-2.5" title="Analyser le BPM et la tonalité, vérifier la qualité">
-                    <Icon name="more" size={13} />
-                    Plus
-                    {analysisMissing + qualityMissing > 0 && <span className="rounded bg-white/10 px-1 font-mono text-[10px] text-neutral-300">{analysisMissing + qualityMissing}</span>}
-                  </summary>
-                  <div className="prep-menu-panel" onClick={(e) => { (e.currentTarget.parentElement as HTMLDetailsElement).open = false; }}>
-                    <button onClick={analyzeAllBPM} disabled={analysisMissing === 0} className="hw-btn prep-tap flex w-full items-center gap-1.5 px-2.5" title="Analyse le BPM et la tonalité des titres du bac qui n'en ont pas encore">
-                      <Icon name="disc" size={12} />
-                      Analyser BPM et tonalité{analysisMissing > 0 ? ` (${analysisMissing})` : ""}
-                    </button>
-                    <button onClick={checkAllQuality} disabled={qualityMissing === 0} className="hw-btn prep-tap flex w-full items-center gap-1.5 px-2.5" title="Vérifie la qualité audio et vidéo des titres YouTube du bac">
-                      <Icon name="bolt" size={12} />
-                      Vérifier la qualité{qualityMissing > 0 ? ` (${qualityMissing})` : ""}
-                    </button>
-                  </div>
-                </details>
-              </div>
-              {/* the tray at a glance: a bar or a key filters the cards */}
-              <div className="grid gap-3 border-b border-line p-3 sm:grid-cols-3">
-                <StemsDonut done={stemsReady} running={stemsBusy} queued={stemsWaiting} error={stemsFailed} total={laterTracks.length} />
-                <TempoHistogram bpms={laterBpms} query={trayQuery} onFilter={setTrayQuery} />
-                <KeyWheel keys={laterTracks.flatMap((t) => (t.camelot ? [t.camelot] : []))} query={trayQuery} onFilter={setTrayQuery} />
-              </div>
-
+              </PrepDesk>
               {/* 1-Click Quick Crate Filters (Rating, Cues, Stems, Tags) */}
               <div className="flex flex-wrap items-center gap-1.5 border-b border-line bg-black/20 px-3 py-2">
                 <span className="hw-cap mr-1">Filtres rapides</span>
                 {([
                   ["all", "Tout"],
                   ["rated", "4+ étoiles"],
-                  ["cues", "Avec Hot Cues"],
+                  ["cues", "Avec repères"],
                   ["stems", "Stems prêts"],
                   ["nostems", "Sans stems"],
+                  ["todo", "À compléter"],
                 ] as const).map(([k, lbl]) => (
                   <button
                     key={k}
@@ -1954,6 +1463,7 @@ const playOne = (track: LibTrack) => {
                 if (!det) return null;
                 const nice = splitTitle(det.name);
                 const stInfo = stemOf(det.id);
+                const detRef = det.stemHash && stInfo.state === "done" ? { id: det.id, name: det.name.replace(/\.\w{2,4}$/, ""), hash: det.stemHash, model: prepModelOf(det.stemHash), qs: PREP_QS, key: det.camelot } : null;
                 const prepInfo = det.stemHash ? prepOf(det.stemHash) : null;
                 const calmVal = prepInfo ? calmFromPrep(prepInfo) : null;
                 const fitInfo = prepInfo ? styleFit(prepInfo, det.bpm) : null;
@@ -2066,22 +1576,29 @@ const playOne = (track: LibTrack) => {
                           source={det.source}
                           url={det.url}
                           durationSec={det.durationSec}
-                          cues={detCues}
-                          onAddCue={(timeSec, label, color) => {
-                            const next = [...detCues, { id: uid(), timeSec, label, color }].sort((a, b) => a.timeSec - b.timeSec);
-                            updateDet({ cues: next });
-                          }}
-                          onDeleteCue={(cid) => updateDet({ cues: detCues.filter((c) => c.id !== cid) })}
+                          notes={detCues}
+                          onAddNote={(timeSec, label, color) => updateDet({ cues: [...detCues, { id: uid(), timeSec, label, color }].sort((a, b) => a.timeSec - b.timeSec) })}
+                          onDeleteNote={(cid) => updateDet({ cues: detCues.filter((c) => c.id !== cid) })}
+                          deckCues={loadCues(det.name)}
+                          onDeckCue={(slot, t) => setDeckCue(det.name, slot, t)}
+                          prep={prepInfo}
+                          stemUrl={det.stemHash && stInfo.state === "done" ? (n) => `/api/stems/${det.stemHash}/${n}?model=${prepModelOf(det.stemHash)}${PREP_QS}` : null}
                         />
 
+                        {engine && detRef && (
+                          <details className="hw-group mt-3 px-3 py-2" key={`vst-${detRef.hash}`} onToggle={(e) => setVstOpen(e.currentTarget.open)} open={vstOpen}>
+                            <summary className="flex min-h-9 cursor-pointer items-center gap-2 text-[13px] font-bold">VST Prep<span className="text-[12px] font-normal text-soft">Ses vraies notes dans le VST de ton choix, gardé pour ce titre</span></summary>
+                            {vstOpen && <VstFeed engine={engine} song={detRef} />}
+                          </details>
+                        )}
                         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                           <div className="rounded-lg border border-line bg-black/30 p-2">
                             <div className="flex items-center justify-between">
                               <span className="hw-cap">Tempo</span>
                               {det.bpm && (
                                 <span className="flex gap-1">
-                                  <button type="button" className="rounded bg-white/10 px-1 font-mono text-[9px] text-neutral-200 hover:bg-white/20" title="Diviser le BPM par 2" onClick={() => updateDet({ bpm: Number((det.bpm! / 2).toFixed(1)), bpmEstimated: false })}>÷2</button>
-                                  <button type="button" className="rounded bg-white/10 px-1 font-mono text-[9px] text-neutral-200 hover:bg-white/20" title="Multiplier le BPM par 2" onClick={() => updateDet({ bpm: Number((det.bpm! * 2).toFixed(1)), bpmEstimated: false })}>×2</button>
+                                  <button type="button" className="rounded bg-white/10 px-1 font-mono text-[9px] text-neutral-200 hover:bg-white/20" title="Diviser le BPM par 2" onClick={() => setTempo(det, Number((det.bpm! / 2).toFixed(1)))}>÷2</button>
+                                  <button type="button" className="rounded bg-white/10 px-1 font-mono text-[9px] text-neutral-200 hover:bg-white/20" title="Multiplier le BPM par 2" onClick={() => setTempo(det, Number((det.bpm! * 2).toFixed(1)))}>×2</button>
                                 </span>
                               )}
                             </div>
@@ -2128,10 +1645,10 @@ const playOne = (track: LibTrack) => {
                             <div className="hw-cap">Stems &amp; Calme</div>
                             <div className="mt-0.5 flex items-center gap-1.5">
                               <StemQuad state={stInfo.state} pct={stInfo.pct} />
-                              <span className="text-xs font-bold text-neutral-200">{stInfo.state === "done" ? "Prêts" : stInfo.state}</span>
+                              <span className="text-xs font-bold text-neutral-200">{({ none: "À faire", queued: "En file", download: "Téléchargement", run: "Séparation", done: "Prêts", error: "Échec" })[stInfo.state]}</span>
                             </div>
                             <div className="text-[10px] text-neutral-400">
-                              {calmVal !== null ? `Indice calme : ${Math.round(calmVal * 100)} %` : "Analyse Remix non faite"}
+                              {calmVal !== null ? `Indice calme : ${Math.round(calmVal)} %` : "Analyse Remix non faite"}
                               {det.plays ? ` · Joué ${det.plays}×` : ""}
                             </div>
                           </div>
@@ -2223,21 +1740,16 @@ const playOne = (track: LibTrack) => {
                           )}
                         </div>
 
+                        <div className="mt-3"><TrackSteps full missing={missing.get(det.id) ?? []} item={itemOf(det.id)} onRun={(only, again) => startPrep([det], only, again)} /></div>
+                        <div className="mt-3"><MidiShelf key={det.id} track={det} engine={engine ?? null} /></div>
                         <div className="mt-3 flex flex-wrap items-center gap-1.5">
                           <button type="button" onClick={() => playOne(det)} disabled={!onLaunchSet} className="hw-go px-3 text-xs font-bold">
                             Jouer maintenant
                           </button>
-                          <button type="button" onClick={() => queueStems([det])} className="hw-btn px-3 text-xs">
-                            Préparer les stems
+                          <DeckSend engine={engine ?? null} track={det} long />
+                          <button type="button" onClick={() => startPrep([det])} disabled={!missing.get(det.id)?.length} className="hw-btn px-3 text-xs">
+                            {missing.get(det.id)?.length ? `Tout préparer (${missing.get(det.id)!.length} étapes)` : "Tout est lu"}
                           </button>
-                          <button type="button" onClick={() => analyzeTrack(det)} disabled={analyzingIds.has(det.id)} className="hw-btn px-3 text-xs">
-                            {analyzingIds.has(det.id) ? "Analyse…" : "Analyser BPM / Clé"}
-                          </button>
-                          {qualityCheckable(det) && (
-                            <button type="button" onClick={() => checkQuality(det)} disabled={checkingQualityIds.has(det.id)} className="hw-btn px-3 text-xs">
-                              Vérifier qualité
-                            </button>
-                          )}
                           {det.bpm && (
                             <button
                               type="button"
@@ -2290,7 +1802,7 @@ const playOne = (track: LibTrack) => {
               })()}
 
               {viewMode === "list" ? (
-                <div className="@container flex flex-col p-2">
+                <div className="@container flex flex-col p-2" style={{ ["--cover" as string]: `${listCoverPx}px` }}>
                   <div className={`grid items-center gap-3 hw-cap px-2 pb-1 max-sm:hidden ${ROW_COLS}`}>
                     <span />
                     <span />
@@ -2354,8 +1866,8 @@ const playOne = (track: LibTrack) => {
                 initial={studio.initial}
                 poolLabel="le bac"
                 isStemReady={(id) => stemOf(id).state === "done"}
-                analyzing={analyzingIds}
-                onAnalyze={analyzeIds}
+                analyzing={busyWith("tempo")}
+                onAnalyze={(ids) => startPrep(lib.tracks.filter((t) => ids.includes(t.id)), ["tempo"])}
                 onPrepareStems={(ids) => queueStems(lib.tracks.filter(t => ids.includes(t.id)))}
                 onSave={saveSet}
                 onSend={(dest, id) => onLaunchSet?.(dest, id)}
@@ -2419,13 +1931,17 @@ const playOne = (track: LibTrack) => {
             <Icon name="bolt" size={12} />
             Créer un set
           </button>
-          <button onClick={() => queueStems(selectedTracks)} className="hw-btn prep-tap flex items-center gap-1 px-3"><Icon name="stems" size={12} />Préparer les stems</button>
-          <button onClick={() => void deepPads(selectedTracks)} disabled={!!padJobView} className="hw-btn prep-tap flex items-center gap-1 px-3" title="Recherche en profondeur des samples des titres cochés (stems prêts)"><Icon name="stems" size={12} />Stems Pad</button>
+          <button onClick={() => startPrep(selectedTracks)} className="hw-btn prep-tap flex items-center gap-1 px-3" title="Stems, lectures, pads et repères de ces titres"><Icon name="stems" size={12} />Tout préparer</button>
+          <select value="" onChange={(e) => tagChecked(e.target.value)} className="prep-input prep-tap px-2 py-1 text-xs" aria-label="Étiqueter les titres cochés">
+            <option value="">Étiqueter…</option>
+            {PREP_QUICK_TAGS.map((t) => <option key={t} value={t}>{t}</option>)}
+          </select>
           <select value="" onChange={(e) => { if (e.target.value) addCheckedToPlaylist(e.target.value); }} className="prep-input prep-tap px-2 py-1 text-xs" aria-label="Ajouter les titres cochés à un set">
             <option value="">Ajouter à un set…</option>
             {lib.playlists.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
           <button onClick={newEmptySet} className="hw-btn prep-tap px-3">Nouveau set vide…</button>
+          <button onClick={dropChecked} className="hw-btn prep-tap px-3" title="Ils quittent le bac, pas la bibliothèque">Retirer du bac</button>
           <button onClick={() => setSelectedLaterIds(new Set())} className="hw-btn ml-auto px-3">Tout décocher</button>
         </div>
       )}

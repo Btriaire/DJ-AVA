@@ -68,7 +68,7 @@
 .mp-pic img { width: 100%; height: 100%; object-fit: cover; object-position: top left; }
 .mp-stem-tag { position: absolute; left: 4px; bottom: 4px; padding: 2px 5px; font-style: normal; font-family: var(--font-mono); font-size: 9px; font-weight: 900; letter-spacing: 0.06em; border-radius: 3px; color: #0b0d12; background: oklch(0.82 0.12 205); box-shadow: 0 2px 6px oklch(0 0 0 / 0.65); }
 .mp-stem-tag[data-req] { background: oklch(0.82 0.17 58); color: #120c02; }
-.mr-stem-pill { flex: none; padding: 1px 6px; font-style: normal; font-family: var(--font-mono); font-size: 9px; font-weight: 900; letter-spacing: 0.06em; border-radius: 3px; background: oklch(0.82 0.12 205 / 0.25); border: 1px solid oklch(0.82 0.12 205 / 0.7); color: oklch(0.92 0.09 205); }
+.mr-stem-pill { flex: none; padding: 1px 6px; font-style: normal; font-family: var(--font-mono); font-size: 9px; font-weight: 900; letter-spacing: 0.06em; border-radius: 3px; background: oklch(0.29 0.05 215); border: 1px solid oklch(0.7 0.11 205); color: oklch(0.95 0.05 205); }
 .mr-stem-pill[data-req] { background: oklch(0.82 0.17 58); border-color: oklch(0.90 0.16 65); color: #120c02; }
 .mp-txt { padding: 0.5rem 0.6rem 2.1rem; min-width: 0; }
 .mp-txt b { display: block; padding-right: 1.5rem; font-size: 13px; }

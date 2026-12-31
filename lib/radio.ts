@@ -1,4 +1,4 @@
-import { loadLibrary, saveLibrary, uid, type LibTrack, type Playlist } from "@/lib/library";
+import { patchTrack, loadLibrary, saveLibrary, uid, type LibTrack, type Playlist } from "@/lib/library";
 import { analyzeLibraryTrack } from "@/lib/analyzeTrack";
 import { ARC_LABEL, computeOrder } from "@/lib/setWizard";
 import { getMemLevel } from "@/lib/memoryGovernor";
@@ -113,7 +113,7 @@ function normalizePrefs(p: Partial<RadioPrefs>): RadioPrefs {
       voice: pick(p.dj?.voice, ["off", "discret", "radio"] as const, "off"),
       voiceEngine: pick(p.dj?.voiceEngine, ["dj", "system"] as const, "dj"),
       voiceEvery: pick(p.dj?.voiceEvery, [0, 1, 2] as const, 1),
-      endOfSet: pick(p.dj?.endOfSet, ["loop", "stop"] as const, "loop"),
+      endOfSet: pick(p.dj?.endOfSet, ["loop", "again", "stop"] as const, "loop"),
       stems: pick(p.dj?.stems, ["off", "smooth", "punchy"] as const, "punchy"),
       genre: pick(p.dj?.genre, GENRES, "auto"),
     },
@@ -575,11 +575,6 @@ function ensureTracks(found: { artist: string; r: YtResult }[], theme: string): 
   }
   if (fresh.length) saveLibrary({ ...lib, tracks: [...lib.tracks, ...fresh] });
   return out;
-}
-
-function patchTrack(id: string, patch: Partial<LibTrack>) {
-  const lib = loadLibrary();
-  saveLibrary({ ...lib, tracks: lib.tracks.map((t) => (t.id === id ? { ...t, ...patch } : t)) });
 }
 
 interface Tempo {

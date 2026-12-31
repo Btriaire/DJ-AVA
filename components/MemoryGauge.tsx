@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { RamOptimizer } from "@/components/RamOptimizer";
+import { memoryHolds } from "@/lib/memory";
 import { audioMemoryLine } from "@/lib/memoryPlan";
 import { MEM_PROFILE_LABEL, freeMemoryNow, getMemSnap, setMemProfile, startMemoryGovernor, subscribeMem, type MemProfile } from "@/lib/memoryGovernor";
 
@@ -39,7 +40,7 @@ export function MemoryGauge() {
         onClick={handleClick}
         className="hw-btn inline-flex items-center gap-1.5 px-2.5"
         style={{ ["--led" as string]: color }}
-        title={`${detail} DJSynth : appli ${snap.appMB} Mo${audioMemoryLine(snap.audioMB) ? ` (${audioMemoryLine(snap.audioMB)})` : ""}, serveur et outils ${snap.serverMB} Mo, sur ${Math.round(snap.totalMB / 1024)} Go de mémoire. Limites (${MEM_PROFILE_LABEL[snap.profile]}) : alerte ${snap.warnMB} Mo, critique ${snap.criticalMB} Mo. Libéré automatiquement ${snap.autoFrees} fois. Clic : libérer maintenant.`}
+        title={`${detail} DJSynth : appli ${snap.appMB} Mo${audioMemoryLine(snap.audioMB) ? ` (${[audioMemoryLine(snap.audioMB), ...memoryHolds().filter(([, mb]) => mb >= 1).map(([n, mb]) => `dont ${n} ${Math.round(mb)} Mo`)].join(", ")})` : ""}, serveur et outils ${snap.serverMB} Mo, sur ${Math.round(snap.totalMB / 1024)} Go de mémoire. Limites (${MEM_PROFILE_LABEL[snap.profile]}) : alerte ${snap.warnMB} Mo, critique ${snap.criticalMB} Mo. Libéré automatiquement ${snap.autoFrees} fois. Clic : libérer maintenant.`}
       >
         <i aria-hidden className="hw-lamp" data-on />
         {isFreeing ? "Libéré" : `MÉM ${value}${snap.level === "critical" ? " · éco" : ""}`}

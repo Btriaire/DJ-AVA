@@ -7,3 +7,4 @@ declare module "butterchurn" {
   export default b;
 }
 declare module "butterchurn-presets" { const p: { getPresets(): Record<string, object> }; export default p; }
+declare module "butterchurn-presets/lib/*" { const p: { getPresets(): Record<string, object> }; export default p; }

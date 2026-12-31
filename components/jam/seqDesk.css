@@ -1,0 +1,386 @@
+@layer components {
+  .sd {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px;
+    border-radius: 5px;
+    color: oklch(0.95 0.003 250);
+    font-family: var(--sk-font);
+    font-size: 13px;
+    line-height: 1.35;
+    background: var(--sk-group);
+    border: 1px solid var(--sk-line);
+  }
+
+  /* barre supérieure */
+  .sd-bar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 4px;
+    background: linear-gradient(180deg, oklch(0.31 0.003 250), oklch(0.22 0.003 250));
+    border: 1px solid oklch(0.42 0.003 250 / 0.6);
+    box-shadow: inset 0 1px 0 oklch(0.52 0.003 250 / 0.35), 0 3px 8px oklch(0.08 0.003 250 / 0.55);
+  }
+  .sd-plate {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: oklch(0.94 0.003 250);
+    text-shadow: 0 1px 0 oklch(0.1 0.003 250 / 0.95), 0 -1px 0 oklch(0.55 0.003 250 / 0.3);
+  }
+  .sd-mark { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+
+  /* afficheur vitré ambre */
+  .sd-display {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 14px;
+    border-radius: 4px;
+    overflow: hidden;
+    background: radial-gradient(130% 150% at 50% 0%, oklch(0.19 0.003 250), oklch(0.09 0.003 250) 72%);
+    border: 1px solid oklch(0.34 0.003 250);
+    box-shadow: inset 0 3px 12px oklch(0.04 0 250 / 0.95), inset 0 0 0 1px oklch(0.42 0.003 250 / 0.18), 0 1px 0 oklch(0.5 0.003 250 / 0.3);
+    color: oklch(from var(--sk-led) 0.87 c h);
+    font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  }
+  .sd-display::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(158deg, oklch(1 0 250 / 0.11) 0%, transparent 38%);
+  }
+  .sd-disp-main {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-shadow: 0 0 10px oklch(from var(--sk-led) 0.85 c h / 0.5);
+  }
+  .sd-sep { opacity: 0.65; }
+  .sd-disp-sub {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin: 0;
+    font-size: 12px;
+    color: oklch(from var(--sk-led) 0.82 c h);
+  }
+  .sd-leds { display: flex; gap: 4px; margin-top: 2px; }
+  .sd-led {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: oklch(0.27 0.003 250);
+    box-shadow: inset 0 1px 1px oklch(0.04 0 250 / 0.95);
+  }
+  .sd-led.on {
+    background: oklch(from var(--sk-led) 0.87 c h);
+    box-shadow: 0 0 8px oklch(from var(--sk-led) 0.87 c h / 0.9), inset 0 1px 1px oklch(1 0 250 / 0.6);
+  }
+  .sd-led.on[data-accent="1"] { background: oklch(0.82 0.19 55); }
+
+  .sd-ctl {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  .sd-tempo { display: inline-flex; align-items: center; gap: 6px; }
+  .sd-bpm {
+    min-width: 46px;
+    padding: 5px 6px;
+    text-align: center;
+    border-radius: 5px;
+    background: oklch(0.13 0.003 250);
+    border: 1px solid oklch(0.32 0.003 250);
+    color: oklch(from var(--sk-led) 0.87 c h);
+    font-family: ui-monospace, Menlo, monospace;
+    font-variant-numeric: tabular-nums;
+    box-shadow: inset 0 2px 5px oklch(0.04 0 250 / 0.9);
+  }
+
+  /* touches épaisses à ressort */
+  .sd-key {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 38px;
+    min-width: 34px;
+    padding: 8px 14px;
+    border-radius: 4px;
+    border: 1px solid oklch(0.44 0.003 250);
+    background: linear-gradient(180deg, oklch(0.43 0.003 250) 0%, oklch(0.31 0.003 250) 55%, oklch(0.25 0.003 250) 100%);
+    color: oklch(0.96 0.003 250);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow:
+      0 4px 0 oklch(0.16 0.003 250),
+      0 7px 12px oklch(0.07 0.003 250 / 0.6),
+      inset 0 1px 0 oklch(0.58 0.003 250 / 0.5);
+    transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.12s ease;
+  }
+  .sd-key:hover { background: linear-gradient(180deg, oklch(0.47 0.003 250) 0%, oklch(0.33 0.003 250) 58%, oklch(0.27 0.003 250) 100%); }
+  .sd-key:active {
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 oklch(0.16 0.003 250), inset 0 3px 8px oklch(0.08 0.003 250 / 0.85);
+  }
+  .sd-key.on {
+    background: linear-gradient(180deg, oklch(0.25 0.003 250) 0%, oklch(0.19 0.003 250) 100%);
+    border-color: oklch(from var(--sk-led) 0.62 c h);
+    color: oklch(from var(--sk-led) 0.89 c h);
+    box-shadow:
+      0 3px 0 oklch(0.13 0.003 250),
+      0 0 14px oklch(from var(--sk-led) 0.84 c h / 0.28),
+      inset 0 2px 6px oklch(0.06 0 250 / 0.8);
+  }
+  .sd-tabkey { min-height: 54px; font-size: 14px; letter-spacing: 0.03em; }
+  .sd-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .sd-key-led {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: oklch(0.31 0.003 250);
+    box-shadow: inset 0 1px 1px oklch(0.05 0 250 / 0.95);
+    flex: none;
+  }
+  .sd-key.on .sd-key-led {
+    background: oklch(from var(--sk-led) 0.86 c h);
+    box-shadow: 0 0 9px oklch(from var(--sk-led) 0.86 c h / 0.9), inset 0 1px 1px oklch(1 0 250 / 0.6);
+  }
+
+  /* focus visible partagé */
+  .sd-key:focus-visible,
+  .sd-year:focus-visible,
+  .sd-tape:focus-visible,
+  .sd-search:focus-visible {
+    outline: 2px solid oklch(from var(--sk-led) 0.86 c h);
+    outline-offset: 2px;
+  }
+
+  /* vue par chanson */
+  .sd-songs {
+    display: grid;
+    grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+  }
+  .sd-rack {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px;
+    border-radius: 4px;
+    background: linear-gradient(180deg, oklch(0.21 0.003 250), oklch(0.16 0.003 250));
+    border: 1px solid oklch(0.34 0.003 250);
+    box-shadow: inset 0 3px 8px oklch(0.04 0 250 / 0.85);
+  }
+  .sd-search {
+    width: 100%;
+    min-height: 36px;
+    padding: 8px 10px;
+    border-radius: 3px;
+    background: oklch(0.13 0.003 250);
+    border: 1px solid oklch(0.38 0.003 250);
+    color: oklch(0.95 0.003 250);
+    font: inherit;
+    font-size: 13px;
+    box-shadow: inset 0 2px 6px oklch(0.04 0 250 / 0.9);
+  }
+  .sd-search::placeholder { color: oklch(0.8 0.003 250); }
+  .sd-years { display: flex; flex-wrap: wrap; gap: 6px; }
+  .sd-year {
+    min-height: 34px;
+    min-width: 34px;
+    padding: 6px 10px;
+    border-radius: 3px;
+    border: 1px solid oklch(0.4 0.003 250);
+    background: linear-gradient(180deg, oklch(0.34 0.003 250), oklch(0.25 0.003 250));
+    color: oklch(0.94 0.003 250);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+  }
+  .sd-year:hover { border-color: oklch(from var(--sk-led) 0.55 calc(c * 0.35) h); }
+  .sd-year.on {
+    background: oklch(0.19 0.003 250);
+    color: oklch(from var(--sk-led) 0.88 c h);
+    border-color: oklch(from var(--sk-led) 0.68 c h);
+    box-shadow: 0 0 10px oklch(from var(--sk-led) 0.84 c h / 0.25), inset 0 2px 5px oklch(0.04 0 250 / 0.9);
+  }
+  .sd-tapes {
+    list-style: none;
+    margin: 0;
+    padding: 2px;
+    max-height: 330px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  /* dos de cassette : plastique + étiquette papier */
+  .sd-tape {
+    position: relative;
+    display: grid;
+    grid-template-columns: 46px minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    column-gap: 10px;
+    align-items: center;
+    width: 100%;
+    min-height: 48px;
+    padding: 6px 10px 6px 6px;
+    text-align: left;
+    border-radius: 3px;
+    border: 1px solid oklch(0.45 0.003 250);
+    background: linear-gradient(180deg, oklch(0.37 0.003 250), oklch(0.27 0.003 250));
+    color: oklch(0.95 0.003 250);
+    font: inherit;
+    cursor: pointer;
+    box-shadow: inset 0 1px 0 oklch(0.54 0.003 250 / 0.5), 0 2px 5px oklch(0.07 0.003 250 / 0.55);
+  }
+  .sd-tape:hover { border-color: oklch(from var(--sk-led) 0.6 calc(c * 0.35) h); }
+  .sd-tape.on {
+    border-color: oklch(from var(--sk-led) 0.72 c h);
+    box-shadow: 0 0 14px oklch(from var(--sk-led) 0.84 c h / 0.3), inset 0 1px 0 oklch(0.6 0.003 250 / 0.5);
+  }
+  .sd-tape-year {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    justify-self: stretch;
+    padding: 5px 2px;
+    text-align: center;
+    border-radius: 4px;
+    background: oklch(0.13 0.003 250);
+    color: oklch(from var(--sk-led) 0.88 c h);
+    font-size: 11px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    box-shadow: inset 0 2px 4px oklch(0.04 0 250 / 0.95), 0 1px 0 oklch(0.55 0.003 250 / 0.35);
+  }
+  .sd-tape-title {
+    grid-column: 2;
+    grid-row: 1;
+    position: relative;
+    padding-left: 8px;
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--sk-ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sd-tape-meta {
+    grid-column: 2;
+    grid-row: 2;
+    position: relative;
+    padding-left: 8px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--sk-soft);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sd-count { margin: 0; font-size: 11px; color: oklch(0.88 0.003 250); font-variant-numeric: tabular-nums; }
+  .sd-empty { margin: 8px 0; color: oklch(0.9 0.003 250); font-size: 12px; }
+
+  /* fiche de la chanson choisie */
+  .sd-sheet {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
+    border-radius: 4px;
+    background: linear-gradient(180deg, oklch(0.3 0.003 250), oklch(0.23 0.003 250));
+    border: 1px solid oklch(0.42 0.003 250 / 0.6);
+    box-shadow: inset 0 1px 0 oklch(0.5 0.003 250 / 0.35), 0 3px 8px oklch(0.07 0.003 250 / 0.5);
+  }
+  .sd-cur { margin: 0; font-size: 19px; font-weight: 800; letter-spacing: 0.01em; color: oklch(0.97 0.003 250); }
+  .sd-cur-meta { margin: 0; font-size: 12px; color: oklch(0.9 0.003 250); font-variant-numeric: tabular-nums; }
+  .sd-suite {
+    margin: 0;
+    padding: 8px 10px;
+    border-radius: 3px;
+    background: oklch(0.17 0.003 250);
+    border: 1px solid oklch(0.34 0.003 250);
+    color: oklch(0.91 0.003 250);
+    font-family: ui-monospace, Menlo, monospace;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+  .sd-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px 18px; }
+  .sd-group { display: flex; flex-direction: column; gap: 6px; }
+  .sd-group-lab {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: oklch(0.89 0.003 250);
+  }
+  .sd-group-keys { display: flex; flex-wrap: wrap; gap: 8px; }
+  .sd-idea { min-height: 40px; }
+  .sd-stem {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-top: 10px;
+    border-top: 1px solid oklch(0.46 0.003 250 / 0.55);
+  }
+  .sd-panel {
+    padding: 12px;
+    border-radius: 4px;
+    background: linear-gradient(180deg, oklch(0.22 0.003 250), oklch(0.17 0.003 250));
+    border: 1px solid oklch(0.34 0.003 250);
+    box-shadow: inset 0 3px 9px oklch(0.04 0 250 / 0.75);
+  }
+
+  /* une seule colonne sous 760 px */
+  @media (max-width: 760px) {
+    .sd { padding: 18px 12px 14px; }
+    .sd-bar { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+    .sd-ctl { justify-content: flex-start; }
+    .sd-tabs { grid-template-columns: minmax(0, 1fr); }
+    .sd-songs { grid-template-columns: minmax(0, 1fr); }
+    .sd-tapes { max-height: 260px; }
+  }
+}
+@layer components {
+  .sd-tape small { display: inline-block; margin-inline-start: 6px; padding: 0 5px; font-size: 11px; font-weight: 800; color: oklch(0.98 0 250); background: oklch(0.4 0.12 145); border-radius: 3px; }
+  .sd-real { display: grid; gap: 10px; padding: 12px; border: 1px solid oklch(0.62 0.13 145); border-radius: 4px; background: oklch(0.2 0.003 250); } .sd-real > b { font-size: 13px; color: oklch(0.88 0.16 145); }
+  .sd-note { margin: 0; font-size: 12.5px; color: oklch(0.9 0.003 250); } .sd-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .sd-led[data-now] { outline: 2px solid oklch(from var(--sk-led) 0.97 calc(c * 0.35) h); outline-offset: 1px; } .sd-led { width: 13px; height: 13px; } .sd-disp-main { font-size: 19px; }
+}
+@layer components { .sd-idea { justify-content: flex-start; text-align: start; } .sd-idea small { display: block; margin-block-start: 2px; font-size: 11.5px; font-weight: 500; color: oklch(from var(--sk-led) 0.87 calc(c * 0.35) h); } .sd-rack { align-content: start; } .sd-tapes { max-height: 300px; } }
+
+/* the steps and the chords: amber glass like the display, keys of rubber one can press Outside any layer: the shared pads and steps are too. */
+  .sd-panel .ac-grid { padding: 10px; background: linear-gradient(158deg, oklch(1 0 250 / 0.05), transparent 30%), oklch(0.11 0.003 250); border: 1px solid oklch(0.34 0.003 250); border-radius: 4px; box-shadow: inset 0 3px 12px oklch(0.04 0 250 / 0.95); }
+  .sd-panel .vx-lane i { color: oklch(from var(--sk-led) 0.16 calc(c * 0.35) h); background: linear-gradient(oklch(from var(--sk-led) 0.9 c h), oklch(from var(--sk-led) 0.78 c h)); box-shadow: 0 0 10px oklch(from var(--sk-led) 0.82 c h / 0.55), inset 0 1px 0 oklch(1 0 250 / 0.6); } .sd-panel .vx-lane i[data-acc] { background: linear-gradient(oklch(from var(--sk-led) 0.98 calc(c * 0.35) h), oklch(from var(--sk-led) 0.89 c h)); }
+  .sd-panel > .grid { align-items: start; } .sd-panel > .grid > :nth-child(2) { grid-row: span 2; } .sd-panel > :is(.flex, .grid) { margin-block-start: 10px; } .sd-panel > .sd-tools { margin-block-end: 10px; }
+  .sd-panel .vx-chordbar { gap: 12px; padding: 4px; background: none; border: 0; box-shadow: none; }
+  .sd-panel .vx-chords { gap: 10px; } .sd-panel .vx-chords .hw-pad { min-height: 104px; font-size: 19px; font-weight: 800; color: oklch(0.98 0.003 250); background: url("/faders/touche-gomme.webp") center / 100% 100%, oklch(0.24 0.003 250); border: 0; border-radius: 4px; box-shadow: 0 5px 0 oklch(0.12 0.003 250), 0 9px 14px oklch(0.05 0 250 / 0.65), inset 0 1px 0 oklch(1 0 250 / 0.16); }
+  .sd-panel .vx-chords .hw-pad:is(:active, [data-on], [aria-pressed="true"]) { translate: 0 3px; color: oklch(from var(--sk-led) 0.92 c h); box-shadow: 0 2px 0 oklch(0.12 0.003 250), 0 0 22px oklch(from var(--sk-led) 0.82 c h / 0.5), inset 0 0 18px oklch(from var(--sk-led) 0.8 c h / 0.35); }

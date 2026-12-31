@@ -1,0 +1,20 @@
+/* The height of the machines. Drawn for 1240 px; on a wider page the whole front grows (--fit, components/jam/VstFaces.tsx). Loaded last. */
+@layer components {
+.vf-b { zoom: var(--fit, 1); }
+.vf.vf .vy:not(.acid) { block-size: 158px; }
+.vf.vf[data-vst="solina"] .low .vy { block-size: 172px; }
+.vf.vf .man .vy { block-size: 104px; }
+.vf.vf.vf[data-slim] .vy:not(.acid) { block-size: 268px; } .vf.vf.vf[data-slim] .man .vy { block-size: 176px; } .vf[data-slim] .vy-b { block-size: 60%; }
+/* the ones that were only a strip above their keys */
+.vf[data-vst="juno"] { --len: 138px; } [data-vst="juno"] .vs-c { padding-block: 14px 12px; }
+.vf[data-vst="fm8"] { --len: 112px; } [data-vst="fm8"] .vf-b > .vr { padding-block: 12px; }
+.vf[data-vst="humana"] { --k: 66px; --len: 118px; }
+.vf[data-vst="solina"] .top, .vf[data-vst="solina"] .hd { padding-block: 22px; }
+.vf[data-vst="emulator"] { --k: 58px; --len: 112px; }
+.vf[data-vst="basildon"] { --k: 64px; --len: 116px; }
+.vf[data-vst="stage73"] { --k: 62px; }
+.vf[data-vst="wavestation"] { --k: 60px; } .vf[data-vst="ppgwave"] { --k: 58px; } .vf[data-vst="hansa"] { --k: 62px; } .vf[data-vst="buchla"] { --k: 58px; } .vf[data-vst="arp2600"] { --len: 104px; }
+}
+
+/* a long shelf of tapes scrolls: it never makes its instrument wider than its case */
+@layer components { .vf { grid-template-columns: minmax(0, 1fr); } .vf-b, .vf-b > *, .back > *, .hall > * { min-inline-size: 0; } }

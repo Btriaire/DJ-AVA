@@ -12,7 +12,7 @@ import {
   type RemixScope,
 } from "@/lib/studioRemix";
 import { REMIX } from "../jam/made";
-import type { Cycle, Track } from "./StudioTimeline";
+import type { Cycle, Track } from "./track";
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
@@ -23,145 +23,57 @@ interface Props {
   busy: boolean;
   ace: boolean;
   canUndo: boolean;
+  stems: boolean; // already separated: nothing to wait for before the work starts
   onRemake: (style: string, name: string, near: number, parts: string[], scope: RemixScope) => void;
+  onLayer: () => void;
   onFx: (kind: FxKind, amount: number, ids: string[]) => void;
   onUndo: () => void;
   onTwice: () => void;
   onWithout: () => void;
 }
 
-const STEM_TARGETS = [
-  ["drums", "Batterie"],
-  ["bass", "Basse"],
-  ["vocals", "Voix"],
-  ["other", "Mélodie / Autres"],
-  ["guitar", "Guitare"],
-  ["piano", "Piano"],
-] as const;
+const PARTS = [["drums", "Batterie"], ["bass", "Basse"], ["vocals", "Voix"], ["other", "Synthés"], ["guitar", "Guitare"], ["piano", "Piano"]] as const;
+let last: { what: string; style: string; own: string; parts: string[]; force: RemixIntensity | "auto" } = { what: "decor", style: "techno", own: "", parts: ["drums", "bass"], force: "auto" }; // as it was left
+const keep = (v: typeof last) => { last = v; return v; };
 
-export function StudioRemix({ tracks, total, cycle, busy, ace, canUndo, onRemake, onFx, onUndo, onTwice, onWithout }: Props) {
-  const [style, setStyle] = useState("techno");
-  const [customStyle, setCustomStyle] = useState("");
-  const [stemTargets, setStemTargets] = useState<string[]>(["drums", "bass"]);
-  const [scope, setScope] = useState<RemixScope>("whole");
-  const [intensity, setIntensity] = useState<RemixIntensity | "auto">("auto");
-  const [amount, setAmount] = useState(0.6);
-  const [ids, setIds] = useState<string[]>([]);
-
-  const toggleStemTarget = (id: string) => {
-    setStemTargets((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-  };
-  const effectiveStyle = customStyle.trim() || style;
-
-  const activeScope: RemixScope = cycle ? scope : "whole";
-  const span = resolveRemixSpan(activeScope, total, cycle, REMAKE_MAX);
-  const wholeSpan = resolveRemixSpan("whole", total, null, REMAKE_MAX);
-  const passSpan = cycle ? resolveRemixSpan("passage", total, cycle, REMAKE_MAX) : null;
-  const on = ids.filter((id) => tracks.some((t) => t.id === id));
-
+export function StudioRemix({ tracks, total, cycle, busy, ace, canUndo, stems, onRemake, onLayer, onFx, onUndo, onTwice, onWithout }: Props) {
+  const [c, setC] = useState(last), [scope, setScope] = useState<RemixScope>("passage"), [amount, setAmount] = useState(0.6), [ids, setIds] = useState<string[]>([]);
+  const set = (p: Partial<typeof last>) => setC(keep({ ...c, ...p }));
+  const recipe = REMIX_RECIPES.find((r) => r.id === c.what), parts = recipe ? recipe.parts : c.parts, force = c.force === "auto" ? (recipe?.defaultIntensity ?? "balanced") : c.force;
+  const style = c.own.trim() || c.style, styleFr = c.own.trim() || (REMIX.find(([en]) => en === c.style)?.[1] ?? c.style), name = recipe?.name ?? PARTS.filter(([k]) => parts.includes(k)).map(([, l]) => l).join(" + ");
+  const at: RemixScope = cycle ? scope : "whole", span = resolveRemixSpan(at, total, cycle, REMAKE_MAX), on = ids.filter((id) => tracks.some((t) => t.id === id));
+  const no = !ace ? "AVA Rapide n'est pas installé : ouvre l'onglet « Créer » pour l'installer." : !recipe && !parts.length ? "Choisis au moins un instrument à refaire." : span.len < 10 ? "Le passage choisi est trop court : il faut au moins 10 secondes." : "";
   return (
     <>
-      <h4>Recettes Remix</h4>
-      <label className="lg-line">
-        Style
-        <select className="prep-input lg-field" value={style} onChange={(e) => setStyle(e.target.value)}>
-          {REMIX.map(([en, fr]) => <option key={en} value={en}>{fr}</option>)}
-        </select>
-      </label>
-
-      {cycle && passSpan && (
-        <div className="lg-pick" role="group" aria-label="Durée à remixer">
-          <b>Portée</b>
-          <div>
-            <button type="button" className="hw-btn" aria-pressed={activeScope === "whole"} onClick={() => setScope("whole")}>
-              Tout le morceau ({mmss(wholeSpan.len)})
-            </button>
-            <button type="button" className="hw-btn" aria-pressed={activeScope === "passage"} onClick={() => setScope("passage")}>
-              Passage choisi ({mmss(passSpan.len)})
-            </button>
-          </div>
-        </div>
-      )}
-
-      <div className="lg-pick" role="group" aria-label="Intensité du remix">
-        <b>Intensité</b>
-        <div>
-          <button type="button" className="hw-btn" aria-pressed={intensity === "auto"} onClick={() => setIntensity("auto")} title="Réglage optimal selon la recette choisie">
-            Auto
-          </button>
-          {REMIX_INTENSITIES.map((it) => (
-            <button key={it.id} type="button" className="hw-btn" aria-pressed={intensity === it.id} title={it.hint} onClick={() => setIntensity(it.id)}>
-              {it.label}
-            </button>
-          ))}
-        </div>
+      <h4>1. Ce qui change</h4>
+      <div className="lg-recipes lg-two" role="group" aria-label="Ce qui change">
+        {REMIX_RECIPES.map((r) => <button key={r.id} type="button" className="hw-pad" aria-pressed={c.what === r.id} onClick={() => set({ what: r.id })}><b>{r.name}</b><small>{r.desc}</small></button>)}
+        <button type="button" className="hw-pad" aria-pressed={!recipe} onClick={() => set({ what: "own" })}><b>Au choix</b><small>Coche toi-même les instruments à refaire.</small></button>
       </div>
+      {!recipe && <div className="lg-chips" role="group" aria-label="Instruments à refaire">{PARTS.map(([k, l]) => <button key={k} type="button" className="hw-btn" aria-pressed={c.parts.includes(k)} onClick={() => set({ parts: c.parts.includes(k) ? c.parts.filter((x) => x !== k) : [...c.parts, k] })}>{l}</button>)}</div>}
 
-      <div className="lg-recipes">
-        {REMIX_RECIPES.map((r) => {
-          const near = strengthOfIntensity(intensity === "auto" ? r.defaultIntensity : intensity);
-          return (
-            <button key={r.id} type="button" className="hw-pad" disabled={busy || !ace || span.len < 10} onClick={() => onRemake(effectiveStyle, r.name, near, r.parts, activeScope)}>
-              <b>{r.name}</b>
-              <small>{r.desc}</small>
-            </button>
-          );
-        })}
-      </div>
+      <h4>2. Dans quel style</h4>
+      <div className="lg-chips" role="group" aria-label="Style">{REMIX.map(([en, fr]) => <button key={en} type="button" className="hw-btn" aria-pressed={!c.own.trim() && c.style === en} onClick={() => set({ style: en, own: "" })}>{fr}</button>)}</div>
+      <input type="text" className="prep-input lg-field" value={c.own} aria-label="Style avec tes mots" placeholder="Ou avec tes mots : dark synth pop, 80s…" onChange={(e) => set({ own: e.target.value })} />
 
-      {/* Dedicated multi-stem targeted remix */}
-      <h4>Remix dédié à 1 ou plusieurs Stems</h4>
-      <div className="lg-pick" role="group" aria-label="Stems ciblés pour le remix">
-        <b>Stems</b>
-        <div>
-          {STEM_TARGETS.map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              className="hw-btn"
-              aria-pressed={stemTargets.includes(id)}
-              onClick={() => toggleStemTarget(id)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+      <h4>3. Jusqu&apos;où</h4>
+      <div className="lg-chips" role="group" aria-label="Force du changement">
+        <button type="button" className="hw-btn" aria-pressed={c.force === "auto"} title="Réglé selon ce qui change" onClick={() => set({ force: "auto" })}>Conseillé</button>
+        {REMIX_INTENSITIES.map((it) => <button key={it.id} type="button" className="hw-btn" aria-pressed={c.force === it.id} title={it.hint} onClick={() => set({ force: it.id })}>{it.label}</button>)}
       </div>
-      <div className="flex flex-wrap gap-1.5">
-        <button type="button" className="hw-btn px-2 text-[11px]" onClick={() => setStemTargets(["drums", "bass"])}>Rythmique (Batt+Basse)</button>
-        <button type="button" className="hw-btn px-2 text-[11px]" onClick={() => setStemTargets(["other", "guitar", "piano"])}>Harmonie seule</button>
-        <button type="button" className="hw-btn px-2 text-[11px]" onClick={() => setStemTargets(["vocals"])}>Voix seule</button>
-        <button type="button" className="hw-btn px-2 text-[11px]" onClick={() => setStemTargets(["drums", "bass", "other"])}>Tout sauf Voix</button>
-      </div>
-      <input
-        type="text"
-        className="prep-input lg-field"
-        value={customStyle}
-        placeholder="Style sur mesure (ex : dub echo, 80s synthwave, heavy acid bass)…"
-        onChange={(e) => setCustomStyle(e.target.value)}
-      />
-      <button
-        type="button"
-        className="hw-go lg-key font-bold"
-        disabled={busy || !ace || span.len < 10 || stemTargets.length === 0}
-        onClick={() =>
-          onRemake(
-            effectiveStyle,
-            `Stems (${stemTargets.map((s) => STEM_TARGETS.find(([k]) => k === s)?.[1] ?? s).join("+")})`,
-            strengthOfIntensity(intensity === "auto" ? "balanced" : intensity),
-            stemTargets,
-            activeScope,
-          )
-        }
-      >
-        Remixer {stemTargets.length} stem{stemTargets.length > 1 ? "s" : ""} ({mmss(span.len)})
+      <p className="lg-note">{REMIX_INTENSITIES.find((it) => it.id === force)?.hint}.</p>
+      {cycle ? <div className="prep-seg" role="group" aria-label="Durée à remixer"><button type="button" aria-pressed={at === "passage"} onClick={() => setScope("passage")}>Le passage {mmss(cycle.a)}–{mmss(cycle.b)}</button><button type="button" aria-pressed={at === "whole"} onClick={() => setScope("whole")}>Tout le morceau</button></div>
+        : <p className="lg-note">Pour ne refaire qu&apos;un passage, tire une zone sur la règle du temps.</p>}
+
+      <button type="button" className="hw-go lg-remix" disabled={busy || !!no} onClick={() => onRemake(style, name, strengthOfIntensity(force), parts, at)}>
+        <b>Remixer</b><small>{name} · {styleFr} · {mmss(span.len)}</small><small>environ {minutes(remakeWait(span.len))}{parts.length && !stems ? ", après la séparation des stems" : ""}</small>
       </button>
-      <p className="lg-note">
-        {span.len < 10
-          ? "Choisis un passage d'au moins 10 secondes (ou bascule sur « Tout le morceau »)."
-          : `${activeScope === "passage" ? `Passage ${mmss(span.from)}–${mmss(span.to)}` : "Tout le morceau"} (${mmss(span.len)}) : environ ${minutes(remakeWait(span.len))}.${activeScope === "passage" ? " Le reste du morceau avant/après reste intact." : ""}`}
-      </p>
+      <p className="lg-note" role="status">{no || "L'original n'est jamais perdu : à la fin, tu passes de l'un à l'autre pour comparer."}</p>
 
+      <h4>Et par-dessus</h4>
+      <button type="button" className="hw-btn lg-key" onClick={onLayer}>Ajouter une couche VST</button>
+
+      <details><summary>Effets en rythme et structure</summary>
       <h4>Effets en rythme</h4>
       <div className="lg-pick" role="group" aria-label="Piste à transformer">
         <b>Piste</b>
@@ -181,6 +93,7 @@ export function StudioRemix({ tracks, total, cycle, busy, ace, canUndo, onRemake
       <h4>Structure</h4>
       <div className="lg-row"><button type="button" className="hw-btn lg-key" disabled={busy || !cycle} onClick={onTwice}>Doubler le passage</button><button type="button" className="hw-btn lg-key" disabled={busy || !cycle} onClick={onWithout}>Couper le passage</button></div>
       <p className="lg-note">Le résultat devient une nouvelle chanson ; l&apos;original reste dans la liste.</p>
+      </details>
     </>
   );
 }

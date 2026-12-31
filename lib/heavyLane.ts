@@ -2,7 +2,7 @@
 // song arrive, they took up to 6 GB: they now go one at a time, whatever route asks. The queue lives on globalThis because
 // each route may carry its own copy of this file.
 interface Job { key: string; run: () => Promise<unknown>; done: Promise<unknown>; settle: (v: unknown) => void; fail: (e: unknown) => void }
-interface Lane { waiting: Job[]; current: Job | null }
+export interface Lane { waiting: Job[]; current: Job | null }
 const held = globalThis as { djsynthLane?: Lane };
 
 function next(lane: Lane): void {
@@ -11,6 +11,9 @@ function next(lane: Lane): void {
   if (!job) return;
   void Promise.resolve().then(job.run).then(job.settle, job.fail).finally(() => { lane.current = null; next(lane); });
 }
+
+// what already waits and matches goes before the rest, in its own order
+export const hurry = (lane: Lane, match: (key: string) => boolean): void => { lane.waiting = [...lane.waiting.filter((j) => match(j.key)), ...lane.waiting.filter((j) => !match(j.key))]; };
 
 // key: the same work asked twice is done once (a deck asks again every few seconds). first: someone is waiting for it.
 export function heavy<T>(key: string, run: () => Promise<T>, first = false, lane: Lane = (held.djsynthLane ??= { waiting: [], current: null })): Promise<T> {
@@ -32,6 +35,9 @@ export async function selfTest(): Promise<void> {
   let open = 0, most = 0;
   const job = (n: string) => async () => { most = Math.max(most, ++open); await new Promise((r) => setTimeout(r, 1)); open--; log.push(n); if (n === "c") throw new Error("c"); return n; };
   const all = [heavy("a", job("a"), false, lane), heavy("b", job("b"), false, lane), heavy("c", job("c"), false, lane), heavy("b", job("b"), false, lane), heavy("d", job("d"), true, lane)];
+  hurry(lane, (k) => k === "c");
+  if (lane.waiting.map((j) => j.key).join("") !== "cdb") throw new Error("heavy: hurry");
+  hurry(lane, (k) => k === "d" || k === "b");
   const got = await Promise.allSettled(all);
   if (most !== 1) throw new Error(`heavy: ${most} jobs at once`);
   if (log.join("") !== "adbc") throw new Error(`heavy: order ${log.join("")}`);

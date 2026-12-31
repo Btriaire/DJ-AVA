@@ -1,6 +1,6 @@
 "use client";
 import { useSyncExternalStore } from "react";
-import { getRelayHost, relayHostSkipNow, relayHostSwap, relayHostZap, subscribeRelayHost, type QueueTrack } from "@/lib/relayHost";
+import { getChain, getRelayHost, setChain, relayHostSkipNow, relayHostSwap, relayHostZap, subscribeRelayHost, type QueueTrack } from "@/lib/relayHost";
 import { cleanTitle } from "@/lib/mixPlan";
 
 // The line at the top of the Console: the song that plays and the songs to come. Each one can be sent to the end of the
@@ -38,7 +38,13 @@ function Btn({ title, onClick, disabled, children }: { title: string; onClick: (
 
 export function NextUpBar() {
   const rh = useSyncExternalStore(subscribeRelayHost, getRelayHost, getRelayHost);
-  if (!rh.running || !rh.now) return null;
+  const chain = useSyncExternalStore(subscribeRelayHost, getChain, () => true);
+  const goOn = (
+    <button type="button" className={`hw-btn shrink-0 px-3 ${chain ? "hw-btn-on" : ""}`} aria-pressed={chain} onClick={() => setChain(!chain)} title="Quand le deck A et le deck B ont fini, le mix continue avec d'autres titres de ta bibliothèque, sans répéter ceux déjà passés">
+      Enchaîner avec mes titres
+    </button>
+  );
+  if (!rh.running || !rh.now) return <div className="mb-3 flex items-center justify-end">{goOn}</div>;
   const list = rh.upcoming.slice(0, 6);
   return (
     <section className="mb-3 flex items-stretch gap-2 overflow-x-auto rounded-xl border border-neutral-700 bg-[#0d0d10] p-2" aria-label="Prochains titres">
@@ -88,7 +94,7 @@ export function NextUpBar() {
           </div>
         );
       })}
-      {!rh.editable && <p className="flex max-w-[180px] shrink-0 items-center text-[10px] leading-snug text-neutral-500">L&apos;ordre ne se change que pour un set lancé en relais.</p>}
+      <div className="flex items-center">{goOn}</div>
     </section>
   );
 }

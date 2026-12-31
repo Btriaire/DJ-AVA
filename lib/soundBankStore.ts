@@ -168,6 +168,7 @@ function toStoredMeta(meta: SoundMeta): SoundMeta {
     seconds: toNumber(meta.seconds, 0),
     keepPitch: meta.keepPitch === true,
     tags,
+    ...(typeof meta.song === "string" && meta.song ? { song: meta.song } : {}),
     createdAt: toNumber(meta.createdAt, Date.now()),
   };
 }

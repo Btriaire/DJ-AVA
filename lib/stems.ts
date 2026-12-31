@@ -13,7 +13,8 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { copyFile, mkdtemp, rename, rm, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { PACE_FILE } from "./stemsPace";
 
 export type StemModel = "htdemucs" | "htdemucs_ft" | "htdemucs_6s";
 
@@ -96,9 +97,9 @@ export function isCached(hash: string, model: StemModel, opts: StemOpts = {}): b
 
 // every way the stems of these sounds were already made, the best first; `qs` asks for them under /api/stems/<hash>/<stem>
 export interface StemsFound { hash: string; model: StemModel; qs: string }
-export function findCached(hashes: string[]): StemsFound[] {
+export function findCached(hashes: string[], six = false): StemsFound[] { // six: six tracks before four in the same quality (guitar and piano apart)
   const out: StemsFound[] = [], yes = [true, false];
-  for (const denoiseVocals of [false, true]) for (const ultra of yes) for (const lossless of yes) for (const model of ["htdemucs_ft", "htdemucs", "htdemucs_6s"] as StemModel[]) for (const hash of hashes)
+  for (const denoiseVocals of [false, true]) for (const ultra of yes) for (const lossless of yes) for (const model of (six ? ["htdemucs_6s", "htdemucs_ft", "htdemucs"] : ["htdemucs_ft", "htdemucs", "htdemucs_6s"]) as StemModel[]) for (const hash of hashes)
     if (isCached(hash, model, { ultra, lossless, denoiseVocals })) out.push({ hash, model, qs: `${ultra ? "&ultra=1" : ""}${lossless ? "&wav=1" : ""}${denoiseVocals ? "&denoise=1" : ""}` });
   return out;
 }
@@ -107,18 +108,12 @@ export function stemPath(hash: string, model: StemModel, stem: string, opts: Ste
   return join(modelDir(hash, model, opts), `${stem}.${stemExt(opts)}`);
 }
 
-// every content hash that has at least one fully-cached model at default
-// quality (for the library "stems available" badge — cheap directory listing)
-export function listCachedHashes(): string[] {
-  if (!existsSync(CACHE)) return [];
-  const out: string[] = [];
-  for (const hash of readdirSync(CACHE)) {
-    const ok = (["htdemucs", "htdemucs_ft", "htdemucs_6s"] as StemModel[]).some((m) =>
-      isCached(hash, m)
-    );
-    if (ok) out.push(hash);
-  }
-  return out;
+// every content hash whose stems exist, whatever their quality (the "stems available" badge of the library), and the model
+// of those made in the quality of the Préparation (`qs`), the only ones its readings can open; 6 tracks before 4
+export function listCached(qs: string): { hashes: string[]; prepared: Record<string, StemModel> } {
+  const found = existsSync(CACHE) ? findCached(readdirSync(CACHE)) : [], prepared: Record<string, StemModel> = {};
+  for (const f of found) if (f.qs === qs && (!prepared[f.hash] || f.model === "htdemucs_6s")) prepared[f.hash] = f.model;
+  return { hashes: [...new Set(found.map((f) => f.hash))], prepared };
 }
 
 // Move a file, falling back to copy+unlink when source and destination are on
@@ -361,36 +356,24 @@ async function separateWithMlx(
   if (existsSync(mlxOut)) await rm(mlxOut, { recursive: true, force: true });
   const overlap = a.opts.ultra ? "0.25" : process.env.STEMS_OVERLAP || "0.1";
   const shiftsEff = String(Math.min(a.opts.ultra ? Math.max(a.shifts, 2) : a.shifts, 10));
-  const batchSize = fastMode ? (process.env.STEMS_MLX_BATCH || "2") : "1";
-  // Apple Silicon M2/M3/M4 optimizations:
-  // - --attention fp16 halves Metal working-set RAM and speeds up transformer blocks (~1.6-2x)
-  // - --compile fuses Metal MLX kernels on primary pass; retry uses --no-compile -b 1 for safety
-  // - --write-workers 4 writes stems concurrently to disk
+  // piece by piece under a memory ceiling, breathing between two pieces while a deck plays (lib/stemsPace.ts)
   const args = [
-    "-n", a.model,
+    join(process.cwd(), "scripts", "separate_gently.py"),
+    a.wav, mlxOut, a.model,
     "--overlap", overlap,
-    "-b", batchSize,
     "--shifts", shiftsEff,
     "--attention", process.env.STEMS_MLX_ATTENTION || "fp16",
-    fastMode ? "--compile" : "--no-compile",
-    "--write-workers", "4",
-    "-v",
-    "-o", mlxOut,
-    a.wav,
+    ...(fastMode ? [] : ["--no-compile"]),
   ];
-  if (process.env.STEMS_SEGMENT) args.push("--segment", process.env.STEMS_SEGMENT);
-  // demucs-mlx prints two tqdm bars: "Tracks: 0%|…" (whole batch) and
-  // "<file>.wav:  25%|…" (steps of this file) — follow the per-file one.
-  await run(MLX_BIN, args, a.niceness, (chunk) => {
+  await run(join(dirname(MLX_BIN), "python"), args, Math.max(a.niceness ?? 0, 5), (chunk) => {
     const matches = chunk
       .split(/[\r\n]/)
-      .filter((line) => !line.trimStart().startsWith("Tracks:"))
       .join("\n")
       .match(/(\d{1,3})%\|/g);
     if (!matches || !matches.length) return;
     const pct = parseInt(matches[matches.length - 1], 10);
     if (!isNaN(pct)) progress.set(a.pKey, Math.min(99, pct)); // 100 reserved for "done"
-  }, { MLX_MAX_OPS_PER_BUFFER: maxOps });
+  }, { MLX_MAX_OPS_PER_BUFFER: maxOps, PACE_FILE });
 
   const produced = join(mlxOut, "source");
   const ext = stemExt(a.opts);
@@ -401,11 +384,11 @@ async function separateWithMlx(
   }
 
   if (ext === "mp3") {
-    await Promise.all(MODEL_STEMS[a.model].map(async (stem) => {
+    for (const stem of MODEL_STEMS[a.model]) { // one after the other: six encoders at once took every core from the sound
       const wavPath = join(produced, `${stem}.wav`);
       const mp3Path = join(produced, `${stem}.mp3`);
       await run(FFMPEG, ["-hide_banner", "-loglevel", "error", "-y", "-i", wavPath, "-codec:a", "libmp3lame", "-b:a", "256k", mp3Path], a.niceness);
-    }));
+    }
   }
 
   return produced;
@@ -457,13 +440,13 @@ async function doSeparate(
     let mlxError = "";
     if (USE_MLX) {
       // Optimized 2-tier Apple Silicon Metal schedule:
-      // - htdemucs_ft runs 4 sub-models sequentially -> use conservative ops=2 + batch=1 + fp16 from the start to avoid GPU watchdog kills
-      // - htdemucs / htdemucs_6s start with fp16 + compiled graph + batch=2 + ops=4, falling back to conservative ops=2 + no-compile
+      // - htdemucs_ft runs 4 sub-models sequentially -> use the uncompiled graph from the start to avoid GPU watchdog kills
+      // - htdemucs / htdemucs_6s start with fp16 + compiled graph, falling back to no-compile; one operation per buffer lets the memory ceiling work
       const attempts: [string, boolean][] = model === "htdemucs_ft"
-        ? [["2", false]]
+        ? [["1", false]]
         : [
-            [process.env.MLX_MAX_OPS_PER_BUFFER || "4", true],
-            ["2", false],
+            [process.env.MLX_MAX_OPS_PER_BUFFER || "1", true],
+            ["1", false],
           ];
       for (const [maxOps, fastMode] of attempts) {
         if (produced) break;

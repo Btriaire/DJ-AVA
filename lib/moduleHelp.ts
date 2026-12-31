@@ -10,6 +10,14 @@ const COMMON: HelpBlock = {
   p: "Un module fermé dans le sélecteur ne produit aucun son. RAZ remet ses réglages d'origine. Les modules « sur le stem » travaillent sur les pistes préparées du morceau (batterie, basse, autres, voix) : prépare-les dans la bibliothèque. Les potards se règlent en glissant vers le haut ou le bas (Maj pour le réglage fin), à la molette ou aux flèches du clavier ; un double-clic les remet à leur valeur d'origine.",
 };
 
+const SYNTH: HelpBlock[] = [ // the same on every VST synthesizer
+  { h: "Choisir un son", p: "« Cet instrument » montre ses propres sons. « Mes stems » : choisis un de tes morceaux, tu retrouves les sons que tu en as gardés et tous ceux qu'on peut y découper ; « Garder » en sauve un, il est alors dans tous les synthés. « DM » : choisis un album, puis une chanson. Ou tape un mot : « nappe 1986 », « basse ». L'étoile garde un son dans les favoris. Flèches haut et bas pour écouter à la suite." },
+  { h: "Vrai son", p: "Un échantillon tiré d'une vidéo. « À préparer » : la vidéo est lue et séparée au premier clic, une à trois minutes ; ensuite tous ses sons sont immédiats. « Revenir au synthé » le retire." },
+  { h: "Séquences DM", p: "Les flèches passent d'une séquence à l'autre, l'écran ouvre la liste (basses, arpèges, riffs, nappes, cloches…). « Son idéal » allumé, chacune arrive avec le son de cet instrument qui lui va le mieux ; « Jouer sur » l'envoie à l'instrument le mieux placé de toute la collection. Éteint, elle garde ton son." },
+  { h: "Tempo et rythme", p: "Sans morceau, la séquence arrive au tempo de sa chanson ou de son album. Avec un morceau, elle suit la platine et double ou divise ses pas s'il le faut. « Tempo de la chanson », - 1, + 1, « Deux fois moins vite » et « Deux fois plus vite » le changent. « Avec le rythme de l'album » fait jouer la boîte à rythmes en même temps." },
+  { h: "Volume et Stop", p: "Le potard Volume est le même sur tous les VST. Il ne bouge pas quand tu changes de son. Double-clic : 100 %. Stop coupe tout." },
+];
+
 const DETAILED: Record<string, ModuleHelp> = {
   copilot: {
     name: "Copilote",
@@ -155,7 +163,7 @@ const DETAILED: Record<string, ModuleHelp> = {
   vstobxa: {
     name: "OB-Xa V (VST)",
     blocks: [
-      { h: "À quoi ça sert", p: "Synthé polyphonique légendaire inspiré de l'Oberheim OB-Xa 1981 (rayures bleues) : cuivres Jump, synthpop façon Depeche Mode et nappes stéréo géantes." },
+      { h: "À quoi ça sert", p: "Synthé polyphonique légendaire inspiré de l'Oberheim OB-Xa 1981 (rayures bleues) : cuivres Jump, synthpop façon DM et nappes stéréo géantes." },
       { h: "Suivi Stems & Accords", p: "Joue les 7 pads d'accords verrouillés dans la tonalité Camelot du deck ou laisse-le suivre le stem Mélodie." },
     ],
   },
@@ -211,7 +219,7 @@ const DETAILED: Record<string, ModuleHelp> = {
   vstemu: {
     name: "Emulator II V (VST)",
     blocks: [
-      { h: "À quoi ça sert", p: "Sampler E-mu 12-bit de 1984 avec lecteur de disquettes 5.25\" : plucks Depeche Mode, flûte Shakuhachi, cordes Marcato et Orchestra Hit." },
+      { h: "À quoi ça sert", p: "Sampler E-mu 12-bit de 1984 avec lecteur de disquettes 5.25\" : pincés DM, flûte Shakuhachi, cordes Marcato et Orchestra Hit." },
     ],
   },
   vstmello: {
@@ -233,35 +241,89 @@ const DETAILED: Record<string, ModuleHelp> = {
     ],
   },
   vstppg: {
-    name: "PPG Wave 2.2 V · Depeche Mode (VST)",
+    name: "PPG Wave 2.2 V · DM (VST)",
     blocks: [
       { h: "À quoi ça sert", p: "Le synthé allemand bleu prusse 8-bit de 1982 au cœur d'Everything Counts, Stripped, Shake the Disease et Black Celebration." },
     ],
   },
   vstbasildon: {
-    name: "DM-101 Basildon Analog · Depeche Mode (VST)",
+    name: "DM-101 Basildon Analog · DM (VST)",
     blocks: [
       { h: "À quoi ça sert", p: "Synthé analogique noir & rouge Violator inspiré du System-100M et Pro-One : Just Can't Get Enough, Enjoy the Silence, World in My Eyes, Personal Jesus." },
     ],
   },
   vsthansa: {
-    name: "Hansa Industrial Clang · Depeche Mode (VST)",
+    name: "Hansa Industrial Clang · DM (VST)",
     blocks: [
       { h: "À quoi ça sert", p: "6 pads métalliques et moteur FM inharmonique façon Hansa Tonstudio Berlin 1983 (People Are People, Pipeline, enclumes et rails d'acier)." },
     ],
   },
   vstviolator: {
-    name: "Violator Dark Choir & Strings · Depeche Mode (VST)",
+    name: "Violator Dark Choir & Strings · DM (VST)",
     blocks: [
       { h: "À quoi ça sert", p: "Chœurs gothiques, cordes sombres et nappes aériennes 1987–1993 façon Violator / Music for the Masses avec 4 interrupteurs de couches live." },
     ],
   },
+  vstsub: { name: "Subtractor · Reason (VST)", blocks: [{ h: "À quoi ça sert", p: "Le synthé de base du rack Reason : deux oscillateurs avec réglage de phase, FM, modulation en anneau et souffle. Bon pour les basses, les cordes et les arpèges." }] },
+  vstmal: { name: "Malström · Reason (VST)", blocks: [{ h: "À quoi ça sert", p: "Chaque onde est découpée en grains. « motion » règle la vitesse des grains, « index » passe d'une matière à l'autre. Le « shaper » plie ou écrase le son." }] },
+  vstthor: { name: "Thor · Reason (VST)", blocks: [{ h: "À quoi ça sert", p: "Trois oscillateurs au choix (analogique, table d'ondes, FM), quatre filtres, une matrice qui dit qui fait bouger quoi, et seize pas dont chaque bouton règle la note." }] },
+  vstnnxt: { name: "NN-XT · Reason (VST)", blocks: [{ h: "À quoi ça sert", p: "Un échantillonneur : clique un son dans le grand écran, ou « SAMPLE » pour en prendre un dans tes morceaux et le jouer au clavier." }] },
+  vsteuropa: { name: "Europa · Reason (VST)", blocks: [{ h: "À quoi ça sert", p: "Trois moteurs qui s'ajoutent, une onde qui change de forme, des harmoniques et un unisson large. Bon pour les nappes, les solos et les murs de son." }] },
+  vstgrain: { name: "Grain · Reason (VST)", blocks: [{ h: "À quoi ça sert", p: "Le son est joué en petits morceaux. « SPEED » et « JITTER » déplacent la lecture, « GRAIN LEVEL » passe de l'onde aux grains. Il peut prendre un son dans tes morceaux." }] },
+  vstsh101: { name: "SH-101 (VST)", blocks: [{ h: "À quoi ça sert", p: "Un synthé mono : une seule note à la fois, très nette. Monte SUB OSC pour les basses, RES pour l'acid ; les touches ARPEGGIO rejouent tes accords note par note." }] },
+  vstsys100: { name: "System-100M (VST)", blocks: [{ h: "À quoi ça sert", p: "Un modulaire : clique une prise pour brancher ou débrancher un câble. SYNC et RING donnent les sons métalliques, le LFO au hasard fait les séquences qui bougent." }] },
+  vstvp330: { name: "VP-330 (VST)", blocks: [{ h: "À quoi ça sert", p: "Des chœurs et des cordes. VOWEL change la voyelle, ENSEMBLE donne le grand mouvement d'époque. Tiens des accords longs." }] },
+  vstd50: { name: "D-50 (VST)", blocks: [{ h: "À quoi ça sert", p: "Quatre sons mêlés au joystick : promène le point pour passer du souffle à la cloche ou à la nappe." }] },
+  vstjd800: { name: "JD-800 (VST)", blocks: [{ h: "À quoi ça sert", p: "Un curseur par réglage. Les touches A à D changent l'onde de base. Bon pour les pianos house et les nappes brillantes." }] },
+  vstjp8000: { name: "JP-8000 (VST)", blocks: [{ h: "À quoi ça sert", p: "SUPER SAW empile jusqu'à sept scies ; DETUNE les écarte. Le ruban plie la note." }] },
+  vsthumana: { name: "Humana · Reason (VST)", blocks: [{ h: "À quoi ça sert", p: "Un ensemble de voix. La voyelle va de « ou » à « i », le souffle rend la voix plus proche. Bon pour les chœurs calmes." }] },
+  vstgtre: { name: "Guitares électriques (VST)", blocks: [{ h: "À quoi ça sert", p: "Sept guitares célèbres et leurs amplis. Clique une corde sur le manche, ou joue au clavier : un accord se gratte de lui-même. « Paume » étouffe les cordes, le sélecteur choisit le micro. Dans « Stems du morceau », la guitare du morceau se rejoue sur celle-ci." }] },
+  vstgtra: { name: "Guitares acoustiques (VST)", blocks: [{ h: "À quoi ça sert", p: "Folk, jumbo, nylon et résonateur, avec leur caisse. « Doigt » ou « médiator » change l'attaque ; près du chevalet le son est sec, vers le manche il est rond." }] },
+  vstgtrb: { name: "Basses (VST)", blocks: [{ h: "À quoi ça sert", p: "Trois basses électriques et une contrebasse. Pour refaire la basse d'un morceau : « Stems du morceau », puis « Basse » et « Notes »." }] },
+  vstcordes: { name: "Cordes d'orchestre (VST)", blocks: [{ h: "À quoi ça sert", p: "De vrais violons, altos, violoncelles et contrebasses. Choisis le pupitre sur la scène, puis le jeu de l'archet : tenu, trémolo, pizzicato ou spiccato. Joue doucement ou fort : ce sont d'autres enregistrements." }] },
   vstdrum: {
-    name: "TR-8090 DrumBrute Pro (VST)",
+    name: "Boîtes à rythmes (VST)",
     blocks: [
-      { h: "À quoi ça sert", p: "Vraie boîte à rythmes VST 80s/90s à 8 canaux synthétisés (Kick, Snare, Clap, Rim/Cowbell, Closed Hat, Open Hat, Tom, Crash) avec 6 kits (TR-808, TR-909, LinnDrum, DMX, House, Industrial)." },
-      { h: "Sculpture par canal & Matrice 32 pas", p: "Clique un pad pour régler son Tune, Decay, Tone, Drive, Pan et Reverb. Bascule entre Vélocité, Roll/Flam (1–4x) et Probabilité (%) sur la matrice 16 ou 32 pas." },
-      { h: "Remplacer la batterie du deck", p: "Active « Remplacer Batterie Deck » pour couper automatiquement le stem batterie du morceau en cours et le remplacer par ton groove DrumBrute." },
+      { h: "À quoi ça sert", p: "Treize machines célèbres, chacune avec sa façade, son rythme et ses sons : touche leur nom en haut. Les potards, les pas et START marchent sur la façade. « Ouvrir la grille complète » montre les huit voix d'un coup. En tout 33 kits et 65 rythmes, sur 16 ou 32 pas." },
+      { h: "Avec le morceau", p: "« Sa batterie, mes sons » rejoue la batterie du morceau coup pour coup avec ton kit. « Écrire sa batterie dans les pas » recopie la mesure en cours. Dans « Kits et rythmes », une machine arrive avec un rythme à elle. « Prendre ses sons » pose les vrais coups du morceau sur les huit voix. Le curseur dose l'original et la machine." },
+      { h: "Les pas", p: "Un clic change la frappe. Choisis Roulement pour 2 à 4 coups dans un pas, Chance pour un pas qui ne joue pas à chaque fois, « Régler un pas » pour sa hauteur, son décalage et sa condition (un tour sur deux, seulement en cassure)." },
+      { h: "Huit motifs", p: "Les lettres A à H gardent huit rythmes. « Motifs, cassures, outils » les enchaîne, pose des cassures, fait rouler une voix tant que tu tiens le doigt, répartit des coups, copie une voix, et sort un fichier MIDI. « Annuler » revient en arrière." },
+      { h: "Vraies machines", p: "Un clic remplace les huit voix par les sons enregistrés d'une machine de ton dossier. Tu peux aussi prendre chaque voix dans une machine différente." },
+    ],
+  },
+  vstfeed: {
+    name: "Vrais sons vers VST",
+    blocks: [
+      { h: "À quoi ça sert", p: "Prend un morceau (platine, bibliothèque ou fichier du Mac), y découpe ses vraies notes, et les pose sur le clavier de n'importe lequel des 33 VST." },
+      { h: "Comment faire", p: "Choisis le morceau. En face de chaque son (nappes, mélodie, basse, voix, riffs, effets, batterie), choisis le VST, écoute, puis « Nourrir ». « Nourrir d'un coup » pose tous les sons allumés." },
+      { h: "Avec la platine", p: "« Joue sa partie » fait rejouer la ligne du morceau par le VST. « Suivre la platine » pose les sons tout seul à chaque nouveau morceau, avec tes choix gardés titre par titre (aussi dans Préparation, VST Prep)." },
+      { h: "Vidéos de sons", p: "Des musiciens recréent ces sons dans leurs vidéos YouTube. Choisis une vidéo, cherche ou colle un lien : l'application sépare ses instruments, lit ses notes et la divise en moments. Choisis un moment, écoute, puis « Nourrir » le VST voulu. Les paroles du présentateur vont dans « Voix ». Ces sons restent sur ton Mac et appartiennent à leurs auteurs : garde-les pour ton usage." },
+    ],
+  },
+  vstfx: {
+    name: "Effets VST",
+    blocks: [
+      { h: "À quoi ça sert", p: "Pose des boîtes d'effet sur un morceau entier ou sur un seul de ses instruments : voix, basse, batterie, synthés, guitare, piano. Aucun synthé à ouvrir." },
+      { h: "Comment faire", p: "Choisis la platine, puis « + Effet » sur une tranche : la façade de l'effet s'ouvre, tourne les boutons pendant que ça joue. Glisse un effet pour changer l'ordre, le voyant le met hors circuit. Clique un bouton et tape un nombre pour une valeur exacte. « Chaînes prêtes » pose plusieurs effets d'un coup sur la tranche allumée." },
+      { h: "Bon à savoir", p: "Les effets rythmés suivent le tempo du morceau. Tes tranches restent en place quand tu changes de titre. Pour traiter un instrument seul, le morceau doit avoir ses stems (Préparation)." },
+    ],
+  },
+  vstplay: {
+    name: "Recréer un morceau",
+    blocks: [
+      { h: "À quoi ça sert", p: "Rejouer un morceau entier avec les VST. La batterie, la basse, la mélodie, les accords et le chant deviennent des pistes, chacune avec son instrument, son volume et son son." },
+      { h: "Commencer", p: "Choisis un de tes morceaux préparés, ou dépose un fichier .mid que tu possèdes. Appuie sur « Lecture »." },
+      { h: "Changer un son", p: "Sur chaque piste, la première liste choisit l'instrument, la seconde le son. « Seule » fait entendre une piste sans les autres." },
+      { h: "Garder", p: "Envoie le résultat sur une platine, en fichier WAV, ou garde la partition en fichier MIDI." },
+      { h: "D'où viennent les notes", p: "De tes propres morceaux, lues dans leurs stems, ou de ton fichier MIDI. Aucune partition n'est fournie avec l'application. Une lecture automatique peut se tromper sur quelques notes." },
+    ],
+  },
+  vstremix: {
+    name: "Remix DM",
+    blocks: [
+      { h: "À quoi ça sert", p: "Choisis un album et appuie sur « Jouer avec… » : la batterie, la basse, la mélodie et les accords du morceau sont rejoués par les machines de cet album. Le morceau doit avoir ses stems (Préparation)." },
+      { h: "Chaque partie", p: "Le nom allume ou rend la partie, les flèches changent le son, le curseur dose l'original et la machine. Pour la batterie, les flèches passent aussi aux rythmes de l'album." },
+      { h: "D'où viennent les sons", p: "Ils sont programmés dans l'esprit de chaque disque, sans enregistrement du groupe. Pour leur vrai son, ouvre un VST, « Choisir un son » : les lignes marquées « Vrai son »." },
     ],
   },
   kicklab: {
@@ -363,13 +425,14 @@ const DETAILED: Record<string, ModuleHelp> = {
     ],
   },
   djmidi: {
-    name: "Contrôleur DJ",
+    name: "Clavier et contrôleur MIDI",
     blocks: [
-      { h: "À quoi ça sert", p: "Piloter les decks, le mixeur et les scratchs avec un contrôleur DJ ou un clavier MIDI branché en USB." },
-      { h: "Apprendre les commandes", p: "Clique « Connecter », puis « Tout apprendre à la suite » : l'app demande une fonction après l'autre et tu bouges la commande voulue. « Passer celle-ci » saute une fonction. Tu peux aussi cliquer une seule fonction. Tout est gardé pour la prochaine fois." },
-      { h: "Reprise en douceur", p: "Si un fader du contrôleur n'est pas à la même place que celui de l'écran, il n'agit qu'une fois arrivé dessus : le son ne saute pas. La liste te dit s'il faut monter ou descendre. Le bouton « Reprise en douceur » la coupe." },
-      { h: "La molette", p: "Morceau en lecture, elle le pousse ou le retient pour le caler ; à l'arrêt, elle cherche un endroit." },
-      { h: "À savoir", p: "Une commande apprise ne joue plus le synthé ni le sampler. Module fermé, le contrôleur n'agit plus sur les decks." },
+      { h: "À quoi ça sert", p: "Jouer les VST, la boîte à rythme, les sons d'effet et les effets des decks avec un clavier MIDI, ou piloter les decks avec un contrôleur DJ." },
+      { h: "Jouer un VST", p: "Branche le clavier, clique « Clavier MIDI » sur le VST voulu : c'est tout. Touche un autre instrument à l'écran pour y passer. Vélocité, pédale, molettes et potards agissent dessus. Dans AVA Studio, les notes jouées s'enregistrent sur la piste." },
+      { h: "Onglet Clavier", p: "Découpe le clavier en une, deux ou trois zones : par exemple une basse à gauche et des effets à droite. Choisis aussi ce que jouent les pads. Les effets d'un deck durent tant que tu tiens la touche. Sans clavier, clique les touches pour essayer." },
+      { h: "Autres onglets", p: "Clique une fonction puis bouge un bouton, un pad ou un fader : lecture, volume, effets, stems coupés, séquence, son suivant. « Tout apprendre à la suite » les demande l'une après l'autre. Une commande apprise ne joue plus de note." },
+      { h: "Reprise en douceur", p: "Si un fader n'est pas à la même place que celui de l'écran, il n'agit qu'une fois arrivé dessus : le son ne saute pas." },
+      { h: "À savoir", p: "Tout est gardé pour la prochaine fois et reste actif module fermé." },
     ],
   },
   studio: {
@@ -552,7 +615,7 @@ const DETAILED: Record<string, ModuleHelp> = {
 
 export function moduleHelp(key: string): ModuleHelp {
   const d = DETAILED[key];
-  if (d) return { name: d.name, blocks: [...d.blocks, COMMON] };
+  if (d) return { name: d.name, blocks: [...d.blocks, ...(/^vst(?!drum|feed|remix)/.test(key) ? SYNTH : []), COMMON] };
   const b = MODULE_BASE_HELP[key];
   if (!b) return { name: key, blocks: [COMMON] };
   const blocks: HelpBlock[] = [];

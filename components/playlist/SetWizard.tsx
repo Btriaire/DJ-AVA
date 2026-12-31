@@ -225,7 +225,7 @@ export function SetWizard({
 
             {onAddFound && (
               <details className="rounded-lg border border-line p-3">
-                <summary className="cursor-pointer text-[12px] font-bold">Ajouter des titres hors bibliothèque (YouTube)</summary>
+                <summary className="cursor-pointer text-[12px] font-bold">Chercher en ligne : SpotDL, Spotify, YouTube, titres et albums</summary>
                 <div className="mt-3">
                   <ArtistSearch setName="ce set" onAdd={(t) => { const id = onAddFound(t); setExtraIds(ids => ids.includes(id) ? ids : [...ids, id]); }} />
                 </div>

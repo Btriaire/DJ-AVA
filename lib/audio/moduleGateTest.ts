@@ -30,7 +30,7 @@ export function moduleGateTest(): string[] {
   const dir = "lib/audio";
   for (const f of readdirSync(dir).filter((x) => x.endsWith(".ts") && x !== "stemJam.ts" && !x.includes("Test"))) {
     const src = readFileSync(`${dir}/${f}`, "utf8");
-    for (const line of src.split("\n")) if (line.includes("onJamTick(engine") && !/this\.active|moduleOpen/.test(line)) check(false, `${f}: tick without the gate: ${line.trim().slice(0, 60)}`);
+    for (const line of src.split("\n")) if (line.includes("onJamTick(engine") && !/this\.active|!this\.closed|moduleOpen/.test(line)) check(false, `${f}: tick without the gate: ${line.trim().slice(0, 60)}`);
     const classes = (src.match(/class \w+ extends JamModule/g) ?? []).length;
     const gates = (src.match(/this\.gateModule\(/g) ?? []).length;
     if (classes) check(gates >= classes, `${f}: ${classes} modules, ${gates} gates`);

@@ -1,4 +1,5 @@
 "use client";
+import { Glyph } from "./Icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useIsClient } from "@/lib/useIsClient";
 import { DJEngine } from "@/lib/audio/engine";
@@ -54,7 +55,7 @@ export function SoundFxPanel({ engine }: Props) {
             className="hw-btn px-3"
             title="Couper tous les effets en cours"
           >
-            ■ Stop
+            <Glyph k="stop" /> Stop
           </button>
           <Knob
             size={34}

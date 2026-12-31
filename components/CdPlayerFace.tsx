@@ -1,4 +1,5 @@
 "use client";
+import { Glyph } from "./Icons";
 import { Deck } from "@/lib/audio/Deck";
 
 function fmt(s: number) {
@@ -122,7 +123,7 @@ export function CdPlayerFace({ deck, color, side, trackNo, trackCount, nextName,
             style={{ color }}
             title={deck.name || undefined}
           >
-            {playing ? "▶ " : loaded ? "❚❚ " : ""}
+            {playing ? <><Glyph k="play" />&nbsp;</> : loaded ? <><Glyph k="pause" />&nbsp;</> : ""}
             {deck.name || "— AUCUN DISQUE —"}
           </div>
 
@@ -149,7 +150,7 @@ export function CdPlayerFace({ deck, color, side, trackNo, trackCount, nextName,
       {/* transport row */}
       <div className="flex items-center justify-center gap-3">
         <button onClick={onPrev} className="hw-transport h-11 w-11 text-sm" style={{ ["--led" as string]: color }} title="Titre précédent">
-          ⏮
+          <Glyph k="prev" />
         </button>
         <button
           onClick={onPlayPause}
@@ -157,10 +158,10 @@ export function CdPlayerFace({ deck, color, side, trackNo, trackCount, nextName,
           style={{ ["--led" as string]: color }}
           title={playing ? "Pause" : "Lecture"}
         >
-          {playing ? "⏸" : "▶"}
+          {playing ? <Glyph k="pause" /> : <Glyph k="play" />}
         </button>
         <button onClick={onNext} className="hw-transport h-11 w-11 text-sm" style={{ ["--led" as string]: color }} title="Titre suivant">
-          ⏭
+          <Glyph k="next" />
         </button>
       </div>
     </div>

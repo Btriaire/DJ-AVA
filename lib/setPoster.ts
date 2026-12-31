@@ -3,7 +3,6 @@
 import type { LibTrack } from "./library";
 
 export const SIDE = 320;
-export const HD_SIDE = 1080;
 
 // the line under the name: the DJ's own words (date, place) or else the set's figures
 export function posterSubtitle(tracks: LibTrack[], line?: string): string {

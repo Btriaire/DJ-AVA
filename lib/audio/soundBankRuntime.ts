@@ -103,7 +103,7 @@ export class SoundBankRuntime {
     return tempoRatio(current.bpm, targetBpm, current.keepPitch);
   }
 
-  async save(input: { name: string; kind: SoundKind; stem: string; bars: number; bpm: number; sampleRate: number; channels: Float32Array[] }): Promise<SoundMeta | null> {
+  async save(input: { name: string; kind: SoundKind; stem: string; bars: number; bpm: number; sampleRate: number; channels: Float32Array[]; song?: string }): Promise<SoundMeta | null> {
     const taken = this.metas.map((item) => item.name);
     const name = uniqueName(input.name, taken);
     const createdAt = Date.now();
@@ -130,6 +130,7 @@ export class SoundBankRuntime {
       seconds: durationSeconds(input.channels, input.sampleRate),
       keepPitch: true,
       tags: [],
+      ...(input.song ? { song: input.song } : {}),
       createdAt,
     };
 

@@ -23,6 +23,10 @@ export function IconRadio({ className = "w-4 h-4" }: { className?: string }) {
   );
 }
 
+export function IconHifi({ className = "w-4 h-4" }: { className?: string }) {
+  return <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M3 4h18v7H3zM3 13h18v7H3zM6 7.5h7M6 16.5h3M12 16.5h2" /><circle cx="17.5" cy="16.5" r="1.4" /><path d="M17.5 7.5h.01" /></svg>;
+}
+
 export function IconDisc({ className = "w-4 h-4" }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -195,6 +199,40 @@ export function IconWaveform({ className = "w-4 h-4" }: { className?: string }) 
       <line x1="15" y1="7" x2="15" y2="17" />
       <line x1="19" y1="10" x2="19" y2="14" />
       <line x1="22" y1="12" x2="22" y2="12.01" />
+    </svg>
+  );
+}
+
+// the signs of the machines, drawn: a character of the keyboard changes with the font, or turns into a coloured picture
+export type GlyphName = "play" | "pause" | "stop" | "rec" | "prev" | "next" | "left" | "right" | "check" | "up" | "down" | "warn";
+
+const PATHS: Record<GlyphName, string> = {
+  play: "M4 2.8L12 8L4 13.2Z",
+  pause: "M4 3h2.8v10H4zM9.2 3H12v10H9.2z",
+  stop: "M3.5 3.5h9v9h-9z",
+  rec: "M8 2.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11z",
+  prev: "M3.15 3h2v10h-2zM12.85 3L6.35 8l6.5 5z",
+  next: "M3.15 3l6.5 5l-6.5 5zM10.85 3h2v10h-2z",
+  left: "M12.2 2.8L4 8l8.2 5.2z",
+  right: "M5 4L11.2 8L5 12z",
+  check: "M6.2 12.4L2.6 8.8L4.4 7L6.2 8.8L11.6 3.4L13.4 5.2Z",
+  up: "M2.8 11.4L8 4.2l5.2 7.2z",
+  down: "M2.8 4.6L8 11.8l5.2-7.2z",
+  warn: "M8 2.3L13.6 13.3H2.4ZM7.05 5.7h1.9l-.2 4.3h-1.5zM8 10.4a0.95 0.95 0 1 0 0 1.9a0.95 0.95 0 1 0 0-1.9z",
+};
+
+export function Glyph({ k, className = "" }: { k: GlyphName; className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      width="1em"
+      height="1em"
+      fill="currentColor"
+      aria-hidden="true"
+      focusable="false"
+      className={"inline-block shrink-0 align-[-0.125em] " + className}
+    >
+      <path d={PATHS[k]} fillRule={k === "warn" ? "evenodd" : undefined} />
     </svg>
   );
 }
