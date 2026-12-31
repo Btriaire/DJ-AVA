@@ -12,7 +12,7 @@
   min-height: 84px;
   padding: 8px 4px;
   border: 1px solid var(--sk-line);
-  border-radius: 10px;
+  border-radius: var(--sk-r);
   background: var(--sk-front);
   color: var(--sk-ink);
   font: inherit;

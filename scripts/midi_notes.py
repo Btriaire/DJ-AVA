@@ -36,20 +36,23 @@ def checked(sound, k, found, tuning, known=None):
     when the same key was already ringing. Set on two judges at once: scripts/midi-bench.ts (songs whose notes are known) and
     real stems (does the colour of the notes match the sound): a harder sieve wins on the first and empties the second."""
     hz, seen, known = lambda p: 440 * 2 ** ((p + tuning - 69) / 12), [], {} if known is None else known  # known: how loud the other stems are there, kept from one sense to the next
+    def around(n):  # its body, its attack, just before it. Made again when needed: kept for every note, they held 2 GB
+        s, e = n[:2]
+        w, a, b = min(0.1, max(0.05, (e - s) * 0.8)), s + 0.015, max(s + 0.09, min(e, s + 0.3))
+        return a, b, spec(sound[k], a, b), spec(sound[k], s + 0.012, s + 0.012 + w), spec(sound[k], s - 0.012 - w, s - 0.012)
     for n in sorted((list(n) for n in found), key=lambda n: (n[2], n[0])):
-        s, e, p, v = n
-        f, w, a, b = hz(p), min(0.1, max(0.05, (e - s) * 0.8)), s + 0.015, max(s + 0.09, min(e, s + 0.3))
-        X, A, Z = spec(sound[k], a, b), spec(sound[k], s + 0.012, s + 0.012 + w), spec(sound[k], s - 0.012 - w, s - 0.012)
+        f, p, (a, b, X, A, Z) = hz(n[2]), n[2], around(n)
         if X is None or A is None: continue
         key = (p, round(a, 3), round(b, 3))
         if key not in known: known[key] = max((three(Q, f) for j in sound if j != k for Q in [spec(sound[j], a, b)] if Q is not None), default=0)
         if known[key] > 4 * three(X, f): continue
-        seen.append((n, X, A, Z))
+        seen.append(n)
     out = []
-    for n, X, A, Z in seen:
+    asked = [tuple(n) for n in seen]  # a note grows below when it rings on: its spectra are those of the note as it was found
+    for n, first in zip(seen, asked):
         s, e, p, v = n
-        f = hz(p)
-        above = [m[2] - p for m, *_ in seen if m[2] - p in (12, 19, 24) and m[0] <= s + 0.1 and m[1] > s + 0.03 and m[3] >= v * 0.8]
+        f, (_, _, X, A, Z) = hz(p), around(first)
+        above = [m[2] - p for m in seen if m[2] - p in (12, 19, 24) and m[0] <= s + 0.1 and m[1] > s + 0.03 and m[3] >= v * 0.8]
         if above:  # the phantom below: its own harmonics are not in the sound
             r = 2 if 12 in above or 24 in above else 3
             if max(peak(X, f * h) for h in range(1, 6) if h % r) < 0.12 * max(peak(X, f * h) for h in range(2, 7) if h % r == 0): continue

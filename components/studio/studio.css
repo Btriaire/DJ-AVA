@@ -1,6 +1,6 @@
 /* AVA Music Studio: the desk of a beat maker, on the shared parts (app/technic.css). Its own: a gridded playlist, a step sequencer, a piano roll. */
 .lg { --led: var(--sk-led);
-  overflow: hidden; font-size: 13px; color: var(--sk-ink); background: var(--sk-front); border: 1px solid var(--sk-line); border-radius: 5px; container-type: inline-size; }
+  overflow: hidden; font-size: 13px; color: var(--sk-ink); background: var(--sk-front); border: 1px solid var(--sk-line); border-radius: var(--sk-r); container-type: inline-size; }
   
 
 .lg-file:focus-within { outline: 2px solid var(--sk-focus); outline-offset: 2px; } .lg svg { fill: currentColor; } .lg h4 { margin-top: 6px; font-size: 13px; font-weight: 700; }

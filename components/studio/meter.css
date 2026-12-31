@@ -21,7 +21,7 @@
   min-height: 0;
   padding: 6px;
   border: 1px solid var(--sk-line);
-  border-radius: 6px;
+  border-radius: var(--sk-r);
   background: var(--sk-front);
   color: var(--sk-ink);
 }
@@ -109,7 +109,7 @@
   position: relative;
   height: 14px;
   border: 1px solid var(--sk-line);
-  border-radius: 7px;
+  border-radius: var(--sk-r);
   background: var(--sk-front);
 }
 

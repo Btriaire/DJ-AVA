@@ -19,7 +19,7 @@
     background: var(--cd-bg);
     color: var(--cd-ink);
     border: 1px solid var(--cd-line);
-    border-radius: 5px;
+    border-radius: var(--sk-r);
     font-family: inherit;
     font-size: 14px;
     line-height: 1.5;
@@ -87,7 +87,7 @@
     background: var(--cd-bg-2);
     background-image: linear-gradient(oklch(1 0 0 / 0.04), transparent 55%);
     border: 1px solid var(--cd-line);
-    border-radius: 8px;
+    border-radius: var(--sk-r);
     cursor: pointer;
   }
 
@@ -142,7 +142,7 @@
     color: oklch(0.14 0.01 150);
     background: var(--cd-led);
     border: 1px solid oklch(0.9 0.1 150 / 0.5);
-    border-radius: 5px;
+    border-radius: var(--sk-r);
     cursor: pointer;
     box-shadow: 0 0 18px -8px var(--cd-led), inset 0 1px 0 oklch(1 0 0 / 0.25);
   }
@@ -177,7 +177,7 @@
     color: var(--cd-ink);
     background: oklch(0.24 0.006 250);
     border: 1px solid var(--cd-line);
-    border-radius: 7px;
+    border-radius: var(--sk-r);
     cursor: pointer;
     white-space: nowrap;
   }
@@ -218,7 +218,7 @@
     padding: 12px;
     background: var(--cd-bg-2);
     border: 1px solid var(--cd-line);
-    border-radius: 5px;
+    border-radius: var(--sk-r);
   }
 
   .cd-card-off {
@@ -232,7 +232,7 @@
     object-fit: cover;
     background: var(--cd-bg-3);
     border: 1px solid var(--cd-line);
-    border-radius: 8px;
+    border-radius: var(--sk-r);
   }
 
   .cd-shot-empty {
@@ -285,7 +285,7 @@
     white-space: nowrap;
     color: var(--cd-led);
     border: 1px solid var(--cd-led);
-    border-radius: 999px;
+    border-radius: var(--sk-r);
   }
 
   .cd-sound {
@@ -363,7 +363,7 @@
     color: var(--cd-ink);
     background: var(--cd-bg-3);
     border: 1px solid var(--cd-line);
-    border-radius: 8px;
+    border-radius: var(--sk-r);
   }
 
   .cd-search::placeholder {
@@ -385,7 +385,7 @@
     padding: 6px;
     background: var(--cd-bg-3);
     border: 1px solid var(--cd-line);
-    border-radius: 8px;
+    border-radius: var(--sk-r);
     scrollbar-width: thin;
     scrollbar-color: oklch(0.4 0.006 250) transparent;
   }
@@ -399,7 +399,7 @@
     color: var(--cd-ink);
     background: transparent;
     border: 1px solid transparent;
-    border-radius: 6px;
+    border-radius: var(--sk-r);
     cursor: pointer;
     overflow-wrap: anywhere;
   }
@@ -428,7 +428,7 @@
     padding: 6px;
     background: var(--cd-bg-3);
     border: 1px solid var(--cd-line);
-    border-radius: 8px;
+    border-radius: var(--sk-r);
     scrollbar-width: thin;
     scrollbar-color: oklch(0.4 0.006 250) transparent;
   }
@@ -445,7 +445,7 @@
     color: var(--cd-ink);
     background: var(--cd-bg-2);
     border: 1px solid var(--cd-line);
-    border-radius: 8px;
+    border-radius: var(--sk-r);
     cursor: pointer;
   }
 
@@ -465,7 +465,7 @@
     object-fit: cover;
     background: var(--cd-bg-3);
     border: 1px solid var(--cd-line);
-    border-radius: 6px;
+    border-radius: var(--sk-r);
   }
 
   .cd-vst-lab {
@@ -488,7 +488,7 @@
     color: var(--cd-ink);
     background: oklch(0.24 0.006 250);
     border: 1px solid var(--cd-line);
-    border-radius: 8px;
+    border-radius: var(--sk-r);
     cursor: pointer;
   }
 

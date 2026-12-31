@@ -12,6 +12,7 @@ export const paceFor = (playing: boolean, level: MemLevel): number => (!playing 
 export function writePace(n: number, file = PACE_FILE): void {
   mkdirSync(join(file, ".."), { recursive: true });
   writeFileSync(file, String(n));
+  if (file === PACE_FILE) (globalThis as { djsynthPace?: { pace: number; at: number } }).djsynthPace = { pace: n, at: Date.now() }; // for lib/heavyLane.ts
 }
 
 export function selfTest(): void {

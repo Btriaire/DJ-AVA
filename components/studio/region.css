@@ -9,7 +9,7 @@
   background: var(--sk-front);
   color: var(--sk-ink);
   border: 1px solid var(--sk-line);
-  border-radius: 10px;
+  border-radius: var(--sk-r);
   font-size: 13px;
   line-height: 1.35;
 }
@@ -31,7 +31,7 @@
   height: 120px;
   background: oklch(0.18 0.02 var(--h));
   border: 1px solid var(--sk-line);
-  border-radius: 6px;
+  border-radius: var(--sk-r);
   overflow: hidden;
 }
 
@@ -86,7 +86,7 @@
   min-height: 28px;
   padding: 6px 8px;
   border: 1px solid var(--sk-line);
-  border-radius: 6px;
+  border-radius: var(--sk-r);
   background: var(--sk-front);
   color: var(--sk-ink);
   font: inherit;

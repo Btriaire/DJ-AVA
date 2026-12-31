@@ -318,14 +318,6 @@
     min-height: 52px;
     font-size: 18px;
     padding: 12px 16px;
-    border-radius: 8px;
-    border: 1px solid var(--sk-line);
-    background: var(--sk-well);
-    color: oklch(0.98 0 0);
-  }
-
-  .wm .wm-ask input::placeholder {
-    color: var(--sk-soft);
   }
 
   .wm-tiles {

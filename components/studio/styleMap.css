@@ -6,7 +6,7 @@
   container-name: sm-pad;
   overflow: hidden;
   border: 1px solid var(--sk-line);
-  border-radius: 14px;
+  border-radius: var(--sk-r);
   background:
     radial-gradient(90% 80% at 100% 0%, oklch(0.34 0.08 240 / 0.55), transparent 70%),
     radial-gradient(90% 80% at 0% 100%, oklch(0.32 0.06 140 / 0.5), transparent 70%),
@@ -97,7 +97,7 @@
 .sm-spot:focus-visible {
   outline: 2px solid var(--sk-led);
   outline-offset: 4px;
-  border-radius: 6px;
+  border-radius: var(--sk-r);
 }
 
 .sm-spot:disabled {
@@ -212,4 +212,4 @@
 
 .sm-dot { display: block; width: 14px; height: 14px; margin: 11px auto; border-radius: 50%; background: oklch(0.78 0.12 var(--h)); }
 .sm-spot[data-lit="true"] .sm-name { font-weight: 700; }
-.sm-spot .rc-art { border-radius: 8px; }
+.sm-spot .rc-art { border-radius: var(--sk-r); }

@@ -58,7 +58,8 @@ def clues(on, fr, y, now):
     F += [pc[p % 12] / (pc.max() + 1e-6), use[p] / (use.max() + 1e-6), held[np.clip(t + 4, 0, T - 1)].sum(1), mo[t].sum(1), p.astype("f4")]
     loud = np.stack([top(o.sum(1), 7) for o in on]).mean(0)
     F += [loud[t] / (loud.max() + 1e-6), mean_of((mo > 0.3).astype("f4"), 401, axis=0)[t, p]]
-    X = np.log1p(1000 * np.abs(librosa.stft(y, n_fft=4096, hop_length=220, window="hann")))  # the sound itself
+    X = np.abs(librosa.stft(y, n_fft=4096, hop_length=220, window="hann"))  # the sound itself
+    X *= 1000; np.log1p(X, out=X)  # in place: 200 MB each for a song
     f, i0, last = 440 * 2 ** ((p + 21 - 69) / 12.0), np.clip((t * 0.01 * SR / 220).astype(int), 0, X.shape[1] - 1), X.shape[1] - 1
     def level(h, dt):
         b, i = np.clip(np.round(f * h * 4096 / SR).astype(int), 1, X.shape[0] - 2), np.clip(i0 + dt, 0, last)

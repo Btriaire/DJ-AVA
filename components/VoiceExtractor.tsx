@@ -53,7 +53,7 @@ function segmentsToSrt(segments: LyricSegment[]): string {
 function downloadText(name: string, content: string) {
   const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
+  a.href = URL.createObjectURL(blob); setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
   a.download = name;
   document.body.appendChild(a);
   a.click();
@@ -199,6 +199,7 @@ export function VoiceExtractor() {
   const [bonusFx, setBonusFx] = useState<Record<FxName, number>>(Object.fromEntries(FX_LIST.map((f) => [f.id, 0])) as Record<FxName, number>);
 
   const [vocalsBlobUrl, setVocalsBlobUrl] = useState<string | null>(null);
+  useEffect(() => () => { if (vocalsBlobUrl) URL.revokeObjectURL(vocalsBlobUrl); }, [vocalsBlobUrl]); // the voice before this one is let go
   const vocalsBlobRef = useRef<Blob | null>(null);
   const [rendering, setRendering] = useState(false);
 
@@ -447,7 +448,7 @@ export function VoiceExtractor() {
     try {
       const wav = await renderVocalToWav(vocals, params);
       const a = document.createElement("a");
-      a.href = URL.createObjectURL(wav);
+      a.href = URL.createObjectURL(wav); setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
       a.download = `${trackName || "voix"}-vocoder.wav`;
       document.body.appendChild(a);
       a.click();

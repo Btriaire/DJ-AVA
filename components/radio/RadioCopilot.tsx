@@ -184,7 +184,7 @@ export function RadioCopilot({ libraryArtists, locked, onLaunchPlan, onCustomize
             <input
               type="text"
               className="prep-input min-h-10 w-full pl-9 pr-8 text-xs sm:text-sm"
-              placeholder="Tape un artiste (ex : Depeche Mode) ou un style (ex : House 1h, Techno 132 BPM)…"
+              placeholder="Tape un artiste (ex : Daft Punk) ou un style (ex : House 1h, Techno 132 BPM)…"
               aria-label="Décris la radio que tu veux écouter"
               value={query}
               disabled={locked}

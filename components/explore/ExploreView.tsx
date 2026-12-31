@@ -1,5 +1,6 @@
 "use client";
 // The Explorer: the whole catalogue through spotDL, by search, by style, by link, or from artist to artist on a map.
+import { IconCompass } from "@/components/Icons";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { DJEngine } from "@/lib/audio/engine";
 import { djConsole } from "@/lib/audio/djConsole";
@@ -153,7 +154,7 @@ export default function ExploreView({ engine, active, asked, onLibrary, onOpenSe
   const disc = <><span onPointerEnter={() => first && pre.warm(first)}><PlayDisc label="Fouiller" onClick={() => dig(tracks)} disabled={!tracks.length} /></span><span className="text-[13px] text-neutral-100">{!page && found.busy ? "Je cherche dans l'esprit de tes titres…" : "Fouiller : un titre à la fois, garde ou passe"}</span></>;
   const choose = (n: number, label: string) => <button type="button" className="hw-btn xp-btn" disabled={!tracks.length} onClick={() => all(tracks.slice(0, n))}>{label}</button>;
   const hero = () => {
-    if (!page) return <AmbientHero level={1} label="Explorer" overline="Tout le catalogue" title="Explorer" cover={<Mosaic tracks={lib.tracks.slice(-4).reverse()} size={112} accent="var(--sk-led)" />} subtitle="Des titres à découvrir, à écouter et à envoyer sur les platines." actions={found.seeds ? disc : undefined} />;
+    if (!page) return <AmbientHero level={1} label="Explorer" overline="Tout le catalogue" title="Explorer" cover={lib.tracks.length ? <Mosaic tracks={lib.tracks.slice(-4).reverse()} size={112} accent="var(--sk-led)" /> : <div className="grid h-[112px] w-[112px] shrink-0 place-items-center rounded-[3px] bg-well text-led"><IconCompass className="h-12 w-12" /></div>} subtitle="Des titres à découvrir, à écouter et à envoyer sur les platines." actions={found.seeds ? disc : undefined} />;
     if (page.op === "find") return <AmbientHero level={1} label={page.title} overline="Recherche" title={page.title} subtitle={`${tracks.length} titres · ${page.data.artists.length} artistes · ${page.data.albums.length} albums · ${page.data.playlists.length} playlists`} actions={disc} />;
     if (page.op === "artist") { const a = page.data; return <AmbientHero level={1} label={a.name} overline="Artiste" title={a.name} cover={<Cover art={a.art} name={a.name} />} subtitle={<>{a.fans && `${a.fans} auditeurs ou abonnés`}{a.about && <details className="xp-who"><summary>Qui est-ce ?</summary><p>{a.about}</p></details>}</>} actions={<>{disc}{choose(10, "Choisir les 10 premiers titres")}</>} />; }
     const l = page.data; return <AmbientHero level={1} label={page.title} overline={HEAD[page.op]} title={page.title} cover={<Cover art={l.art ?? l.tracks[0]?.artwork} name={page.title} />} subtitle={[l.by, l.year, `${l.tracks.length} titres`].filter(Boolean).join(" · ")} actions={<>{disc}{choose(l.tracks.length, "Tout choisir")}</>} />;

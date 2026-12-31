@@ -8,7 +8,6 @@ interface Props {
   colorA: string;
   colorB: string;
   crossfade: number; // 0 = full A, 1 = full B
-  onCrossfade: (x: number) => void; // drag (live views) to blend the two tracks
 }
 
 type Mode = "area" | "bars" | "wave" | "waterfall";
@@ -33,9 +32,8 @@ function magAt(data: Uint8Array, i: number, count: number) {
 // Edjay-style master screen: the two playing tracks overlaid in one window —
 // deck A upward, deck B downward — with several render modes. You can FREEZE the
 // spectra and, in Cascade (spectrogram) mode, drag slowly to scrub back through
-// what was playing. In the live views, dragging blends the crossfader instead.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export function MixScope({ deckA, deckB, colorA, colorB, crossfade, onCrossfade }: Props) {
+// what was playing. Dragging also moves in the song: top half deck A, bottom half deck B.
+export function MixScope({ deckA, deckB, colorA, colorB, crossfade }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [mode, setMode] = useState<Mode>("waterfall");
   const [frozen, setFrozen] = useState(false);

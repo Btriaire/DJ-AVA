@@ -9,6 +9,7 @@ import {
 } from "./studioStrip";
 import type { Stereo } from "./studioSong";
 import { addSound, LightSound, lightOf, playSound } from "./lightSound";
+import { caughtUp } from "./studioScenes";
 import { FxChain, loadFx, tailOf, type FxClock, type Insert } from "./fxPlugs";
 
 export interface Part {
@@ -366,13 +367,15 @@ export class StudioPlayer {
   private spin(): void {
     const j = this.jams, soon = this.ctx.currentTime + 0.6;
     if (!j) return;
-    for (const c of j.coming.filter((x) => x.when < soon)) {
+    const fill = (until: number) => { for (const [id, l] of j.loops) { l.next = caughtUp(l.next, l.b - l.a, this.ctx.currentTime); for (; l.next < until; l.next += l.b - l.a) this.put(l.a, l.next, l.b, id); } };
+    for (const c of j.coming.filter((x) => x.when < soon).sort((a, b) => a.when - b.when)) {
+      fill(c.when); // what loops until then is heard, even for a moment
       for (const l of this.live) if (l.id === c.id) { try { l.src.stop(c.when); } catch { /* not started */ } }
       this.wait = this.wait.map((w) => (w.id === c.id ? { ...w, b: Math.min(w.b, w.a + c.when - w.when) } : w)).filter((w) => w.done < w.b);
       if (c.win && c.win.b - c.win.a > 0.05) j.loops.set(c.id, { ...c.win, next: c.when }); else j.loops.delete(c.id);
     }
     j.coming = j.coming.filter((x) => x.when >= soon);
-    for (const [id, l] of j.loops) for (; l.next < soon; l.next += l.b - l.a) this.put(l.a, l.next, l.b, id);
+    fill(soon);
   }
 
   level(id: string, v: number): void {

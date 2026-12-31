@@ -58,9 +58,9 @@
   & .hf-stop {
     padding: 8px 16px;
     border: 0;
-    border-radius: 4px;
+    border-radius: 3px;
     color: oklch(0.99 0 0);
-    background: var(--rouge);
+    background: oklch(0.45 0.18 26);
     font: 700 11px/1 "Helvetica Neue", Arial, sans-serif;
     letter-spacing: 0.08em;
     text-transform: uppercase;

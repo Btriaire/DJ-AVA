@@ -1317,11 +1317,6 @@ export default function Home() {
                   colorA="#38bdf8"
                   colorB="#f59e0b"
                   crossfade={crossfade}
-                  onCrossfade={(v) => {
-                    stopAuto();
-                    setCrossfade(v);
-                    engine.setCrossfade(v);
-                  }}
                 />
               </div>
               <CpuMeter engine={engine} />

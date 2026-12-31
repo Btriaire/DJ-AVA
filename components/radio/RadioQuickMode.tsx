@@ -31,14 +31,6 @@ interface QuickPreset {
 
 const QUICK_PRESETS: QuickPreset[] = [
   {
-    id: "new-wave",
-    title: "Depeche Mode & New Wave",
-    vibe: "Synthétique, nocturne, 80s",
-    accent: "#3b82f6",
-    artists: ["Depeche Mode", "New Order", "The Cure"],
-    genre: "pop",
-  },
-  {
     id: "french-touch",
     title: "French Touch 90s",
     vibe: "Filtrée, groovy, iconique",
@@ -109,6 +101,14 @@ const QUICK_PRESETS: QuickPreset[] = [
     accent: "#f43f5e",
     artists: ["Charlotte de Witte", "Amelie Lens", "FISHER"],
     genre: "club",
+  },
+  {
+    id: "new-wave",
+    title: "New Wave 80s",
+    vibe: "Synthétique, nocturne, 80s",
+    accent: "#3b82f6",
+    artists: ["New Order", "The Cure", "Depeche Mode"],
+    genre: "pop",
   },
 ];
 
@@ -236,7 +236,7 @@ export function RadioQuickMode({
         <input
           type="text"
           className="prep-input h-12 flex-1 px-4 text-sm font-semibold text-white"
-          placeholder="Ex : Depeche Mode · Daft Punk, Justice · Afro House · Fred again…"
+          placeholder="Ex : New Order · Daft Punk, Justice · Afro House · Fred again…"
           value={query}
           disabled={busy}
           aria-label="Artiste, style ou ambiance pour lancer la radio"
@@ -328,7 +328,7 @@ export function RadioQuickMode({
               </strong>
               <span className="text-[11px] text-neutral-400">{pr.vibe}</span>
               <span className="mt-1 line-clamp-1 font-mono text-[10px] text-neutral-500">
-                {pr.artists.slice(0, 3).join(" · ")}
+                {pr.artists.slice(0, 3).join(" · ").replace("Depeche Mode", "DM")}
               </span>
             </button>
           ))}

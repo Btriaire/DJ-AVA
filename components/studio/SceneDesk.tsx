@@ -46,7 +46,7 @@ export function SceneDesk({ player, tracks, sections: marked, g, jamming, peaksO
     }
     setTurns(l);
   };
-  const live = jamming ? beat : 0, now = jamming ? nowAt(turns, live) : {}, next = Object.fromEntries(turns.filter((t) => jamming && t.at > live + 1e-6).map((t) => [t.lane, t.cell]));
+  const live = jamming ? beat : 0, now = jamming ? nowAt(turns, live) : {}, next = Object.fromEntries(turns.filter((t) => jamming && t.at > live + 1e-6).sort((a, b) => b.at - a.at).map((t) => [t.lane, t.cell]));
   const keep = () => {
     const a = take?.a ?? 0, b = Math.max(a + 4, nextBar(take?.b ?? beat, 4)), from = nowAt(turns, a);
     const l: Turn[] = [...ids.flatMap((id) => (id in from ? [{ at: 0, lane: id, cell: from[id] }] : [])), ...turns.filter((t) => t.at > a + 1e-6 && t.at < b).map((t) => ({ ...t, at: t.at - a }))];

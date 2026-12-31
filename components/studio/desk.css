@@ -47,7 +47,7 @@
     background: var(--sk-line);
     background-clip: padding-box;
     border: 3px solid transparent;
-    border-radius: 999px;
+    border-radius: var(--sk-r);
   }
 
   &::-webkit-scrollbar-thumb:hover {
@@ -289,7 +289,7 @@ dialog.md {
   max-height: 86vh;
   padding: 0;
   border: 1px solid var(--sk-rim);
-  border-radius: 6px;
+  border-radius: var(--sk-r);
   background: var(--sk-front);
   color: var(--sk-ink);
   font-size: 13px;
@@ -369,7 +369,7 @@ dialog.md {
     background: var(--sk-line);
     background-clip: padding-box;
     border: 3px solid transparent;
-    border-radius: 999px;
+    border-radius: var(--sk-r);
   }
 }
 

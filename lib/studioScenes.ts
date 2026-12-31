@@ -151,7 +151,11 @@ export function write(lanes: readonly Lane[], sections: readonly Section[], turn
   return out;
 }
 
+// a loop that is late (the window froze) takes up again at its next turn, in time: never all the missed turns at once
+export const caughtUp = (next: number, len: number, now: number): number => (next >= now - 0.05 ? next : next + Math.ceil((now - next) / len) * len);
+
 export function selfTest(): void {
+  if (caughtUp(10, 2, 9.5) !== 10 || caughtUp(10, 2, 15) !== 16 || caughtUp(10, 2, 10.02) !== 10) throw new Error("studioScenes: a late loop takes up again in time");
   const check = (ok: boolean, msg: string): void => {
     if (!ok) throw new Error(msg);
   };

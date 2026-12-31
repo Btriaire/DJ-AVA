@@ -263,8 +263,10 @@ export async function separate(
   // each analysis runs even when the one before failed: a missing map must not leave the song without notes or voice
   const job = doSeparate(hash, model, shifts, data, opts)
     .then(() => import("@/lib/stemAnalysis").then((m) => m.analyseStems(hash, model, opts).catch(() => null)))
-    .then(() => import("@/lib/vocalPitch").then((v) => v.analyseVocalPitch(hash, model, opts).catch(() => null)))
-    .then(() => import("@/lib/stemNotes").then((n) => n.analyseStemNotes(hash, model, opts).catch(() => null)))
+    .then(() => { // the voice and the notes follow in the queue, which may wait for the end of a song: nobody waits for them here
+      void import("@/lib/vocalPitch").then((v) => v.analyseVocalPitch(hash, model, opts)).catch(() => null);
+      void import("@/lib/stemNotes").then((n) => n.analyseStemNotes(hash, model, opts)).catch(() => null);
+    })
     .then(() => undefined, () => undefined)
     .finally(() => inflight.delete(key));
   inflight.set(key, job);

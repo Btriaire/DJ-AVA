@@ -27,22 +27,18 @@ export interface RadioHeroProps {
 
 export function RadioHero(p: RadioHeroProps) {
   return (
-    <header className="ra-topbar hw-panel" aria-label="Radio-AVA">
+    <header className="hw-group overflow-hidden" aria-label="Radio-AVA">
+      <div className="hw-plate flex flex-wrap items-baseline gap-x-3 px-4 py-2"><h1 className="page-title min-w-0 truncate" title={p.name}>{p.name}</h1><span className="text-[13px]">Radio-AVA</span></div>
+      <div className="ra-topbar">
       <div className="flex min-w-0 flex-1 items-center gap-3">
         {p.cover ? (
-          <div className="shrink-0 overflow-hidden rounded-xl shadow-md">{p.cover}</div>
+          <div className="shrink-0 overflow-hidden rounded-[3px]">{p.cover}</div>
         ) : (
-          <div className="flex h-[116px] w-[116px] shrink-0 items-center justify-center rounded-xl bg-well text-led">
+          <div className="flex h-[116px] w-[116px] shrink-0 items-center justify-center rounded-[3px] bg-well text-led">
             <Icon name="disc" size={52} />
           </div>
         )}
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="hw-cap">Radio-AVA</span>
-            <h1 className="page-title truncate text-white" title={p.name}>
-              {p.name}
-            </h1>
-          </div>
           <p className="truncate text-xs text-neutral-400">
             {p.busy
               ? p.progress
@@ -130,6 +126,7 @@ export function RadioHero(p: RadioHeroProps) {
             <span>Lancer la radio</span>
           </button>
         )}
+      </div>
       </div>
     </header>
   );

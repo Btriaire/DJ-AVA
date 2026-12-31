@@ -164,10 +164,11 @@ export function WishMaker({ known, onKeep, onPlay }: { known: LibTrack[]; onKeep
 
   return (
     <section className="wm" aria-labelledby="wm-heading">
-      <h1 id="wm-heading" className="page-title text-white">Qu&apos;est-ce que tu veux écouter ?</h1>
+      <header className="hw-plate flex flex-wrap items-baseline gap-x-3 px-4 py-2"><h1 id="wm-heading" className="page-title">Sets</h1><span className="text-[13px]">Qu&apos;est-ce que tu veux écouter ?</span></header>
       <form className="wm-ask" onSubmit={submit}>
         <input
           type="text"
+          className="prep-input"
           value={text}
           onChange={e => setText(e.target.value)}
           placeholder="Pop des années 80, zen, jazz du dimanche…"
