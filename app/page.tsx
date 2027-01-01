@@ -548,6 +548,12 @@ export default function Home() {
     }
   }, []);
 
+  useEffect(() => { // AVA Studio hides this bar and has its own button
+    const ask = () => void recoverSound();
+    addEventListener("djsynth:sound", ask);
+    return () => removeEventListener("djsynth:sound", ask);
+  }, [recoverSound]);
+
   // --- Save State: persist the whole mix (both decks + all params + crossfader
   // + master) to disk so it can be restored after closing the session.
   const [stateBusy, setStateBusy] = useState<"" | "save" | "load">("");
@@ -961,6 +967,13 @@ export default function Home() {
 
           {ready && engine && (view === "console" || view === "platine") && <MasterRecorder engine={engine} />}
 
+          {ready && (
+            <button type="button" onClick={recoverSound} disabled={recovering} className="hw-btn inline-flex items-center gap-1.5 px-2.5" title="Le son a coupé ou grésille ? Relance le moteur audio en gardant tes morceaux">
+              <IconRefresh className={`w-3.5 h-3.5 ${recovering ? "animate-spin" : ""}`} />
+              <span>{recovering ? "Relance…" : "Relancer le son"}</span>
+            </button>
+          )}
+
           {ready && (view === "console" || view === "platine") && (
             <HoldButton
               onConfirm={panic}
@@ -1022,7 +1035,7 @@ export default function Home() {
                 onClick={() => setOpenMenu((m) => (m === "config" ? null : "config"))}
                 aria-expanded={openMenu === "config"}
                 className={`hw-btn inline-flex items-center gap-1.5 px-2.5 ${openMenu === "config" ? "hw-btn-on" : ""}`}
-                title="Configuration, apparence, sauvegarde du mix et réinitialisation audio"
+                title="Configuration, apparence et sauvegarde du mix"
               >
                 <IconSettings className="w-3.5 h-3.5" />
                 <span>Config</span>
@@ -1083,15 +1096,6 @@ export default function Home() {
                         </button>
                       )}
                     </div>
-                    <button
-                      onClick={recoverSound}
-                      disabled={recovering}
-                      className="hw-btn inline-flex items-center justify-center gap-1.5 px-2.5 text-xs"
-                      title="Le son a coupé ? Recrée le moteur audio en gardant tes morceaux"
-                    >
-                      <IconRefresh className={`w-3.5 h-3.5 ${recovering ? "animate-spin" : ""}`} />
-                      <span>{recovering ? "Relance audio…" : "Réinitialiser le moteur audio"}</span>
-                    </button>
                   </div>
 
                   <div className="flex items-center justify-between gap-2 border-t border-white/10 pt-2">

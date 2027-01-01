@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { LibTrack } from "@/lib/library";
-import { getPrepState, setServed, subscribePrep, type PrepModel, type PrepReady } from "@/lib/stemPrep";
+import { forgetGone, getPrepState, setServed, setServedLight, subscribePrep, type PrepModel, type PrepReady } from "@/lib/stemPrep";
 
 // Stems are made by several parts of the app (the preparation queue, a deck separating a track in the Console, the
 // radio). Whoever made them, every view answers "are this song's stems ready?" the same way: from the preparation
@@ -15,13 +15,16 @@ export const stemListRead = () => read;
 export function refreshStemHashes(): void {
   if (typeof window === "undefined" || loading) return;
   loading = true;
+  const asked = Date.now();
   fetch("/api/stems/list")
     .then((r) => r.json())
-    .then((j: { hashes?: string[]; prepared?: Record<string, PrepModel> }) => {
+    .then((j: { hashes?: string[]; prepared?: Record<string, PrepModel>; light?: string[]; disk?: boolean }) => {
       if (!Array.isArray(j.hashes)) return;
       setServed(j.prepared ?? {});
+      setServedLight(j.light ?? []);
       hashes = new Set(j.hashes);
       read = true;
+      if (j.disk) forgetGone(hashes, asked); // the disk of the stems unplugged: nothing is forgotten
       listeners.forEach((l) => l());
     })
     .catch(() => {})

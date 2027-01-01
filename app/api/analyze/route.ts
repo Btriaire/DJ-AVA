@@ -15,7 +15,8 @@ export async function POST(req: NextRequest) {
 
   const hash = createHash('sha1').update(Buffer.from(body)).digest('hex').slice(0, 16);
   const cacheDir = join(process.cwd(), '.analysis-cache');
-  const cachePath = join(cacheDir, `${hash}.json`);
+  const grid = req.nextUrl.searchParams.get('grid') === '1'; // a deck only wants the tempo and the bars
+  const cachePath = join(cacheDir, `${hash}${grid ? '.grid' : ''}.json`);
 
   let tempDir: string | null = null;
   try {
@@ -30,7 +31,7 @@ export async function POST(req: NextRequest) {
     await writeFile(inputPath, Buffer.from(body));
     await convertToWav(inputPath, wavPath);
 
-    const result = await analyzeAudio(wavPath);
+    const result = await analyzeAudio(wavPath, grid);
     if (!result || result.error) return NextResponse.json({ error: result?.error || 'Analysis failed' }, { status: 500 });
 
     await writeFile(cachePath, JSON.stringify(result));

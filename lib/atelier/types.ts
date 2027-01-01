@@ -39,7 +39,7 @@ export interface Stem {
 
 export type SoundKind = "track" | "sample" | "stem" | "bank";
 
-export type StemModel = "htdemucs" | "htdemucs_6s";
+export type StemModel = "htdemucs" | "htdemucs_6s" | "fission";
 
 export interface WorkSample {
   id: string;

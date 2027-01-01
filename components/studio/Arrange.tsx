@@ -38,6 +38,7 @@ interface Props {
   onPicked: (s: Set<string>) => void;
   selected: string | null;
   onSelect: (id: string) => void;
+  onShow: (t: Track) => void; // one click on the head of a track: its instrument, full size
   sections: Section[];
   onSection: (i: number, what: "cycle" | "left" | "right" | "twin" | "drop" | "name") => void;
   cycle: { a: number; b: number } | null;
@@ -62,7 +63,14 @@ interface Props {
   chords?: ReactNode; // a lane under the names of the parts
 }
 
-const HEAD_W = 236;
+let opening: ReturnType<typeof setTimeout> | undefined;
+// one click only: a double click renames the track
+function afterClick(clicks: number, show: () => void) {
+  clearTimeout(opening);
+  if (clicks === 1) opening = setTimeout(show, 220);
+}
+
+const HEAD_W = 272;
 const RULER_H = 30;
 const PARTS_H = 24;
 const TOP_H = RULER_H + PARTS_H;
@@ -728,7 +736,8 @@ export default function Arrange(props: Props) {
 
         {tracks.map((t, row) => (
           <div className="ar-row" key={t.id} data-on={selected === t.id || undefined} data-off={t.mute || undefined} data-drop={(drag?.kind === "order" && drag.to === row && drag.from !== row) || undefined} style={{ height: tall }}>
-            <div className="ar-head" style={{ width: HEAD_W, "--h": String(t.hue) } as VarStyle} onPointerDown={() => props.onSelect(t.id)}>
+            <div className="ar-head" style={{ width: HEAD_W, "--h": String(t.hue) } as VarStyle} onPointerDown={() => props.onSelect(t.id)}
+              onClick={(e) => { if (!(e.target as Element).closest("button, input, .ar-grip")) afterClick(e.detail, () => props.onShow(t)); }}>
               <span className="ar-grip" title="Glisser pour changer l'ordre des pistes" onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); put({ kind: "order", id: t.id, from: row, to: row }); }} onPointerMove={gripMove} onPointerUp={() => { const d = dragRef.current; put(null); if (d?.kind === "order" && d.to !== d.from) props.onOrder(d.id, d.to); }} onPointerCancel={() => put(null)} />
               {renderHead(t)}
             </div>

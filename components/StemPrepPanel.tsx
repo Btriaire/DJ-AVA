@@ -2,8 +2,8 @@
 import { STEM_COLOR, STEM_FR } from "@/lib/atelier/types";
 import { useSyncExternalStore, useState, useEffect } from "react";
 import type { DJEngine } from "@/lib/audio/engine";
-import { getPrepState, subscribePrep, cancelPrep, forgetPrep, enqueuePrep, PREP_SHIFTS, PREP_STEMS_BY_MODEL, type PrepReady } from "@/lib/stemPrep";
-import { PrepModelSwitch } from "./prep/PrepModelSwitch";
+import { getPrepState, subscribePrep, cancelPrep, forgetPrep, enqueuePrep, PREP_SHIFTS, prepModelOf, PREP_STEMS_BY_MODEL, type PrepReady } from "@/lib/stemPrep";
+import { PrepModelSwitch, PrepStoreSwitch } from "./prep/PrepModelSwitch";
 import { loadLibrary, idbGetBlob, type LibTrack } from "@/lib/library";
 
 const is6 = (r: PrepReady) => r.model === "htdemucs_6s";
@@ -34,7 +34,7 @@ export function StemPrepPanel({ engine }: { engine: DJEngine }) {
   const loadPrepared = async (r: PrepReady, side: "A" | "B") => {
     try {
       const deck = side === "A" ? engine.deckA : engine.deckB;
-      deck.setStemModel(is6(r) ? "htdemucs_6s" : "htdemucs"); // the model this song was prepared with
+      deck.setStemModel(prepModelOf(r.hash)); // the model this song was prepared with
       deck.setStemUltra(true);
       deck.setStemLossless(true);
       deck.setStemsActive(true);
@@ -65,6 +65,7 @@ export function StemPrepPanel({ engine }: { engine: DJEngine }) {
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-[11px] text-soft" title={`${PREP_SHIFTS} passes de séparation, pistes WAV sans perte`}>Qualité élevée · WAV</span>
         <PrepModelSwitch compact />
+        <PrepStoreSwitch compact />
         <span className="text-[10px] text-neutral-400 ml-auto">
           {prep.jobs.length} en file · {prep.ready.length} prêts
         </span>

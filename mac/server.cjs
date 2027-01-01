@@ -10,6 +10,11 @@ setInterval(() => {
   if (process.ppid !== parent) process.exit(0);
 }, 1000).unref();
 
+// The engines of a session that was closed are stopped: those left by the last one now, those of this one when it ends.
+const orphans = path.join(__dirname, "orphans.cjs");
+require(orphans).sweep(project);
+require("node:child_process").spawn("/bin/sh", ["-c", 'while kill -0 "$0" 2>/dev/null; do sleep 2; done; exec "$1" "$2" "$3" now', String(process.pid), process.execPath, orphans, project], { detached: true, stdio: "ignore" }).unref();
+
 // A build finished while the app was open waits in .next-ready: it takes its place now, before anything is served.
 const [live, ready, old] = [".next", ".next-ready", ".next-old"].map((d) => path.join(project, d));
 if (!process.env.NEXT_DIST && fs.existsSync(path.join(ready, "BUILD_ID"))) {

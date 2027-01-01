@@ -997,6 +997,15 @@ export function AtelierView({
               4 Pistes
             </button>
             <button
+              className={`hw-btn px-2 ${model === "fission" ? "hw-btn-on" : ""}`}
+              style={{ ["--led" as string]: model === "fission" ? COLOR : undefined }}
+              onClick={() => setModel("fission")}
+              disabled={!!sep}
+              title="Stem Fission de Meta : 4 pistes, à peu près la durée du morceau"
+            >
+              4 Fission
+            </button>
+            <button
               className={`hw-btn px-2 ${model === "htdemucs_6s" ? "hw-btn-on" : ""}`}
               style={{ ["--led" as string]: model === "htdemucs_6s" ? COLOR : undefined }}
               onClick={() => setModel("htdemucs_6s")}

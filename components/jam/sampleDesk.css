@@ -1,0 +1,166 @@
+/* Matt-black hardware styling for the sample desk. */
+.sd {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  container-type: inline-size;
+  color: var(--sk-ink);
+  border: 1px solid var(--sk-line);
+  border-radius: var(--sk-r);
+  box-shadow: inset 0 1px 0 var(--sk-rim), 0 1px 2px var(--sk-well);
+  font-size: 12px;
+  line-height: 1.35;
+}
+.sd small {
+  font-size: 12px;
+  color: var(--sk-soft);
+}
+.sd-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+}
+.sd-top > strong {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.sd-top > small {
+  flex: 1 1 190px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sd-open {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: pointer;
+}
+.sd-file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.sd-keep {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.sd-zones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.sd-zone {
+  min-height: 28px;
+  padding: 3px 8px;
+}
+.sd-wave {
+  min-width: 0;
+  overflow: hidden;
+  background: var(--sk-well);
+  border: 1px solid var(--sk-line);
+  border-radius: var(--sk-r);
+  box-shadow: inset 0 2px 6px var(--sk-line);
+}
+.sd-blank {
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  color: var(--sk-soft);
+  font-size: 12px;
+  text-align: center;
+  background: var(--sk-well);
+  box-sizing: border-box;
+}
+.sd-pos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.sd-pos > label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--sk-soft);
+  font-size: 12px;
+}
+.sd-pos input[type="number"] {
+  width: 7.5ch;
+  min-height: 30px;
+  padding: 4px 6px;
+  font-size: 13px;
+  color: var(--sk-ink);
+  background: oklch(0.33 var(--tone));
+  border: 1px solid oklch(0.66 var(--tone));
+  border-radius: var(--sk-r);
+  box-sizing: border-box;
+  font-variant-numeric: tabular-nums;
+}
+.sd-pos input[type="number"]:disabled {
+  color: var(--sk-soft);
+  opacity: 0.6;
+}
+.sd-dur {
+  color: var(--sk-soft);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sd-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--sk-soft);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.sd-note span {
+  color: var(--sk-ink);
+}
+.sd-step {
+  width: 28px;
+  padding: 0;
+  font-size: 14px;
+}
+.sd-say {
+  margin: 0;
+  min-height: 16px;
+  color: var(--sk-soft);
+  font-size: 12px;
+}
+.sd-ops {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 6px;
+}
+.sd-stat {
+  margin: 0;
+  min-height: 16px;
+  color: var(--sk-led);
+  font-size: 12px;
+}
+@container (max-width: 420px) {
+  .sd-top > small {
+    flex-basis: 100%;
+  }
+  .sd-pos > label {
+    flex: 1 1 132px;
+  }
+  .sd-pos input[type="number"] {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+}
+.sd .hw-btn { min-height: 32px; padding-inline: 11px; font-size: 12px; }
+.sd-ops .hw-btn { min-height: 38px; white-space: normal; }
+.sd-tabs { display: flex; flex-wrap: wrap; }

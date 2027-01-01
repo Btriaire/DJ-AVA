@@ -14,8 +14,9 @@ import { adoptMarks, cuedNames, loadCues, saveCues } from "@/lib/deckCues";
 import { DeckSend } from "@/components/prep/DeckSend";
 import { MidiShelf } from "./prep/MidiShelf";
 import { PrepDesk, TrackSteps } from "./prep/PrepDesk";
-import { PREP_QS, getPrepState, prepModelOf, subscribePrep, getPrepModel, type PrepModel } from "@/lib/stemPrep";
-import { PrepModelSwitch } from "./prep/PrepModelSwitch";
+import { prepQs, getPrepState, prepModelOf, subscribePrep, getPrepModel, type PrepModel } from "@/lib/stemPrep";
+import { StemSpace } from "./prep/StemSpace";
+import { PrepModelSwitch, PrepStoreSwitch } from "./prep/PrepModelSwitch";
 import { prepOf } from "@/lib/audio/remixPrepStore";
 import { CalmPill } from "./prep/CalmPill";
 import { styleFit, bestStyles, matchesStyle } from "@/lib/prepStyleFit";
@@ -1114,6 +1115,7 @@ export default function PrepView({ onLaunchSet, engine }: { onLaunchSet?: (dest:
   const in4Only = prepModel === "htdemucs_6s" ? laterTracks.filter((t) => prepState.ready.some((r) => r.trackId === t.id && r.model !== "htdemucs_6s")) : [];
   const sepJob = prepState.jobs.find((j) => j.status === "running");
   const sepNow = sepJob ? { name: sepJob.name, pct: sepJob.phase === "separate" ? Math.round(sepJob.progress) : null } : null;
+  const onDecks = useMemo(() => ({ has: (h: string) => h === engine?.deckA.stemHash || h === engine?.deckB.stemHash }), [engine]);
   const selectedTracks = laterTracks.filter((t) => selectedLaterIds.has(t.id));
   const selectedSec = selectedTracks.reduce((sum, t) => sum + (t.durationSec ?? 0), 0);
   const allShownChecked = filteredTracks.length > 0 && filteredTracks.every((t) => selectedLaterIds.has(t.id));
@@ -1406,12 +1408,14 @@ const playOne = (track: LibTrack) => {
                 onAuto={setAuto}
               >
                 <PrepModelSwitch />
+                <PrepStoreSwitch />
                 {in4Only.length > 0 && (
                   <button onClick={() => startPrep(in4Only, ["stems", "eq", "drum", "voice", "remix", "pads"], true)} className="hw-btn prep-tap px-3" title="Ces titres ont des stems en 4 pistes : les refaire en 6 pistes (guitare et piano séparés). Les 4 pistes restent utilisables pendant ce temps.">
                     Passer en 6 pistes ({in4Only.length})
                   </button>
                 )}
               </PrepDesk>
+              <StemSpace tracks={selectedTracks.length ? selectedTracks : laterTracks} checked={selectedTracks.length > 0} onDecks={onDecks} />
               {/* 1-Click Quick Crate Filters (Rating, Cues, Stems, Tags) */}
               <div className="flex flex-wrap items-center gap-1.5 border-b border-line bg-black/20 px-3 py-2">
                 <span className="hw-cap mr-1">Filtres rapides</span>
@@ -1463,7 +1467,7 @@ const playOne = (track: LibTrack) => {
                 if (!det) return null;
                 const nice = splitTitle(det.name);
                 const stInfo = stemOf(det.id);
-                const detRef = det.stemHash && stInfo.state === "done" ? { id: det.id, name: det.name.replace(/\.\w{2,4}$/, ""), hash: det.stemHash, model: prepModelOf(det.stemHash), qs: PREP_QS, key: det.camelot } : null;
+                const detRef = det.stemHash && stInfo.state === "done" ? { id: det.id, name: det.name.replace(/\.\w{2,4}$/, ""), hash: det.stemHash, model: prepModelOf(det.stemHash), qs: prepQs(det.stemHash), key: det.camelot } : null;
                 const prepInfo = det.stemHash ? prepOf(det.stemHash) : null;
                 const calmVal = prepInfo ? calmFromPrep(prepInfo) : null;
                 const fitInfo = prepInfo ? styleFit(prepInfo, det.bpm) : null;
@@ -1582,7 +1586,7 @@ const playOne = (track: LibTrack) => {
                           deckCues={loadCues(det.name)}
                           onDeckCue={(slot, t) => setDeckCue(det.name, slot, t)}
                           prep={prepInfo}
-                          stemUrl={det.stemHash && stInfo.state === "done" ? (n) => `/api/stems/${det.stemHash}/${n}?model=${prepModelOf(det.stemHash)}${PREP_QS}` : null}
+                          stemUrl={det.stemHash && stInfo.state === "done" ? (n) => `/api/stems/${det.stemHash}/${n}?model=${prepModelOf(det.stemHash)}${prepQs(det.stemHash)}` : null}
                         />
 
                         {engine && detRef && (

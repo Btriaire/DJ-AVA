@@ -140,7 +140,7 @@ export class Deck {
   // -------------------------------------------------------------------------
 
   // stem separation (Demucs). The model decides the channel count:
-  //   htdemucs / htdemucs_ft -> 4 (drums/bass/other/vocals)
+  //   htdemucs / htdemucs_ft / fission -> 4 (drums/bass/other/vocals)
   //   htdemucs_6s            -> 6 (+ guitar/piano)
   static readonly STEM_MAX = 6;
   // false while a deck plays: separation would make the audio stutter, so it waits for pause
@@ -166,7 +166,7 @@ export class Deck {
   private pumpTimer: ReturnType<typeof setInterval> | null = null;
   stemMakeup = true; // auto-compensate level when stem faders are pulled down
   stemNames: string[] = []; // active stem labels (drives the fader count)
-  stemModel: "htdemucs" | "htdemucs_ft" | "htdemucs_6s" = "htdemucs";
+  stemModel: "htdemucs" | "htdemucs_ft" | "htdemucs_6s" | "fission" = "htdemucs";
   stemUltra = false; // extra-precision Demucs pass (shifts≥2, overlap 0.25) — several× slower
   stemLossless = false; // cache/serve stems as WAV instead of MP3
   stemDenoiseVocals = false; // ffmpeg noise-reduction pass on the vocals stem
@@ -702,6 +702,7 @@ export class Deck {
     this.coverArt = ""; // default: no art; caller (library) may set it after
     this.origin = null; // default: unknown origin; library sets it after load
     if (this.stemsWanted) void this.prefetchStems(); // prep in the background — this deck was using stems
+    void this.readGrid(this.loadGen);
   }
 
   // Two-phase loading: start audio immediately through a MediaElementSource while
@@ -769,9 +770,26 @@ export class Deck {
       })
       .catch(() => {
         /* fallback to detectBPM already set */
-      });
+      })
+      .finally(() => void this.readGrid(currentGen));
 
     if (wasPlaying) this.play();
+  }
+
+  // The tempo to the hundredth and the first beat of a bar, read by the server (scripts/phaseit_grid.py); without it, the guess above stays.
+  private gridByHand = -1; // loadGen of the song whose grid was moved by hand or by the drum machine
+  private async readGrid(gen: number): Promise<void> {
+    const blob = this.rawBlob;
+    if (gen !== this.loadGen || !blob || blob.size > 120e6) return;
+    try {
+      const r = await fetch("/api/analyze?grid=1", { method: "POST", body: blob });
+      const g = r.ok ? ((await r.json()) as { bpm?: number; bar?: number }) : null;
+      if (!g?.bpm || gen !== this.loadGen || this.gridByHand === gen) return;
+      this.bpm = Math.round(g.bpm * 100) / 100;
+      this.beatGridOffset = Math.max(0, g.bar ?? 0);
+    } catch {
+      // no analyser here
+    }
   }
 
   private waitDuration(el: HTMLAudioElement, ms: number): Promise<number> {
@@ -1799,8 +1817,9 @@ export class Deck {
   // the beat grid moved to sit on the kick drum (the drum machine recalibrates a song whose grid lands a sixteenth off)
   setGridOffset(sec: number): void {
     if (!Number.isFinite(sec)) return;
+    this.gridByHand = this.loadGen;
     if (this.bpm > 0) {
-        const period = 60 / this.bpm;
+        const period = 240 / this.bpm; // within a bar: which beat is the first one is kept
         this.beatGridOffset = ((sec % period) + period) % period;
     } else {
         this.beatGridOffset = Math.max(0, sec);

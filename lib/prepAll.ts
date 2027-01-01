@@ -9,7 +9,7 @@ import { convertToMidi } from "@/lib/midiPrep";
 import { heavy, hurry, type Lane } from "@/lib/heavyLane";
 import { idbGetBlob, loadLibrary, patchTrack, type LibTrack } from "@/lib/library";
 import { kbpsFromSize, qualityFromKbps } from "@/lib/quality";
-import { PREP_QS, cancelPrep, enqueuePrep, getPrepModel, getPrepState, hashesByModel, hurryPrep, isServed, prepModelOf, subscribePrep } from "@/lib/stemPrep";
+import { prepQs, cancelPrep, enqueuePrep, getPrepModel, getPrepState, hashesByModel, hurryPrep, isServed, prepModelOf, subscribePrep } from "@/lib/stemPrep";
 import { padReady, runPadNow } from "@/lib/stemsPadPrep";
 import { stemListRead } from "@/lib/stemsShared";
 
@@ -52,8 +52,8 @@ const ROUTE = { eq: "fx", drum: "drums", voice: "voice", vst: "notes" } as const
 // which of these stems already have each reading; one request per reading and per model (4 and 6 tracks live apart)
 export async function readPrepStatus(hashes: string[]): Promise<PrepStatus> {
   if (!hashes.length) return NONE;
-  const ask = async (k: keyof typeof ROUTE) => new Set((await Promise.all(hashesByModel(hashes).map(async ([model, list]) => {
-    const r = await fetch(`/api/stems/${ROUTE[k]}?status=1&model=${model}${PREP_QS}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hashes: list }) });
+  const ask = async (k: keyof typeof ROUTE) => new Set((await Promise.all(hashesByModel(hashes).map(async ([model, qs, list]) => {
+    const r = await fetch(`/api/stems/${ROUTE[k]}?status=1&model=${model}${qs}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hashes: list }) });
     return ((await r.json()) as { ready?: string[] }).ready ?? [];
   }))).flat());
   const [eq, drum, voice, vst, pads, remix, midi] = await Promise.all([
@@ -134,7 +134,7 @@ function stemsOf(t: LibTrack, live: () => boolean, started: () => void): Promise
 }
 
 const read = (k: "eq" | "drum" | "voice") => async (t: LibTrack) => {
-  const r = await fetch(`/api/stems/${ROUTE[k]}?hash=${t.stemHash}&model=${prepModelOf(t.stemHash)}${PREP_QS}&bpm=${t.bpm ?? 0}`);
+  const r = await fetch(`/api/stems/${ROUTE[k]}?hash=${t.stemHash}&model=${prepModelOf(t.stemHash)}${prepQs(t.stemHash)}&bpm=${t.bpm ?? 0}`);
   if (!((await r.json()) as Record<string, unknown>)[ROUTE[k]]) throw new Error("les stems n'ont pas pu être lus");
 };
 // what each step does; what it returns is written in the library
@@ -157,10 +157,10 @@ const WORK: Record<Exclude<StepId, "stems">, (t: LibTrack) => Promise<Partial<Li
     return { abr: q.abr ?? undefined, quality: q.quality, height: q.height ?? undefined, meta: q.meta && Object.keys(q.meta).length ? q.meta : undefined };
   },
   eq: read("eq"), drum: read("drum"), voice: read("voice"),
-  vst: async (t) => { if (!(await readSong({ hash: t.stemHash!, model: prepModelOf(t.stemHash), qs: PREP_QS }))) throw new Error("les notes n'ont pas pu être lues"); },
+  vst: async (t) => { if (!(await readSong({ hash: t.stemHash!, model: prepModelOf(t.stemHash), qs: prepQs(t.stemHash) }))) throw new Error("les notes n'ont pas pu être lues"); },
   midi: async (t) => { await convertToMidi(t); },
   pads: async (t) => { if (!(await runPadNow(t))) throw new Error("les fichiers de stems ne sont plus sur le disque"); },
-  remix: async (t) => { if (!(await prepareFromServer(t.stemHash!, prepModelOf(t.stemHash), PREP_QS, t.bpm ?? 0))) throw new Error("lecture des stems impossible"); },
+  remix: async (t) => { if (!(await prepareFromServer(t.stemHash!, prepModelOf(t.stemHash), prepQs(t.stemHash), t.bpm ?? 0))) throw new Error("lecture des stems impossible"); },
   cues: async (t) => {
     const p = await loadPrep(t.stemHash!);
     const found = p ? cuesFromStrips(p) : [], mine = loadCues(t.name);

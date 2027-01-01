@@ -133,7 +133,7 @@ export function DeckStage({
             bump();
           }}
         >
-          {on ? "Animé" : "Animer ce morceau"}
+          {on ? "Arrêter l'animation" : "Animer ce morceau"}
         </button>
 
         {on ? (

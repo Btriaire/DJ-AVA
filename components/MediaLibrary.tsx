@@ -26,7 +26,7 @@ import {
 } from "@/lib/library";
 import { drawPoster, posterSubtitle } from "@/lib/setPoster";
 import { mendLinks } from "@/lib/stemLinks";
-import { enqueuePrep, getPrepState, getPreparedStems, PREP_OPTS, subscribePrep } from "@/lib/stemPrep";
+import { enqueuePrep, getPrepState, getPreparedStems, subscribePrep } from "@/lib/stemPrep";
 import { queueAnalysis } from "@/lib/analyze";
 import { pickNext, type Cue } from "@/lib/setPicker";
 import { AudiusTrack } from "@/lib/audius";
@@ -689,8 +689,8 @@ const [usage, setUsage] = useState<{ usedMb: number; quotaMb: number } | null>(n
           .adoptPreparedStems({
             hash: prepared.hash,
             model: prepared.model as typeof deck.stemModel,
-            ultra: prepared.ultra ?? PREP_OPTS.ultra,
-            lossless: prepared.lossless ?? PREP_OPTS.lossless,
+            ultra: prepared.ultra ?? true,
+            lossless: prepared.lossless ?? true,
           })
           .then((ok) => {
             if (!ok) return;

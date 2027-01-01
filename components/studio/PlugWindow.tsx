@@ -18,6 +18,7 @@ import { ALL_VSTS, demoNotes, presetsFor, VST_META, type VstKind } from "@/lib/v
 import { PIANO_CODES, useHeldKeys } from "../heldKeys";
 import { Latency } from "../jam/Latency";
 import { Kv, useWholeFront } from "../jam/vstFaceKit";
+import { SampleDesk } from "../jam/SampleDesk";
 import { VstFace } from "../jam/VstFaces";
 import { FxFace } from "./FxFaces";
 import { FxProvider } from "./fxKit";
@@ -28,7 +29,7 @@ const shelf = () => document.querySelector(".lg-side")?.getBoundingClientRect().
 const largest = (room = 0) => Math.max(1, Math.min(2, (innerWidth - 16 - room) / 1120, (innerHeight - 100) / 590));
 function Shell({ title, sub, wide, onClose, tools, children }: { title: string; sub: string; wide?: boolean; onClose: () => void; tools: ReactNode; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null), from = useRef<{ x: number; y: number } | null>(null), close = useRef(onClose);
-  const [size, setSize] = useState(() => { try { const v = localStorage.getItem("djsynth.plugw.size"); return SIZES.some(([s]) => s === v) ? v! : "0.5"; } catch { return "0.5"; } }), [most, setMost] = useState(() => [largest(shelf()), largest()]), zoom = Math.round((1 + +size * (most[size === "1" ? 1 : 0] - 1)) * 100) / 100;
+  const [size, setSize] = useState(() => { try { const v = localStorage.getItem("djsynth.plugw.size2"); return SIZES.some(([s]) => s === v) ? v! : "1"; } catch { return "1"; } }), [most, setMost] = useState(() => [largest(shelf()), largest()]), zoom = Math.round((1 + +size * (most[size === "1" ? 1 : 0] - 1)) * 100) / 100;
   useEffect(() => { const fit = () => setMost([largest(shelf()), largest()]); addEventListener("resize", fit); return () => removeEventListener("resize", fit); }, []);
   useEffect(() => { close.current = onClose; });
   const place = (x: number, y: number) => { const el = box.current; if (!el) return; at = { x: Math.max(8 - el.offsetWidth + 120, Math.min(innerWidth - 120, x)), y: Math.max(4, Math.min(innerHeight - 48, y)) }; el.style.translate = `${at.x}px ${at.y}px`; };
@@ -43,7 +44,7 @@ function Shell({ title, sub, wide, onClose, tools, children }: { title: string; 
     <div ref={box} className="plugw" data-wide={wide || undefined} role="dialog" aria-label={`${title}, ${sub}`} tabIndex={-1} style={{ "--z": zoom } as CSSProperties}>
       <header onPointerDown={(e) => { if ((e.target as Element).closest("button, select, input")) return; e.currentTarget.setPointerCapture(e.pointerId); from.current = { x: e.clientX - at.x, y: e.clientY - at.y }; }} onPointerMove={(e) => { if (from.current) place(e.clientX - from.current.x, e.clientY - from.current.y); }} onPointerUp={() => { from.current = null; }} onPointerCancel={() => { from.current = null; }}>
         <button type="button" className="x" aria-label="Fermer la fenêtre" title="Fermer (Échap)" onClick={onClose}><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 2L8 8M8 2L2 8" stroke="currentColor" strokeWidth="1.8" /></svg></button><strong>{title}</strong><span>{sub}</span>
-        <div className="plugw-size" role="group" aria-label="Taille de la fenêtre">{SIZES.map(([v, name]) => <button key={v} type="button" aria-pressed={size === v} title={`Taille ${name}`} onClick={() => { setSize(v); try { localStorage.setItem("djsynth.plugw.size", v); } catch {} }}>{name}</button>)}</div>
+        <div className="plugw-size" role="group" aria-label="Taille de la fenêtre">{SIZES.map(([v, name]) => <button key={v} type="button" aria-pressed={size === v} title={`Taille ${name}`} onClick={() => { setSize(v); try { localStorage.setItem("djsynth.plugw.size2", v); } catch {} }}>{name}</button>)}</div>
       </header>
       <div className="plugw-bar">{tools}</div>
       {children}
@@ -94,9 +95,9 @@ export function VstWindow({ engine, r, track, bpm, playing, into, onLayer, onTak
   useEffect(() => { v.setFreeBpm(bpm); }, [v, bpm]);
   useEffect(() => { v.playInto(live.current.into(true)); v.ready(); return () => { if (wait.current) clearTimeout(wait.current); v.stopAll(); v.playInto(null); setModulesOpen({ [GATE]: false }); live.current.into(false); }; }, [v]);
   useEffect(() => { if (playing) v.playInto(live.current.into(true)); }, [v, playing]);
-  const changed = () => { // a knob was turned, a sound chosen: the track is played again shortly after the hand stops
+  const changed = () => write(v.sound ? live.current.r.sound : undefined), write = (sound: Recipe | undefined) => { // a knob was turned, a sound chosen: the track is played again shortly after the hand stops
     redo(); const l = live.current.r, own = v.presetId === "custom" ? l.preset : v.presetId, home = presetsFor(v.vst).find((s) => s.id === own), params = v.params, turned = !home || Object.entries(params).some(([k, x]) => k !== "trim" && JSON.stringify(x) !== JSON.stringify((home.params as unknown as Record<string, unknown>)[k]));
-    const n: Layer = { ...l, vst: v.vst, preset: own, params: turned ? { ...params } : undefined, sound: v.sound ? l.sound : undefined }, key = JSON.stringify([n.vst, n.preset, n.params, n.sound]); if (key === sent.current) return; sent.current = key;
+    const n: Layer = { ...l, vst: v.vst, preset: own, params: turned ? { ...params } : undefined, sound }, key = JSON.stringify([n.vst, n.preset, n.params, n.sound]); if (key === sent.current) return; sent.current = key;
     if (wait.current) clearTimeout(wait.current); wait.current = setTimeout(() => live.current.onLayer(n), 500);
   };
   const heard = () => clock() - engine.latencyMs() / 1000 - LOOKAHEAD; // the hand follows the song it hears, a little later than the clock
@@ -106,7 +107,7 @@ export function VstWindow({ engine, r, track, bpm, playing, into, onLayer, onTak
   useHeldKeys(pc, (e) => { if (e.shiftKey) return; if (e.code === "KeyZ" || e.code === "KeyX") { low.current = Math.max(24, Math.min(72, low.current + (e.code === "KeyZ" ? -12 : 12))); return true; } const i = PIANO_CODES.indexOf(e.code); if (i < 0) return; const m = low.current + i; on(m); return () => off(m); });
   const midi = useMidiKeys(engine, v, { on, off }, changed);
   const wear = (k: VstKind, id: string) => { v.wear(presetsFor(k).find((s) => s.id === id) ?? presetsFor(k)[0]); if (!playing) for (const m of demoNotes(presetsFor(k).find((s) => s.id === id) ?? presetsFor(k)[0])) v.noteOn(m, 0.8, 1.2); changed(); };
-  const [kept] = useState(loadKept), cells = useCells(), own = [...kept, ...cells], songs = useSongs(), [cutting, setCutting] = useState(false), bank = r.sound?.bank ?? (/^Bass|^Sub/.test(presetsFor(r.vst).find((s) => s.id === r.preset)?.category ?? "") ? "bass" : r.play === "chord" ? "held" : "note");
+  const [kept] = useState(loadKept), cells = useCells(), own = [...kept, ...cells], songs = useSongs(), [cutting, setCutting] = useState(false), [cut, setCut] = useState(false), [said, setSaid] = useState(""), bank = r.sound?.bank ?? (/^Bass|^Sub/.test(presetsFor(r.vst).find((s) => s.id === r.preset)?.category ?? "") ? "bass" : r.play === "chord" ? "held" : "note");
   const feed = async (id: string, kind: BankKind) => { // the notes cut from a song in place of the oscillators
     const s = songs?.songs.find((x) => x.id === id); if (!s) return onLayer({ ...r, sound: undefined, params: undefined });
     setCutting(true); const ref = await songRef(s).catch(() => null), has = ref && (await bankOf(ref, kind).catch(() => null)); setCutting(false);
@@ -122,9 +123,10 @@ export function VstWindow({ engine, r, track, bpm, playing, into, onLayer, onTak
       {r.sound?.bank && <Pick list={(["note", "held", "bass", "voice"] as const).map((k): [string, string] => [k, BANK_NAME[k]])} value={bank} name="Quelle partie du morceau" on={(k) => void feed(r.sound!.ref.id, k as BankKind)} />}
       <button type="button" className="hw-btn plugw-rec" aria-pressed={rec} title="Joue au clavier pendant que le morceau tourne : tes notes sont gardées sur la piste" onClick={record}><i />{rec ? "Garder la prise" : "Enregistrer"}</button>
       <span className="prep-seg" role="group" aria-label="Notes calées sur">{GRID.map(([s, t]) => <button key={t} type="button" aria-pressed={step === s} onClick={() => setStep(s)}>{t}</button>)}</span>
-      <button type="button" className="hw-btn" aria-pressed={pc} title="Les lettres jouent, de A à ; · Z et X changent d'octave" onClick={() => setPc(!pc)}>Clavier du Mac</button>{v.vst !== "strings" && <button type="button" className="hw-btn" aria-pressed={whole} title="Tous les réglages de l'instrument, comme sur la vraie machine. Éteint : l'essentiel et un grand clavier" onClick={() => setWhole(!whole)}>Façade entière</button>}<MidiChip midi={midi} engine={engine} /><button type="button" className="hw-btn" onClick={() => { v.stopAll(); redo(); }}>Stop</button><Latency engine={engine} />
+      <button type="button" className="hw-btn" aria-pressed={pc} title="Les lettres jouent, de A à ; · Z et X changent d'octave" onClick={() => setPc(!pc)}>Clavier du Mac</button>{v.vst !== "strings" && <button type="button" className="hw-btn" aria-pressed={whole} title="Tous les réglages de l'instrument, comme sur la vraie machine. Éteint : l'essentiel et un grand clavier" onClick={() => setWhole(!whole)}>Façade entière</button>}<button type="button" className="hw-btn" aria-pressed={cut} title="Voir l'onde du son, la couper, la retourner, la boucler, la transformer" onClick={() => { setSaid(""); setCut(!cut); }}>Échantillon</button><MidiChip midi={midi} engine={engine} /><button type="button" className="hw-btn" onClick={() => { v.stopAll(); redo(); }}>Stop</button><Latency engine={engine} />
     </>}>
       <div className="plugw-face" onPointerDownCapture={midi.touch}><VstFace v={v} redo={changed} on={on} off={off} /></div>
+      {cut && <div className="plugw-sample"><SampleDesk v={v} redo={redo} tell={setSaid} changed={write} />{said && <p role="status">{said}</p>}</div>}
       <div className="plugw-hand" role="group" aria-label="Une touche joue"><em>Une touche joue</em>{SHAPES.map(([id, n, say]) => <button key={id} type="button" className="hw-btn" title={say} aria-pressed={v.hand.shape === id} onClick={() => { v.setHand({ shape: id }); redo(); }}>{n}</button>)}<button type="button" className="hw-btn" aria-pressed={v.hand.inKey} title="Une fausse note va sur la note la plus proche de la tonalité" onClick={() => { v.setHand({ inKey: !v.hand.inKey }); redo(); }}>Notes justes</button></div>
     </Shell>
   );

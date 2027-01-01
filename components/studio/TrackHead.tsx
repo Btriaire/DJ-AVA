@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent } from "react";
+import { VST_GATE } from "@/lib/vstGate";
 import { KIND_TAG, kindOfTrack, type Track } from "./track";
 
 interface Props {
@@ -102,32 +103,24 @@ export function TrackHead({ t, sound, level, onTrack, onName, onInstrument, onPa
   const stop = (e: RPointerEvent) => {
     e.stopPropagation();
   };
-  const canOpen = Boolean(t.layer || t.kit);
+  const canOpen = Boolean(t.layer || t.kit), photo = t.layer ? `/module-thumbs/${VST_GATE[t.layer.vst]}.jpg` : t.kit ? "/module-thumbs/vstdrum.jpg" : "", [broken, setBroken] = useState(""); // the front panel of what plays the track
 
   return (
     <div
       className="th"
-      style={{ width: 232, height: 56, display: "flex", flexDirection: "column", justifyContent: "space-between", boxSizing: "border-box" }}
+      style={{ width: 268, height: 56, display: "flex", alignItems: "center", gap: 8, boxSizing: "border-box" }}
     >
+      {canOpen ? (
+        <button type="button" className="th-icon" title={`Ouvrir l'instrument${sound ? ` : ${sound}` : ""}`} aria-label={`Ouvrir l'instrument : ${t.name}`} onPointerDown={stop} onClick={onInstrument}>
+          {photo && broken !== photo ? <img src={photo} alt="" width={48} height={48} draggable={false} onError={() => setBroken(photo)} /> : <Icon kind={kind} />}
+        </button>
+      ) : (
+        <span className="th-icon"><Icon kind={kind} /></span>
+      )}
+      <div style={{ flex: 1, minWidth: 0, height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
       <div className="th-line" style={{ display: "flex", alignItems: "center", gap: 6 }}>
-        {canOpen ? (
-          <button
-            type="button"
-            className="th-icon"
-            title="Ouvrir l'instrument"
-            aria-label={`Ouvrir l'instrument : ${t.name}`}
-            onPointerDown={stop}
-            onClick={onInstrument}
-          >
-            <Icon kind={kind} />
-          </button>
-        ) : (
-          <span className="th-icon">
-            <Icon kind={kind} />
-          </span>
-        )}
         <span className="th-col" style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
-          <strong className="th-name" title="Double-clique pour renommer" onDoubleClick={onName}>
+          <strong className="th-name" title={t.layer ? "Clique pour voir l'instrument en grand, double-clique pour renommer" : "Double-clique pour renommer"} onDoubleClick={onName}>
             {t.name}
             {t.locked && (
               <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6">
@@ -203,6 +196,7 @@ export function TrackHead({ t, sound, level, onTrack, onName, onInstrument, onPa
         <i className="th-meter">
           <i ref={meter} style={{ transformOrigin: "left", transform: "scaleX(0)" }} />
         </i>
+      </div>
       </div>
     </div>
   );

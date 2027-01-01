@@ -62,6 +62,7 @@ function downloadText(name: string, content: string) {
 
 const MODEL_LABEL: Record<string, string> = {
   htdemucs_ft: "Précision max (htdemucs_ft, plus lent)",
+  fission: "Stem Fission (Meta)",
   htdemucs: "Rapide (htdemucs)",
 };
 
@@ -179,7 +180,7 @@ export function VoiceExtractor() {
   const [progress, setProgress] = useState<number | null>(null);
   const [vocalsOnly, setVocalsOnly] = useState(false);
 
-  const [model, setModel] = useState<"htdemucs_ft" | "htdemucs">("htdemucs_ft");
+  const [model, setModel] = useState<"htdemucs_ft" | "htdemucs" | "fission">("htdemucs_ft");
   const [ultra, setUltra] = useState(false);
   const [denoise, setDenoise] = useState(true);
   const [lossless, setLossless] = useState(false);
@@ -611,7 +612,7 @@ export function VoiceExtractor() {
             <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-line pt-2">
               <select
                 value={model}
-                onChange={(e) => setModel(e.target.value as "htdemucs_ft" | "htdemucs")}
+                onChange={(e) => setModel(e.target.value as "htdemucs_ft" | "htdemucs" | "fission")}
                 disabled={phase === "separating" || phase === "decoding"}
                 className="hw-btn px-2 font-mono"
                

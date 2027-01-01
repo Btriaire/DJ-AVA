@@ -15,13 +15,14 @@ import { Latency } from "./Latency";
 import { SoundFinder, type Walk } from "./SoundFinder";
 import { ALL, SHORT } from "@/lib/vstSounds";
 import { KeyMapDesk } from "./KeyMapDesk";
+import { SampleDesk } from "./SampleDesk";
 import { SeqDesk } from "./SeqDesk";
 import { Effects, Engine, SongSounds, Stems, StopButton, Tempo, Volume } from "./vstTabs";
 import "./techno.css";
 import { MidiChip, useMidiKeys } from "./midiChip";
 import "./vstPanel.css";
 
-const TABS = [["stems", "Stems du morceau"], ["songs", "Découper un morceau"], ["map", "Clavier de morceaux"], ["core", "Moteur"], ["fx", "Effets et sortie"]] as const;
+const TABS = [["stems", "Stems du morceau"], ["sample", "Échantillon"], ["songs", "Découper un morceau"], ["map", "Clavier de morceaux"], ["core", "Moteur"], ["fx", "Effets et sortie"]] as const;
 
 export function VstSynthPanel({ engine, vst }: { engine: DJEngine; vst: VstKind }) {
   const v = vstOf(engine, vst), meta = VST_META[vst], factory = presetsFor(vst);
@@ -98,6 +99,7 @@ export function VstSynthPanel({ engine, vst }: { engine: DJEngine; vst: VstKind 
 
         <HwTabs label={`${meta.title} et le morceau`} tabs={TABS} value={tab} onChange={setTab} />
         {tab === "stems" && <Stems v={v} engine={engine} redo={redo} tell={setSay} />}
+        {tab === "sample" && <SampleDesk v={v} redo={redo} tell={setSay} />}
         {tab === "songs" && <SongSounds v={v} engine={engine} redo={redo} tell={setSay} kept={() => setMine(loadUserPresets())} />}
         {tab === "map" && <KeyMapDesk key={v.vst} v={v} redo={redo} tell={setSay} kept={() => setMine(loadUserPresets())} />}
         {tab === "core" && <Engine v={v} redo={redo} tell={setSay} />}

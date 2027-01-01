@@ -8,8 +8,8 @@ import { DM_BEAT_YEAR } from "../vstDepeche";
 import type { VstDrumInstance } from "./vstDrumCore";
 import type { DJEngine } from "./engine";
 import type { Deck } from "./Deck";
-import { stemInputs, type Sound, type Zone } from "./vstCuts";
-import { fitted } from "./vstMorph";
+import { stemInputs, turn, type Sound, type Zone } from "./vstCuts";
+import { fitted, level } from "./vstMorph";
 import { filled, graft, matched, notesOf, rmsOf, TUNED } from "./stemGraft";
 import { semisTo } from "../gelMath";
 import { addWorklet, closeRig, Feed, openRig, type Rig } from "./mutable";
@@ -209,6 +209,7 @@ export class VstInstance extends VstBase {
     this.settle(); for (const m of this.waiting.splice(0)) if (!("smp" in m)) r.send(m); // the sound was just given: an older « no sound » would wipe the strings of a guitar
   }
   private shut(): void {
+    this.hear(null);
     this.tape?.halt();
     this.seqOn = this.riffOn = false; this.hold = false; this.keys.clear(); this.hand.clear(); this.stemFollow = "off"; this.waiting = []; this.take(null, [], 1); this.wake();
     if (this.rig) closeRig(this.engine, this.rig); this.rig = null; this.tap = null; this.to = null; this.chain = null;
@@ -423,6 +424,24 @@ export class VstInstance extends VstBase {
     if (s?.beats) { this.stemFollow = "off"; this.setRiff({ on: true }); } else { if (was) { this.send({ panic: 1 }); this.settle(); } this.weigh(); }
   }
 
+  // ---------- its sample, seen and cut (components/jam/SampleDesk.tsx) ----------
+  retouch(s: Sound): void { // the same sound, cut or transformed: the knobs stay where they are
+    if (!this.sound) { this.setSound(s); return; }
+    this.sound = s; this.fit = null; this.fitKey = ""; this.send(smp(s)); this.push(); if (this.riffOn) this.setRiff({ on: !!s.beats });
+  }
+  async bounce(notes: readonly number[], sec = 2.4): Promise<Sound> { // the oscillators written in a sample, a note after the other
+    const p = patchFor(this.vst, this.synth ?? this.params), all: Zone[] = [], rate = 44100;
+    for (const m of notes) { const [l, r] = level(await renderVst(p, [{ at: 0, m, v: 0.85, d: sec }], { sec, bpm: this.bpm(), tail: 0.8 }), 0.2); all.push({ l, r, rate, root: m, hold: turn(l.subarray(0, Math.round(sec * rate)), r.subarray(0, Math.round(sec * rate)), rate, 0.5) }); }
+    return { ...all[0], name: `${VST_PRESETS.find((s) => s.id === this.presetId)?.name ?? "Mon réglage"} · échantillon`, loop: all.some((z) => z.hold), more: all.length > 1 ? all.slice(1) : undefined };
+  }
+  get ctx(): AudioContext { return this.engine.ctx; }
+  private heard: AudioBufferSourceNode | null = null;
+  hear(b: AudioBuffer | null, from = 0, sec = 0, done?: () => void): void { // the sample itself, through the volume of the instrument
+    const was = this.heard; this.heard = null; if (was) { try { was.stop(); } catch { /* over already */ } was.disconnect(); }
+    if (!b || this.closed) return; const s = (this.heard = this.engine.ctx.createBufferSource()); s.buffer = b; s.connect(this.rig?.out ?? this.engine.mixInput); void this.engine.ctx.resume();
+    s.onended = () => { s.disconnect(); if (this.heard === s) this.heard = null; done?.(); }; s.start(0, from, sec || undefined);
+  }
+
   // ---------- playing ----------
   private sound1(n: On): void { const at = n.at ?? this.engine.ctx.currentTime; this.awake = at + 8; this.send({ ...n, k: "on", at, m: n.m - (this.chain ? heardShift(this.chain) : 0) }); }
   noteOn(midi: number, velocity = 0.85, sec?: number): void {
@@ -454,7 +473,7 @@ export class VstInstance extends VstBase {
   playChord(notes: number[]): void { if (this.hold) this.allNotesOff(); for (const m of notes) this.noteOn(m, 0.8); }
   releaseChord(notes: number[]): void { for (const m of notes) this.noteOff(m); }
   allNotesOff(): void { this.keys.clear(); this.hand.clear(); if (this.rig) this.send({ panic: 1 }); this.wake(); }
-  stopAll(): void { // the Stop of the panel: keys, sequence, riff, stem, echo and room; the song is given back
+  stopAll(): void { this.hear(null); // the Stop of the panel: keys, sequence, riff, stem, echo and room; the song is given back
     this.tape?.halt(); this.withBeat(null); this.suite = null;
     this.keys.clear(); this.hand.clear(); this.hold = this.seqOn = false; if (this.stemFollow !== "off") this.setStem("off"); if (this.riffOn) this.setRiff({ on: false }); this.waiting = []; this.rig?.send({ hush: 1 }); this.next = 0; this.wake();
   }

@@ -93,15 +93,17 @@ export const STEM_INFO: Record<string, { label: string; title: string }> = {
   piano: { label: "Piano", title: "Piano" },
 };
 // the three analysis qualities offered in the deck
-const STEM_MODELS: { id: "htdemucs" | "htdemucs_ft" | "htdemucs_6s"; label: string; title: string }[] = [
+const STEM_MODELS: { id: "htdemucs" | "htdemucs_ft" | "htdemucs_6s" | "fission"; label: string; title: string }[] = [
   { id: "htdemucs", label: "STD", title: "Standard — 4 pistes, rapide" },
   { id: "htdemucs_ft", label: "Fin", title: "Fine-tuned — 4 pistes, ~4× plus lent, plus net" },
+  { id: "fission", label: "Fission", title: "Stem Fission de Meta — 4 pistes, à peu près la durée du morceau" },
   { id: "htdemucs_6s", label: "6 pistes", title: "6 pistes — ajoute guitare + piano" },
 ];
 // names shown on the faders before the stems are actually separated, per model
 const STEM_PREVIEW: Record<string, string[]> = {
   htdemucs: ["drums", "bass", "other", "vocals"],
   htdemucs_ft: ["drums", "bass", "other", "vocals"],
+  fission: ["drums", "bass", "other", "vocals"],
   htdemucs_6s: ["drums", "bass", "other", "vocals", "guitar", "piano"],
 };
 

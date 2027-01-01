@@ -332,3 +332,33 @@ SOFTWARE.
 ## Magenta RealTime 2 (Google)
 
 `scripts/magenta_live.py` reprend l'appel du modèle et la lecture des styles de `magenta_rt/mlx/system.py` et `magenta_rt/musiccoca.py` (https://github.com/magenta/magenta-realtime, Copyright 2026 Google LLC, Apache-2.0, https://www.apache.org/licenses/LICENSE-2.0), réécrits pour ne garder que l'usage en direct. Les poids (https://huggingface.co/google/magenta-realtime-2) sont sous licence CC-BY-4.0 et ne sont pas distribués avec l'application.
+
+## Stem Fission (https://github.com/facebookresearch/stem-fission)
+
+`scripts/fission_net.py` récrit pour MLX le réseau du code de référence. Les poids ne sont pas dans ce dépôt (`scripts/install_fission.py` les télécharge).
+
+MIT License
+
+Copyright (c) Meta Platforms, Inc. and affiliates.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+## PhaseIt (https://github.com/Alluja-LLC/PhaseIt)
+
+`scripts/phaseit/` : décodeur et constantes, code inchangé. Copyright 2026 Alluja LLC, licence Apache 2.0, texte complet dans `scripts/phaseit/LICENSE`. Les poids ne sont pas dans ce dépôt.

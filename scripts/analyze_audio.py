@@ -2,6 +2,7 @@
 """Analyseur audio pour extraire le BPM, les battements et la tonalité."""
 
 import json
+import os
 import sys
 import numpy as np
 import librosa
@@ -132,6 +133,28 @@ def get_key_name(pitch_class, mode):
     camelot = camelot_major[pitch_class] if mode == "major" else camelot_minor[pitch_class]
     return name, camelot
 
+def phase_grid(y, sr, bpm, beats):
+    """tempo and bars by PhaseIt when it is installed; None: the values above stay"""
+    import phaseit_grid
+    if not phaseit_grid.available() or sr != phaseit_grid.SR or len(beats) < 4:
+        return None
+    try:
+        return phaseit_grid.grid(y, (float(bpm), float(beats[len(beats) // 2])))
+    except Exception as e:
+        print(f"phaseit: {e}", file=sys.stderr)
+        return None
+
+def grid_only(path):
+    """what a deck asks when a song is loaded: no key, ten minutes at most"""
+    try:
+        y, sr = load_audio(path)
+        y = y[:600 * sr]
+        tempo_lib, beats = compute_tempo(y, sr)
+        bpm, _, _ = refine_tempo(librosa.onset.onset_strength(y=y, sr=sr, hop_length=512), tempo_lib, sr, beats)
+        return phase_grid(y, sr, bpm, beats) or {"bpm": 0}
+    except Exception as e:
+        return {"error": str(e)}
+
 def analyze_audio(path):
     """Analyse l'audio et retourne les résultats sous forme de dictionnaire."""
     try:
@@ -142,13 +165,17 @@ def analyze_audio(path):
         onset_env = librosa.onset.onset_strength(y=y, sr=sr, hop_length=512)
         bpm, bpm_confidence, _ = refine_tempo(onset_env, tempo_lib, sr, beats)
 
+        grid = phase_grid(y, sr, bpm, beats)
+        if grid:
+            bpm = grid["bpm"]
+
         pitch_class, mode, key_confidence = compute_key(y, sr)
         key_name, camelot = get_key_name(pitch_class, mode)
 
         result = {
             "bpm": float(bpm),
             "bpmConfidence": float(bpm_confidence),
-            "firstBeatSec": float(beats[0]) if len(beats) > 0 else 0.0,
+            "firstBeatSec": grid["beat"] if grid else float(beats[0]) if len(beats) > 0 else 0.0,
             "beats": list(map(float, beats[:64])),
             "durationSec": float(duration_sec),
             "key": {
@@ -166,9 +193,11 @@ def analyze_audio(path):
 def main():
     """Point d'entrée principal."""
     if sys.argv[1:] == ["--serve"]:
+        os.nice(10)  # a song plays meanwhile
         # one path (JSON) per line in, one result per line out: loading librosa takes far longer than reading a song
         for line in sys.stdin:
-            print(json.dumps(analyze_audio(json.loads(line))), flush=True)
+            job = json.loads(line)
+            print(json.dumps(grid_only(job["grid"]) if isinstance(job, dict) else analyze_audio(job)), flush=True)
         return
     if len(sys.argv) != 2:
         print(json.dumps({"error": "Usage: python3 analyze_audio.py CHEMIN"}), file=sys.stderr)

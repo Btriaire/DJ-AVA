@@ -6,30 +6,33 @@
 // Three analysis qualities are exposed:
 //   htdemucs     — standard, 4 stems (drums/bass/other/vocals), fastest
 //   htdemucs_ft  — fine-tuned, 4 stems, ~4× slower but cleaner separation
+//   fission      — Stem Fission v1-Small (Meta), 4 stems, about the length of the song (scripts/install_fission.py)
 //   htdemucs_6s  — 6 stems (adds guitar + piano), more channels
 // `shifts` adds test-time augmentation (slower, more precise) when > 0.
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { copyFile, mkdtemp, rename, rm, unlink, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { PACE_FILE } from "./stemsPace";
 
-export type StemModel = "htdemucs" | "htdemucs_ft" | "htdemucs_6s";
+export type StemModel = "htdemucs" | "htdemucs_ft" | "htdemucs_6s" | "fission";
 
 const MLX_BIN = bin("demucs-mlx", "DEMUCS_MLX_PATH", [join(process.cwd(), ".venv-mlx", "bin", "demucs-mlx"), "/Users/bruno/dj-app/.venv-mlx/bin/demucs-mlx"]);
+const FISSION = join(process.env.FISSION_HOME || join(homedir(), ".djsynth-stems", "fission"), "separator.safetensors");
 const USE_MLX = process.env.STEMS_BACKEND !== "torch" && (process.env.STEMS_BACKEND === "mlx" || (process.platform === "darwin" && process.arch === "arm64")) && existsSync(MLX_BIN);
 
 // stems produced by each model, in Demucs' output order
 export const MODEL_STEMS: Record<StemModel, readonly string[]> = {
   htdemucs: ["drums", "bass", "other", "vocals"],
   htdemucs_ft: ["drums", "bass", "other", "vocals"],
+  fission: ["drums", "bass", "other", "vocals"],
   htdemucs_6s: ["drums", "bass", "other", "vocals", "guitar", "piano"],
 };
 
 export function isModel(s: string): s is StemModel {
-  return s === "htdemucs" || s === "htdemucs_ft" || s === "htdemucs_6s";
+  return s === "htdemucs" || s === "htdemucs_ft" || s === "htdemucs_6s" || s === "fission";
 }
 
 // resolve a binary, preferring known locations (PATH is slim when Next is
@@ -57,7 +60,7 @@ export function ffmpegPath(): string {
 // On the VPS, point STEMS_CACHE_DIR at a persistent volume (the standalone build
 // runs from a temp-ish cwd, and Docker layers are ephemeral) so separations
 // survive restarts and redeploys.
-const CACHE = process.env.STEMS_CACHE_DIR || join(process.cwd(), ".stems-cache");
+export const CACHE = process.env.STEMS_CACHE_DIR || join(process.cwd(), ".stems-cache");
 
 // Orthogonal quality knobs, stacked on top of whichever model is chosen:
 //   ultra    — shifts≥2 + overlap 0.25 (vs 0.1 default): several extra Demucs
@@ -99,7 +102,7 @@ export function isCached(hash: string, model: StemModel, opts: StemOpts = {}): b
 export interface StemsFound { hash: string; model: StemModel; qs: string }
 export function findCached(hashes: string[], six = false): StemsFound[] { // six: six tracks before four in the same quality (guitar and piano apart)
   const out: StemsFound[] = [], yes = [true, false];
-  for (const denoiseVocals of [false, true]) for (const ultra of yes) for (const lossless of yes) for (const model of (six ? ["htdemucs_6s", "htdemucs_ft", "htdemucs"] : ["htdemucs_ft", "htdemucs", "htdemucs_6s"]) as StemModel[]) for (const hash of hashes)
+  for (const denoiseVocals of [false, true]) for (const ultra of yes) for (const lossless of yes) for (const model of (six ? ["htdemucs_6s", "fission", "htdemucs_ft", "htdemucs"] : ["fission", "htdemucs_ft", "htdemucs", "htdemucs_6s"]) as StemModel[]) for (const hash of hashes)
     if (isCached(hash, model, { ultra, lossless, denoiseVocals })) out.push({ hash, model, qs: `${ultra ? "&ultra=1" : ""}${lossless ? "&wav=1" : ""}${denoiseVocals ? "&denoise=1" : ""}` });
   return out;
 }
@@ -109,11 +112,16 @@ export function stemPath(hash: string, model: StemModel, stem: string, opts: Ste
 }
 
 // every content hash whose stems exist, whatever their quality (the "stems available" badge of the library), and the model
-// of those made in the quality of the Préparation (`qs`), the only ones its readings can open; 6 tracks before 4
-export function listCached(qs: string): { hashes: string[]; prepared: Record<string, StemModel> } {
-  const found = existsSync(CACHE) ? findCached(readdirSync(CACHE)) : [], prepared: Record<string, StemModel> = {};
-  for (const f of found) if (f.qs === qs && (!prepared[f.hash] || f.model === "htdemucs_6s")) prepared[f.hash] = f.model;
-  return { hashes: [...new Set(found.map((f) => f.hash))], prepared };
+// of those made in a quality of the Préparation (lossless first, then light), the only ones its readings can open; 6 tracks before 4
+export const cacheThere = (): boolean => existsSync(CACHE);
+export function listCached(full: string, light: string): { hashes: string[]; prepared: Record<string, StemModel>; light: string[] } {
+  return sortCached(existsSync(CACHE) ? findCached(readdirSync(CACHE)) : [], full, light);
+}
+export function sortCached(found: StemsFound[], full: string, light: string): { hashes: string[]; prepared: Record<string, StemModel>; light: string[] } {
+  const prepared: Record<string, StemModel> = {}, only = new Set<string>();
+  for (const f of found) if (f.qs === full && (!prepared[f.hash] || f.model === "htdemucs_6s")) prepared[f.hash] = f.model;
+  for (const f of found) if (f.qs === light && (!prepared[f.hash] || (only.has(f.hash) && f.model === "htdemucs_6s"))) { prepared[f.hash] = f.model; only.add(f.hash); }
+  return { hashes: [...new Set(found.map((f) => f.hash))], prepared, light: [...only] }; // light: those with no lossless version
 }
 
 // Move a file, falling back to copy+unlink when source and destination are on
@@ -237,6 +245,8 @@ function releaseSlot(): void {
 // in-flight separations keyed by hash+model so concurrent requests for the same
 // job share one Demucs run instead of launching it twice
 const inflight = new Map<string, Promise<void>>();
+export const separating = (hash: string): boolean => [...inflight.keys()].some((k) => k.startsWith(`${hash}:`));
+export const toMp3 = (wav: string, mp3: string, niceness?: number): Promise<void> => run(FFMPEG, ["-hide_banner", "-loglevel", "error", "-y", "-i", wav, "-codec:a", "libmp3lame", "-b:a", "256k", mp3], niceness);
 
 export interface SeparateOpts extends StemOpts {
   priority?: number; // higher = scheduled first (on-demand 1, prefetch 0)
@@ -359,7 +369,7 @@ async function separateWithMlx(
   const overlap = a.opts.ultra ? "0.25" : process.env.STEMS_OVERLAP || "0.1";
   const shiftsEff = String(Math.min(a.opts.ultra ? Math.max(a.shifts, 2) : a.shifts, 10));
   // piece by piece under a memory ceiling, breathing between two pieces while a deck plays (lib/stemsPace.ts)
-  const args = [
+  const args = a.model === "fission" ? [join(process.cwd(), "scripts", "separate_fission.py"), a.wav, mlxOut, ...(a.opts.ultra ? ["--fine"] : [])] : [
     join(process.cwd(), "scripts", "separate_gently.py"),
     a.wav, mlxOut, a.model,
     "--overlap", overlap,
@@ -389,7 +399,7 @@ async function separateWithMlx(
     for (const stem of MODEL_STEMS[a.model]) { // one after the other: six encoders at once took every core from the sound
       const wavPath = join(produced, `${stem}.wav`);
       const mp3Path = join(produced, `${stem}.mp3`);
-      await run(FFMPEG, ["-hide_banner", "-loglevel", "error", "-y", "-i", wavPath, "-codec:a", "libmp3lame", "-b:a", "256k", mp3Path], a.niceness);
+      await toMp3(wavPath, mp3Path, a.niceness);
     }
   }
 
@@ -438,13 +448,14 @@ async function doSeparate(
       pKey,
     };
 
+    if (model === "fission" && !existsSync(FISSION)) throw new Error("Stem Fission n'est pas installé : lancer scripts/install_fission.py");
     let produced: string | null = null;
     let mlxError = "";
     if (USE_MLX) {
       // Optimized 2-tier Apple Silicon Metal schedule:
       // - htdemucs_ft runs 4 sub-models sequentially -> use the uncompiled graph from the start to avoid GPU watchdog kills
       // - htdemucs / htdemucs_6s start with fp16 + compiled graph, falling back to no-compile; one operation per buffer lets the memory ceiling work
-      const attempts: [string, boolean][] = model === "htdemucs_ft"
+      const attempts: [string, boolean][] = model === "htdemucs_ft" || model === "fission"
         ? [["1", false]]
         : [
             [process.env.MLX_MAX_OPS_PER_BUFFER || "1", true],
@@ -464,6 +475,7 @@ async function doSeparate(
 
     // when the CPU fallback fails too, keep the GPU reason so the user sees why
     let producedDir: string;
+    if (model === "fission" && !produced) throw new Error(`Stem Fission : ${mlxError || "il faut un Mac Apple Silicon"}`); // no other engine runs it
     try {
       producedDir = produced ?? (await separateWithTorch(sepArgs));
     } catch (e) {

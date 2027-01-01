@@ -2,13 +2,14 @@ import { getMemLevel } from "@/lib/memoryGovernor";
 import { requestFreeMemory } from "@/lib/memory";
 import { idbGetBlob, idbPutBlob, loadLibrary, saveLibrary, uid, extractCover, type LibTrack, type TrackSource } from "@/lib/library";
 
-// The prepared stems: 4 tracks fast (htdemucs), 4 tracks HD ensemble (htdemucs_ft), or 6 (htdemucs_6s: + guitar and piano).
-export type PrepModel = "htdemucs" | "htdemucs_ft" | "htdemucs_6s";
+// The prepared stems: 4 tracks fast (htdemucs), 4 tracks HD ensemble (htdemucs_ft), 4 tracks by Stem Fission, or 6 (htdemucs_6s: + guitar and piano).
+export type PrepModel = "htdemucs" | "htdemucs_ft" | "htdemucs_6s" | "fission";
 export const PREP_MODEL: PrepModel = "htdemucs"; // the model of entries prepared before the choice existed
 export const PREP_SHIFTS = 2;
 export const PREP_STEMS_BY_MODEL: Record<PrepModel, readonly string[]> = {
   htdemucs: ["drums", "bass", "other", "vocals"],
   htdemucs_ft: ["drums", "bass", "other", "vocals"],
+  fission: ["drums", "bass", "other", "vocals"],
   htdemucs_6s: ["drums", "bass", "other", "vocals", "guitar", "piano"],
 };
 const MODEL_KEY = "djsynth.stemprep.model.v1";
@@ -17,7 +18,7 @@ export function getPrepModel(): PrepModel {
   if (prepModel) return prepModel;
   try {
     const v = localStorage.getItem(MODEL_KEY);
-    prepModel = v === "htdemucs" || v === "htdemucs_ft" || v === "htdemucs_6s" ? v : "htdemucs_6s";
+    prepModel = v === "htdemucs" || v === "htdemucs_ft" || v === "htdemucs_6s" || v === "fission" ? v : "htdemucs_6s";
   } catch {
     prepModel = "htdemucs_6s";
   }
@@ -35,25 +36,80 @@ export function setPrepModel(m: PrepModel): void {
 // what the server holds in the quality of the Préparation, whoever asked for it (lib/stemsShared.ts fills it)
 let served: Record<string, PrepModel> = {};
 export function setServed(m: Record<string, PrepModel>): void { served = m; }
+// The stems were removed from the disk (a cleaned cache): those songs are to be prepared again. `asked`: when the server was asked, a song
+// finished since then is not in its answer.
+export const stillThere = (ready: PrepReady[], hashes: ReadonlySet<string>, asked: number): PrepReady[] => ready.filter((r) => hashes.has(r.hash) || r.preparedAt >= asked);
+export function forgetGone(hashes: ReadonlySet<string>, asked: number): void {
+  const ready = stillThere(state.ready, hashes, asked);
+  if (ready.length !== state.ready.length) saveState({ ...state, ready });
+}
 export const isServed = (hash: string): boolean => hash in served;
 // the model a prepared song was made with (by its stems hash): 4-track entries from before keep working
 export function prepModelOf(hash: string | undefined): PrepModel {
   const m = hash ? state.ready.find((x) => x.hash === hash)?.model ?? served[hash] : undefined;
-  return m === "htdemucs_6s" || m === "htdemucs_ft" ? m : "htdemucs";
+  return m === "htdemucs_6s" || m === "htdemucs_ft" || m === "fission" ? m : "htdemucs";
 }
-// several hashes asked to the server in one call per model (their stems live in different cache folders)
-export function hashesByModel(hashes: string[]): [PrepModel, string[]][] {
-  const by = new Map<PrepModel, string[]>();
-  for (const h of hashes) {
-    const m = prepModelOf(h);
-    by.set(m, [...(by.get(m) ?? []), h]);
+// How the next stems are kept on the disk: "light" = MP3 256 kbit/s, 5.5 times smaller than "full" = WAV. Each song remembers its own
+// (cache folder <hash>/<model>_ultra[_wav]): everything that reads prepared stems asks with prepQs(hash).
+export type PrepStore = "light" | "full";
+
+const STORE_KEY = "djsynth.stemprep.store";
+let prepStore: PrepStore = "light";
+let prepStoreLoaded = false;
+
+export function getPrepStore(): PrepStore {
+  if (prepStoreLoaded) return prepStore;
+  try {
+    const v = typeof localStorage !== "undefined" ? localStorage.getItem(STORE_KEY) : null;
+    if (v === "light" || v === "full") prepStore = v;
+  } catch { /* private window: the choice holds for this visit */ }
+  prepStoreLoaded = true;
+  return prepStore;
+}
+
+export function setPrepStore(v: PrepStore): void {
+  prepStore = v;
+  prepStoreLoaded = true;
+  try { localStorage.setItem(STORE_KEY, v); } catch { /* private window: the choice holds for this visit */ }
+  subscribers.forEach((cb) => cb());
+}
+
+export const qsOf = (lossless: boolean): string =>
+  lossless ? "&ultra=1&wav=1" : "&ultra=1";
+
+let servedLight: ReadonlySet<string> = new Set();
+
+export function setServedLight(l: readonly string[]): void {
+  servedLight = new Set(l);
+}
+
+export function prepLossless(hash: string | undefined): boolean {
+  if (hash !== undefined) {
+    const hit = state.ready.find((r) => r.hash === hash);
+    if (hit) return hit.lossless ?? true;
+    if (servedLight.has(hash)) return false;
   }
-  return [...by.entries()];
+  return true;
 }
-// quality of the prepared stems; a deck must ask for the SAME variant to find them in the server cache
-// (cache folder <hash>/<model>[_ultra][_wav]), see Deck.adoptPreparedStems()
-export const PREP_OPTS = { ultra: true, lossless: true } as const;
-export const PREP_QS = `${PREP_OPTS.ultra ? "&ultra=1" : ""}${PREP_OPTS.lossless ? "&wav=1" : ""}`;
+
+export const prepQs = (hash: string | undefined): string =>
+  qsOf(prepLossless(hash));
+
+export function hashesByModel(hashes: string[]): [PrepModel, string, string[]][] {
+  const groups = new Map<string, [PrepModel, string, string[]]>();
+  for (const h of hashes) {
+    const model = prepModelOf(h);
+    const qs = prepQs(h);
+    const key = `${model}\u0000${qs}`;
+    let g = groups.get(key);
+    if (!g) {
+      g = [model, qs, []];
+      groups.set(key, g);
+    }
+    g[2].push(h);
+  }
+  return [...groups.values()];
+}
 
 export type PrepStatus = "queued" | "running" | "done" | "error";
 
@@ -69,6 +125,7 @@ export interface PrepJob {
   addedAt: number;
   hash?: string;
   model?: PrepModel; // missing on jobs queued before the 4/6 choice = htdemucs
+  lossless?: boolean; // missing on jobs queued before the light choice = true
 }
 
 export interface PrepReady {
@@ -78,8 +135,8 @@ export interface PrepReady {
   url?: string;
   hash: string;
   model: string;
-  ultra?: boolean; // quality the stems were made with; missing on old entries = PREP_OPTS
-  lossless?: boolean;
+  ultra?: boolean; // quality the stems were made with; always true now
+  lossless?: boolean; // missing on old entries = true
   preparedAt: number;
   durationSec?: number;
 }
@@ -171,7 +228,7 @@ async function processQueue(): Promise<void> {
         ),
       });
       try {
-        await monitorSeparation(job.trackId, job.hash, job.model ?? PREP_MODEL);
+        await monitorSeparation(job.trackId, job.hash, job.model ?? PREP_MODEL, job.lossless ?? true);
       } catch (error) {
         saveState({
           ...state,
@@ -209,7 +266,7 @@ async function processQueue(): Promise<void> {
               : j
           ),
         });
-        const { hash } = await startSeparation(bytes, job.model ?? PREP_MODEL);
+        const { hash } = await startSeparation(bytes, job.model ?? PREP_MODEL, job.lossless ?? true);
         saveState({
           ...state,
           jobs: state.jobs.map(j =>
@@ -218,7 +275,7 @@ async function processQueue(): Promise<void> {
               : j
           ),
         });
-        await monitorSeparation(job.trackId, hash, job.model ?? PREP_MODEL);
+        await monitorSeparation(job.trackId, hash, job.model ?? PREP_MODEL, job.lossless ?? true);
       } catch (error) {
         saveState({
           ...state,
@@ -251,9 +308,9 @@ async function fetchTrackBytes(job: PrepJob): Promise<ArrayBuffer> {
   }
 }
 
-async function startSeparation(bytes: ArrayBuffer, model: PrepModel): Promise<{ hash: string }> {
+async function startSeparation(bytes: ArrayBuffer, model: PrepModel, lossless: boolean): Promise<{ hash: string }> {
   const res = await fetch(
-    `/api/stems/separate?prefetch=1&model=${model}&shifts=${PREP_SHIFTS}${PREP_QS}`,
+    `/api/stems/separate?prefetch=1&model=${model}&shifts=${PREP_SHIFTS}${qsOf(lossless)}`,
     { method: "POST", body: bytes }
   );
   if (!res.ok) {
@@ -264,14 +321,14 @@ async function startSeparation(bytes: ArrayBuffer, model: PrepModel): Promise<{ 
   return await res.json() as { hash: string };
 }
 
-async function monitorSeparation(trackId: string, hash: string, model: PrepModel): Promise<void> {
+async function monitorSeparation(trackId: string, hash: string, model: PrepModel, lossless: boolean): Promise<void> {
   let idlePolls = 0; // consecutive polls with nothing running on the server
   while (true) {
     const job = state.jobs.find(j => j.trackId === trackId);
     if (!job) return; // Job was canceled
 
     const s = await (await fetch(
-      `/api/stems/status?hash=${hash}&model=${model}${PREP_QS}`
+      `/api/stems/status?hash=${hash}&model=${model}${qsOf(lossless)}`
     )).json() as { cached?: boolean; progress?: number | null; error?: string | null };
 
     if (s.cached) {
@@ -288,15 +345,15 @@ async function monitorSeparation(trackId: string, hash: string, model: PrepModel
             url: job.url,
             hash,
             model,
-            ultra: PREP_OPTS.ultra,
-            lossless: PREP_OPTS.lossless,
+            ultra: true,
+            lossless,
             preparedAt: Date.now(),
             durationSec: track?.durationSec,
           },
         ],
       });
       // the analyses made once on the server from the new stems: notes, voice, effects, human voices, Stems Pad samples
-      void fetch(`/api/stems/map?hash=${hash}&model=${model}${PREP_QS}`).catch(() => undefined);
+      void fetch(`/api/stems/map?hash=${hash}&model=${model}${qsOf(lossless)}`).catch(() => undefined);
       return;
     }
 
@@ -350,6 +407,7 @@ export function enqueuePrep(tracks: LibTrack[]): number {
       progress: 0,
       addedAt: Date.now(),
       model,
+      lossless: getPrepStore() === "full",
     }));
 
   if (newJobs.length > 0) {
@@ -374,6 +432,14 @@ export function cancelPrep(trackId: string): void {
     ...state,
     jobs: state.jobs.filter(j => j.trackId !== trackId || j.status === "running"),
   });
+}
+
+// stems made lighter or erased on the disk (components/prep/StemSpace.tsx)
+export function afterStems(what: "light" | "erase", hashes: string[]): void {
+  const hit = new Set(hashes);
+  if (what === "light") servedLight = new Set([...servedLight, ...hashes]);
+  else served = Object.fromEntries(Object.entries(served).filter(([h]) => !hit.has(h)));
+  saveState({ ...state, ready: what === "light" ? state.ready.map((r) => (hit.has(r.hash) ? { ...r, lossless: false } : r)) : state.ready.filter((r) => !hit.has(r.hash)) });
 }
 
 export function forgetPrep(trackId: string): void {

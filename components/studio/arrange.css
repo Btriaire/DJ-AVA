@@ -64,7 +64,7 @@
 .ar-row { display: flex; border-bottom: 1px solid var(--sk-line); }
 .ar-row[data-off] .ar-clip { opacity: 0.45; } .ar-row[data-drop] { box-shadow: inset 0 3px 0 var(--sk-led); }
 .ar-head { position: sticky; left: 0; z-index: 3; flex: none; display: flex; align-items: center; height: 100%; padding-left: 12px; overflow: hidden; background: var(--sk-group); border-right: 1px solid var(--sk-rim); user-select: none; }
-.ar-row[data-on] .ar-head { background: color-mix(in oklab, var(--sk-led) 20%, var(--sk-group)); }
+.ar-head { cursor: pointer; } .ar-row[data-on] .ar-head { background: color-mix(in oklab, var(--sk-led) 20%, var(--sk-group)); }
 .ar-foot { position: sticky; left: 0; width: fit-content; max-width: 100%; padding: 10px 12px 40px; }
 .ar-pass { position: absolute; z-index: 1; pointer-events: none; background: color-mix(in oklab, var(--sk-led) 9%, transparent); border: solid var(--sk-led); border-width: 0 1px; }
 

@@ -25,11 +25,9 @@ function load(): Persisted {
     if (typeof localStorage === "undefined") return d;
     const raw = localStorage.getItem(KEY); if (!raw) return d;
     const parsed: unknown = JSON.parse(raw); if (typeof parsed !== "object" || parsed === null) return d;
-    if (hasKey(parsed, "onA") && typeof parsed["onA"] === "boolean") d.onA = parsed["onA"];
-    if (hasKey(parsed, "onB") && typeof parsed["onB"] === "boolean") d.onB = parsed["onB"];
+    // onA, onB and clean are never taken back: forgotten from one day to the next, they moved the stems by themselves
     if (hasKey(parsed, "forceA")) d.forceA = readForce(parsed["forceA"]);
     if (hasKey(parsed, "forceB")) d.forceB = readForce(parsed["forceB"]);
-    if (hasKey(parsed, "clean") && typeof parsed["clean"] === "boolean") d.clean = parsed["clean"];
   } catch { return defaults(); }
   return d;
 }

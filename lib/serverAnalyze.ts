@@ -48,12 +48,12 @@ function watch(me: Analyser) {
   me.timer.unref();
 }
 
-export function analyzeAudio(wavPath: string): Promise<Record<string, unknown>> {
+export function analyzeAudio(wavPath: string, gridOnly = false): Promise<Record<string, unknown>> {
   return new Promise((resolve, reject) => {
     const me = analyser();
     me.jobs.push({ resolve, reject });
     if (me.jobs.length === 1) watch(me);
-    me.proc.stdin!.write(JSON.stringify(wavPath) + '\n');
+    me.proc.stdin!.write(JSON.stringify(gridOnly ? { grid: wavPath } : wavPath) + '\n');
   });
 }
 
